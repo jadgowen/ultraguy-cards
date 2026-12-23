@@ -1,0 +1,18 @@
+# What to look at when you play it
+
+The bot and random play can say it doesn't break, and roughly how hard it is. They can't say whether it's any fun. In rough order of how
+much an answer would change:
+
+1. **The first three runs.** Do you know what to do without HOW TO PLAY? Does turning cards over feel like the point, or like admin?
+2. **How long a run is**, on NORMAL and on QUICK (MENU, FIGHTS). Too long's the likeliest thing wrong.
+3. **How fast you get stronger.** A bot's bought everything on the Drawing Board by about run 20. Too quick?
+4. **ULTRAGUY's all-in cards** (FULL CHARGE, BRACE, THE LOT). Is saving up your energy a choice, or a chore?
+5. **Each of the others.** RIVET builds, PIP saves up, CULL throws away. Does anybody play the same as anybody else?
+6. **What you never pick.** Any card, back or tool you always pass over: the bot's no judge of the clever ones.
+7. **ULTRA FORM.** The bot makes it about even. Does it feel like a rare?
+8. **THE LAST PAGE.** It copies the last thing you played. Did you work that out by yourself?
+9. **ODD RULES** (on the title after three runs). Which would you play again?
+10. **Your phone.** Add it to the home screen, then try it in aeroplane mode. It's been tried in a desktop browser with the network cut, but
+    not on a real phone. Is anything too small to tap? Is the sound all right?
+
+To see late things early, copy your game first: THE BOOK, MOVE YOUR GAME.

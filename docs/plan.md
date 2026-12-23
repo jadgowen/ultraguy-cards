@@ -100,4 +100,4 @@ blank, and a run is you deciding what goes on them.
     as yourself. Pays the same, opens no layers. The bot wins between 19% (SLOW NEWS) and 73% (BOTH HANDS FULL) of them, half bought.
 
 ## Next, roughly in order
-19. Whatever playtesting turns up.
+19. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
