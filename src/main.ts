@@ -111,3 +111,6 @@ if (import.meta.env.DEV) Object.assign(window, { game: { get run() { return run;
     if (foes.length) { r.path = [0]; r.map[0][0].foes = foes; r.stage = { k: 'fight' }; r.fight = startFight(r.deck, r.hp, r.maxHp, foes, r.dice, r.tools, undefined, r.kit.hero); }
     show();
   } } });
+
+// To play with no signal (public/sw.js). Not while it's being worked on: it'd keep handing back the old code
+if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

@@ -88,6 +88,10 @@ blank, and a run is you deciding what goes on them.
 15. **More of the thin parts.** ULTRAGUY has something only he does: pours whatever energy's left into one card (FULL CHARGE, BRACE,
    THE LOT), and three backs of his own, like the others. Six more tools (31), eight more things that happen on the way (24).
 
+16. **No signal, and the home screen.** `public/sw.js` keeps the game once it's been opened; the page itself always comes from the network
+    if there is one, so nobody's left on an old build (tried: with the server off, and over a new build). Icons and a manifest. Preview
+    `built` serves the real build, since there's no worker in dev.
+    - CULL isn't mentioned as somebody to be, nor his cards, deck or notes, till he's turned up.
+
 ## Next, roughly in order
-16. Playing it with no signal, and from a phone's home screen.
 17. Whatever playtesting turns up.

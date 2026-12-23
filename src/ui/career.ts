@@ -1,11 +1,11 @@
 // Between runs: the Drawing Board (what ink buys), the Book (what you've done, and what there is to do), and how a run ended.
 import { BACKS, BACK_IDS, CARDS, CARD_IDS, type CardId, backFrom, frontOf } from '../game/cards';
-import { type Career, NOTES, NOTE_IDS, type NewStar, type Receipt, STARS, affordable, bringHome, canBe, drawUp, heroOf, swapDeck, finished, folkCost, known, rankCost, starsOf, upgrade } from '../game/career';
+import { type Career, NOTES, NOTE_IDS, type NewStar, type Receipt, STARS, affordable, bringHome, canBe, drawUp, heroOf, swapDeck, finished, folkCost, known, met, rankCost, secret, starsOf, upgrade } from '../game/career';
 import { EVENTS, EVENT_IDS } from '../game/events';
 import { deckOf, score } from '../game/daily';
 import type { Kit } from '../game/kit';
 import { TWISTS } from '../game/twists';
-import { HEROES, HERO_IDS, type HeroId, SECOND_COST } from '../game/heroes';
+import { HEROES, type HeroId, SECOND_COST } from '../game/heroes';
 import { ENEMIES } from '../game/enemies';
 import { BOARD, BOARD_IDS, FOLK, FOLK_IDS, type FolkId, LAYERS } from '../game/kit';
 import { PAGES } from '../game/pages';
@@ -41,7 +41,7 @@ export function board(c: Career, changed: () => void, leave: () => void): HTMLEl
     folk.append(button(`${portrait(f)}<h4>${FOLK[f].name}</h4>${here ? '<p class="full">Home</p>' : `<span class="price">${inkOf(cost!)}</span>`}`, `ware folk${here ? ' whole' : ''}`, () => visit(c, f, changed)));
   }
   const decks = el('div', 'shelf');
-  for (const h of HERO_IDS) { const got = c.seconds.includes(h); decks.append(button(`${portrait(h)}<h4>${HEROES[h].second.name}</h4>${got ? '<p class="full">Drawn up</p>' : `<span class="price">${inkOf(SECOND_COST)}</span>`}`, `ware folk${got ? ' whole' : ''}`, () => lookOver(c, h, changed))); }
+  for (const h of met(c)) { const got = c.seconds.includes(h); decks.append(button(`${portrait(h)}<h4>${HEROES[h].second.name}</h4>${got ? '<p class="full">Drawn up</p>' : `<span class="price">${inkOf(SECOND_COST)}</span>`}`, `ware folk${got ? ' whole' : ''}`, () => lookOver(c, h, changed))); }
   const section = (name: string, note: string, inside: HTMLElement) => { const x = el('section', '', `<h3>${name}</h3><p>${note}</p>`); x.append(inside); return x; };
   s.append(section('UPGRADES', 'Yours for good.', ranks), section('NEIGHBOURS', cost === null ? 'Everybody’s home.' : 'Bring somebody home, and what they’ve got starts turning up in your runs. Tap one to see what that is.', folk), section('SECOND DECKS', 'Another ten or so cards to set out with. Swap between them on the title.', decks), button('DONE', 'main', leave));
   return s;
@@ -99,13 +99,15 @@ export function book(c: Career, leave: () => void): HTMLElement {
   const s = el('div', 'screen board'), done = finished(c);
   s.append(el('div', 'head', `<h2>THE BOOK</h2><p>${done >= 1 ? 'Finished. Every page, front and back.' : `${Math.floor(done * 100)}% finished.`}</p><div class="progress"><i style="width:${done * 100}%"></i></div><p class="note">${c.runs} ${c.runs === 1 ? 'run' : 'runs'}, ${c.wins} won.${Object.keys(c.days).length ? ` Runs of the day: ${Object.keys(c.days).length}.` : ''} Furthest: stop ${c.best}.${c.deepest > 0 ? ` Deepest win: layer ${c.deepest}.` : ''}</p>`));
   const notes = el('div', 'notes');
-  for (const n of NOTE_IDS) { const got = c.notes.includes(n); notes.append(el('div', `note-page${got ? ' got' : ''}`, `<b>${got ? '✓ ' : ''}${NOTES[n].name}</b><span>${NOTES[n].text}</span>${got ? '' : inkOf(NOTES[n].ink)}`)); }
+  for (const n of NOTE_IDS) { if (secret(c, n)) { notes.append(el('div', 'note-page shut', '<b>?</b>')); continue; } const got = c.notes.includes(n); notes.append(el('div', `note-page${got ? ' got' : ''}`, `<b>${got ? '✓ ' : ''}${NOTES[n].name}</b><span>${NOTES[n].text}</span>${got ? '' : inkOf(NOTES[n].ink)}`)); }
   const sights = el('div', 'notes');
   for (const e of EVENT_IDS) { const got = c.seen.includes(e); sights.append(el('div', `note-page${got ? ' got' : ' shut'}`, `<b>${got ? EVENTS[e].name : '?'}</b>`)); }
   const layers = el('div', 'notes');
   LAYERS.forEach((l, i) => layers.append(el('div', `note-page${c.deepest > i ? ' got' : c.open > i ? '' : ' shut'}`, `<b>${c.deepest > i ? '✓ ' : ''}LAYER ${i + 1}</b><span>${l}</span>`)));
   const cards = el('div', 'grid');
   for (const id of CARD_IDS) {
+    const h = CARDS[id].hero;
+    if (h && !met(c).includes(h)) continue;
     const stars = starsOf(c, id), plays = c.plays[id] ?? 0, next = STARS[stars], d = el('div', `known${known(c, id) ? '' : ' away'}`);
     d.append(cardOf(id, stars === STARS.length), el('p', '', known(c, id) ? `${starry(stars)}<br>${next ? `${plays} of ${next.plays} plays` : 'By heart'}` : CARDS[id].from ? `${FOLK[CARDS[id].from!].name} isn’t home yet` : `Only for ${HEROES[CARDS[id].hero!].name}`));
     cards.append(d);
@@ -128,7 +130,7 @@ export function book(c: Career, leave: () => void): HTMLElement {
 /** Who to be. Tap somebody who's not coming yet, and it says what'd change their mind. */
 export function heroPicker(c: Career, changed: () => void): HTMLElement {
   const p = el('div', 'layer heroes'), row = el('div', 'faces'), said = el('p', 'note', `<b>${HEROES[c.hero].name}</b> ${HEROES[c.hero].life} life. ${marked(HEROES[c.hero].gift)}`);
-  for (const h of HERO_IDS) {
+  for (const h of met(c)) {
     const can = canBe(c, h), b = button(`<span class="disc">${portrait(h)}</span>`, `face-of${h === c.hero ? ' on' : ''}${can ? '' : ' away'}`, () => {
       if (can) { c.hero = h; sfx(h === 'pip' ? 'pip_chirp' : 'select', 0.5); changed(); } else said.innerHTML = HEROES[h].how;
     });

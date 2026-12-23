@@ -69,7 +69,8 @@ export function help(): void {
       <p><b>Some of them play tricks on your cards.</b> FRONTS GLANCE OFF means a card's front only does half; so turn it over. PINNED cards don't turn over when they're played. Tap anybody to see what they're up to.</p>
       <p><b>But not from nothing.</b> Every run earns INK, won or lost. Spend it at the DRAWING BOARD on things that last: upgrades, and neighbours who bring new cards with them. THE BOOK has everything there is to do.</p>
       <p>Two saves? THE BOOK, right at the bottom, can move your game from one browser to another.</p>
-      <p class="keys">On a keyboard: 1 to 0 pick a card, Enter plays it, left and right choose who at, E ends your turn.</p>`), el('div', 'meanings', meanings(...Object.values(CARDS).map((c) => c.front), backOf({ uid: 0, id: 'shot', back: null }))));
+      <p class="keys">On a keyboard: 1 to 0 pick a card, Enter plays it, left and right choose who at, E ends your turn.</p>
+      <p>It plays with no signal, once you've had it open. On a phone, add it to your home screen, and it gets the whole of the screen.</p>`), el('div', 'meanings', meanings(...Object.values(CARDS).map((c) => c.front), backOf({ uid: 0, id: 'shot', back: null }))));
   });
 }
 function sounds(box: HTMLElement): void {

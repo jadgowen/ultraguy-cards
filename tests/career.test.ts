@@ -1,7 +1,7 @@
 import { PAGES } from '../src/game/pages';
 import { describe, expect, test } from 'vitest';
 import { CARDS, CARD_IDS, backOf, frontOf } from '../src/game/cards';
-import { type Career, NOTE_IDS, affordable, bringHome, canBe, drawUp, endRun, finished, folkCost, fromBefore, kitOf, learn, newCareer, rankCost, swapDeck, upgrade } from '../src/game/career';
+import { met, secret, type Career, NOTE_IDS, affordable, bringHome, canBe, drawUp, endRun, finished, folkCost, fromBefore, kitOf, learn, newCareer, rankCost, swapDeck, upgrade } from '../src/game/career';
 import { endTurn, startFight } from '../src/game/fight';
 import { HERO_IDS, SECOND_COST } from '../src/game/heroes';
 import { BOARD, BOARD_IDS, FOLK_IDS, LAYERS, type Kit, bareKit } from '../src/game/kit';
@@ -180,4 +180,12 @@ test('it gets somewhere', { timeout: 120000 }, () => {
     console.log('everything bought:', [0, 2, 4, 5, 6, 7, 8, 10, 12, 14].map((l) => `L${l} ${W(full(l))}`).join(', '));
   }
   expect(at[RUNS - 1].board / LIVES).toBeGreaterThan(6);
+});
+test('CULL isn’t mentioned till he’s turned up', () => {
+  const c = newCareer();
+  expect([met(c), secret(c, 'desk'), secret(c, 'again')]).toEqual([['ultraguy', 'rivet', 'pip'], true, true]);
+  c.pages = PAGES.length;
+  expect(secret(c, 'desk')).toBe(false);
+  c.notes.push('desk');
+  expect([met(c).length, secret(c, 'again')]).toEqual([4, false]);
 });

@@ -98,6 +98,10 @@ export const STARS = [{ plays: 10, ink: 2 }, { plays: 30, ink: 4 }, { plays: 60,
 export const starsAt = (plays: number): number => STARS.filter((s) => plays >= s.plays).length;
 export const starsOf = (c: Career, id: CardId): number => starsAt(c.plays[id] ?? 0);
 /** Whether you could be offered it at all. */
+/** Everybody it's all right to mention. (CULL'd give the ending away) */
+export const met = (c: Career): HeroId[] => HERO_IDS.filter((h) => h !== 'cull' || canBe(c, h));
+/** The same, for what there is to do. */
+export const secret = (c: Career, n: NoteId): boolean => !c.notes.includes(n) && ((n === 'desk' && c.pages < PAGES.length) || (n === 'again' && !canBe(c, 'cull')));
 export const known = (c: Career, id: CardId): boolean => (!CARDS[id].from || c.folk.includes(CARDS[id].from!)) && (!CARDS[id].hero || canBe(c, CARDS[id].hero!));
 export interface NewStar { id: CardId; stars: number; ink: number }
 /** A fight's over: everything played in it, you know a little better. */
