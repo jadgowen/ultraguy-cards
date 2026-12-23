@@ -312,7 +312,11 @@ const offer = (cards: HTMLElement[], tap: (i: number) => void): HTMLElement => {
 export function reward(r: Run, changed: () => void, learnt = ''): HTMLElement {
   const s = el('div', 'screen reward'), st = r.stage;
   if (st.k !== 'reward') return s;
-  s.append(el('div', 'head', `<h2>${nodeAt(r)!.stop === 'boss' ? PLACES[r.place].down : nodeAt(r)!.stop === 'miniboss' ? `${ENEMIES[nodeAt(r)!.foes[0]].name}’S HAD IT` : 'THAT’S THEM'}</h2><p>${nodeAt(r)!.stop === 'boss' ? `${PLACES[r.place].after} ` : st.tools ? 'It had a couple of things on it. ' : ''}${st.cards || st.backs ? 'Take a card, and draw a back.' : 'On you go.'}</p><p class="paid">${bolts(st.bolts)} picked up${st.dared ? `, and ${bolts(st.dared)} for the dare` : ''}</p>${learnt}`));
+  s.append(el('div', 'head', `<h2>${nodeAt(r)!.stop === 'boss' ? PLACES[r.place].down : nodeAt(r)!.stop === 'miniboss' ? `${ENEMIES[nodeAt(r)!.foes[0]].name}’S HAD IT` : 'THAT’S THEM'}</h2><p>${nodeAt(r)!.stop === 'boss' ? `${PLACES[r.place].after} ` : st.tools ? 'It had a couple of things on it. ' : ''}${st.cards || st.backs ? 'Take a card, and draw a back.' : 'On you go.'}</p>`));
+  // What's yours already, all in a row; under it, what there is to pick from
+  const got = el('div', 'got', `<p class="paid">${bolts(st.bolts)} picked up${st.dared ? `, and ${bolts(st.dared)} for the dare` : ''}</p>${learnt}`);
+  if (st.sticker && !st.spare) got.append(stickerEl(st.sticker));
+  s.append(got);
   const two = el('div', 'halves');
   const half = (name: string, note: string, inside: HTMLElement | null, meaning: string) => {
     const h = el('section', inside ? '' : 'had', `<h3>${name}</h3><p>${note}</p>`);
@@ -326,10 +330,12 @@ export function reward(r: Run, changed: () => void, learnt = ''): HTMLElement {
     h.append(row);
     two.append(h);
   }
-  if (st.sticker) {
-    const id = st.sticker, h = el('section', st.spare ? 'wide' : 'wide found', st.spare ? '<h3>A STICKER</h3><p>Your pockets are full. Tap it to swap one.</p>' : ''), e = stickerEl(id);
-    if (!st.spare) e.querySelector('h4')!.prepend('A STICKER: ');
-    if (st.spare) { const b = button('', 'ware', () => swapFor(r, id, (i) => { swapSticker(r, i); sfx('pickup'); changed(); })); b.append(e); h.append(b); } else h.append(e);
+  if (st.sticker && st.spare) {
+    const id = st.sticker, h = el('section', 'wide', '<h3>A STICKER</h3><p>Your pockets are full. Tap it to swap one.</p>'), row = el('div', 'shelf');
+    const b = button('', 'ware', () => swapFor(r, id, (i) => { swapSticker(r, i); sfx('pickup'); changed(); }));
+    b.append(stickerEl(id));
+    row.append(b);
+    h.append(row);
     two.append(h);
   }
   half('A NEW CARD', cards ? 'One goes in your deck.' : 'Done.', cards && offer(cards.map((c) => onOffer(r, c)), (i) => { takeCard(r, cards[i]); sfx('pickup'); changed(); }), cards ? meanings(...cards.map((c) => CARDS[c].front)) : '');
