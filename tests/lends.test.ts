@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
+import { bareKit } from '../src/game/kit';
+import { EVENTS, EVENT_IDS, canChoose, cardsFor, decide } from '../src/game/events';
 import { BACKS, BACK_IDS, CARDS, CARD_IDS, type Side, facing, frontOf, suits } from '../src/game/cards';
 import { canDraw, newRun } from '../src/game/run';
-import { endTurn, play, startFight } from '../src/game/fight';
+import { choose, endTurn, play, startFight } from '../src/game/fight';
 import { describe as say } from '../src/game/words';
 
 const at = (id: keyof typeof CARDS, back: Parameters<typeof suits>[1] | null) => ({ uid: 1, id, back });
@@ -36,4 +38,31 @@ test('in a fight: cheaper to play, stays when it’s KEPT, and stops if it’s r
   const c = f.hand.find((h) => !h.over)!;
   c.back = null;
   expect(facing(c).keep).toBeUndefined();
+});
+test('nobody hands you one on a card it’d do nothing for', () => {
+  for (let s = 0; s < 60; s++) {
+    const r = newRun(s, { ...bareKit(), twists: ['backs'], hero: (['ultraguy', 'rivet', 'pip', 'cull'] as const)[s % 4] });
+    for (const c of r.deck) if (c.back) expect(suits(c.id, c.back), `${c.id} ${c.back}`).toBe(true);
+    for (const id of EVENT_IDS) EVENTS[id].choices.forEach((c, i) => {
+      const x = newRun(s);
+      x.hp = 60; x.bolts = 90; x.deck[5].back = 'jab'; x.stickers = ['star'];
+      const had = new Map(x.deck.map((d) => [d.uid, d.back]));
+      x.stage = { k: 'event', id };
+      if (!canChoose(x, c) || c.label === 'EXCHANGE ONE') return;
+      const ok = cardsFor(x, c);
+      decide(x, i, ok[s % Math.max(1, ok.length)]?.uid);
+      for (const d of x.deck) if (d.back && d.back !== had.get(d.uid)) expect(suits(d.id, d.back), `${c.label}: ${d.id} ${d.back}`).toBe(true);
+    });
+  }
+});
+test('LOOSE END goes off when its front’s DELETED, and WIRED IN puts one up', () => {
+  const deck = newRun(1).deck.slice(0, 5).map((c) => ({ ...c, id: 'crop' as const, back: 'loose' as const }));
+  const f = startFight(deck, 70, 70, ['heavy'], { seed: 2 });
+  play(f, f.hand[0].uid, 0);
+  const hp = f.foes[0].hp + f.foes[0].block;
+  choose(f, f.hand[0].uid);
+  expect(hp - f.foes[0].hp - f.foes[0].block).toBe(6);
+  const g = startFight(deck.map((c) => ({ ...c, id: 'spanner' as const, back: 'wired' as const })), 70, 70, ['heavy'], { seed: 2 }, [], undefined, 'rivet'), had = g.perks.turret;
+  play(g, g.hand[0].uid, 0);
+  expect(g.perks.turret).toBe(had + 1);
 });

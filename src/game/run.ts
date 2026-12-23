@@ -141,7 +141,7 @@ export function newRun(seed: number, kit: Kit = bareKit()): Run {
   for (let i = odd(kit, 'stuck') ? POCKETS : b.album; i > 0; i--) gainSticker(r, aSticker(r));
   // The head start: an ordinary back each, on different sorts of card if it can
   const plain = BACK_IDS.filter((x) => backRarity(x) === 'common' && !backFrom(x) && !backHero(x));
-  for (const c of shuffled(dice, r.deck.filter((x) => x.id !== 'turn')).slice(0, odd(kit, 'backs') ? 99 : b.head)) if (canDraw(c, 'jab')) c.back = pick(dice, plain);
+  for (const c of shuffled(dice, r.deck.filter((x) => x.id !== 'turn')).slice(0, odd(kit, 'backs') ? 99 : b.head)) if (canDraw(c, 'jab')) c.back = pick(dice, plain.filter((x) => canDraw(c, x)));
   for (let i = 0; i < hard(kit.layer).glitch; i++) r.deck.push({ uid: r.uid++, id: 'glitch', back: null });
   if (kit.roam) r.stage = whereFirst(r);
   if (b.toolbox) r.stage = { k: 'start', tools: offerTools(r, b.toolbox + 1) };

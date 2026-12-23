@@ -1,6 +1,6 @@
 // Things that happen on the way. Each says what every choice costs and gets you before you make it (what it can't say
 // is which card, or which tool). Pure: a choice changes the run, and says what came of it.
-import { BACKS, CARDS, type BackId, type Card, type Rarity, backOf, backRarity } from './cards';
+import { BACKS, CARDS, type BackId, type Card, type Rarity, backOf, backRarity, suits } from './cards';
 import { below, pick, roll } from './rng';
 import { POCKETS, STICKERS } from './stickers';
 import { type Run, aSticker, backPool, canDraw, cardPool, gainSticker, gainTool, makeCard, offerTools } from './run';
@@ -22,7 +22,8 @@ const heal = (r: Run, n: number) => { const by = Math.min(n, r.maxHp - r.hp); r.
 const hardy = (n: number) => (r: Run) => r.hp > n;
 const named = (c: Card) => CARDS[c.id].front.name;
 const aCard = (r: Run, rarity: Rarity, not?: string) => pick(r.dice, cardPool(r).filter((c) => CARDS[c].rarity === rarity && c !== not));
-const aBack = (r: Run, rarity: Rarity) => pick(r.dice, backPool(r).filter((b) => b !== 'trace' && backRarity(b) === rarity)) as Exclude<BackId, 'trace'>;
+/** One that'd do something on that card. */
+const aBack = (r: Run, rarity: Rarity, on: Card['id']) => pick(r.dice, backPool(r).filter((b) => b !== 'trace' && backRarity(b) === rarity && suits(on, b))) as Exclude<BackId, 'trace'>;
 const add = (r: Run, id: Card['id'], back: BackId | null = null) => { r.deck.push({ ...makeCard(r, r.uid++, id), back }); return CARDS[id].front.name; };
 const remove = (r: Run, c: Card) => { r.deck = r.deck.filter((x) => x !== c); };
 const draw = (r: Run, c: Card, b: BackId) => { c.back = b; r.tally.backs++; };
@@ -41,7 +42,7 @@ const E = {
   note: {
     name: 'A NOTE', art: 'index', text: 'Pinned to the back of a house, in pencil: “COME BACK AND DO THIS BIT.” Nobody did.',
     choices: [
-      { label: 'DO THAT BIT', note: 'An uncommon back, on a BLANK of yours.', card: (c) => c.back === null && canDraw(c, 'jab'), go: (r, c) => { const b = aBack(r, 'uncommon'); draw(r, c, b); return `${named(c)} has ${BACKS[b].side.name} on the back of it now.`; } },
+      { label: 'DO THAT BIT', note: 'An uncommon back, on a BLANK of yours.', card: (c) => c.back === null && canDraw(c, 'jab'), go: (r, c) => { const b = aBack(r, 'uncommon', c.id); draw(r, c, b); return `${named(c)} has ${BACKS[b].side.name} on the back of it now.`; } },
       { label: 'KEEP THE NOTE', note: 'Look again at what’s on offer, twice more.', go: (r) => { r.looks += 2; return 'It might come in useful. Notes do.'; } },
     ],
   },
@@ -79,7 +80,7 @@ const E = {
     name: 'REJECTED', art: 'stamp', text: 'A rubber stamp the size of a van. It doesn’t mind what it stamps. It only minds that it does.',
     choices: [
       { label: 'HAND ONE OVER', note: 'A card’s gone from your deck.', can: spare, card: () => true, go: (r, c) => { remove(r, c); return `${named(c)}: REJECTED.`; } },
-      { label: 'HAND YOURSELF OVER', note: 'Lose 7 life. Get an uncommon card, with a back on it.', can: hardy(7), go: (r) => { lose(r, 7); const c = aCard(r, 'uncommon'), b = aBack(r, 'uncommon'); r.tally.backs++; add(r, c, CARDS[c].front.erase ? null : b); return `It says APPROVED, backwards, on your forehead. And it’s dropped ${CARDS[c].front.name}.`; } },
+      { label: 'HAND YOURSELF OVER', note: 'Lose 7 life. Get an uncommon card, with a back on it.', can: hardy(7), go: (r) => { lose(r, 7); const c = aCard(r, 'uncommon'), b = aBack(r, 'uncommon', c); r.tally.backs++; add(r, c, CARDS[c].front.erase ? null : b); return `It says APPROVED, backwards, on your forehead. And it’s dropped ${CARDS[c].front.name}.`; } },
       { label: 'WALK ROUND IT', note: 'Nothing happens.', go: () => 'It stamps the road where you were.' },
     ],
   },
@@ -107,7 +108,7 @@ const E = {
   hole: {
     name: 'A HOLE', art: 'burrower', text: 'It goes down a long way. There’s a light on at the bottom, which is either very good or very bad.',
     choices: [
-      { label: 'JUMP', note: 'Lose 12 life. A rare back, on a card of yours.', can: hardy(12), card: (c) => canDraw(c, 'jab'), go: (r, c) => { lose(r, 12); const b = aBack(r, 'rare'); draw(r, c, b); return `${BACKS[b].side.name}, on the back of ${named(c)}. It was a lamp. Somebody had been drawing by it.`; } },
+      { label: 'JUMP', note: 'Lose 12 life. A rare back, on a card of yours.', can: hardy(12), card: (c) => canDraw(c, 'jab'), go: (r, c) => { lose(r, 12); const b = aBack(r, 'rare', c.id); draw(r, c, b); return `${BACKS[b].side.name}, on the back of ${named(c)}. It was a lamp. Somebody had been drawing by it.`; } },
       { label: 'CLIMB ROUND', note: 'Nothing happens.', go: () => 'The light goes out. You’re almost sure it winked.' },
     ],
   },
@@ -143,7 +144,7 @@ const E = {
   other: {
     name: 'ANOTHER ULTRAGUY', art: 'ultraguy', text: 'He’s only a sketch. No back to him at all. He’s holding out what he’s got.',
     choices: [
-      { label: 'TAKE HIS CARDS', note: 'Two common cards, with backs on them.', go: (r) => { const got = [0, 1].map(() => { const c = aCard(r, 'common'); r.tally.backs++; return add(r, c, aBack(r, 'common')); }); return `${got.join(' and ')}. He gives you a thumbs-up. It’s only got the one side.`; } },
+      { label: 'TAKE HIS CARDS', note: 'Two common cards, with backs on them.', go: (r) => { const got = [0, 1].map(() => { const c = aCard(r, 'common'); r.tally.backs++; return add(r, c, aBack(r, 'common', c)); }); return `${got.join(' and ')}. He gives you a thumbs-up. It’s only got the one side.`; } },
       { label: 'GIVE HIM ONE', note: 'A card’s gone from your deck. Heal 10.', can: spare, card: () => true, go: (r, c) => { remove(r, c); heal(r, 10); return `He holds ${named(c)} up to the light. He’s never seen the back of one.`; } },
     ],
   },
@@ -157,7 +158,7 @@ const E = {
   bridge: {
     name: 'A PAPER BRIDGE', art: 'crane', text: 'Folded, by somebody who was good at it. It goes all the way over. It moves when you breathe.',
     choices: [
-      { label: 'GO OVER', note: 'Lose 6 life. An uncommon back, on a card of yours.', can: hardy(6), card: (c) => canDraw(c, 'jab'), go: (r, c) => { lose(r, 6); const b = aBack(r, 'uncommon'); draw(r, c, b); return `It holds, until it doesn’t. You land with ${BACKS[b].side.name}, on the back of ${named(c)}.`; } },
+      { label: 'GO OVER', note: 'Lose 6 life. An uncommon back, on a card of yours.', can: hardy(6), card: (c) => canDraw(c, 'jab'), go: (r, c) => { lose(r, 6); const b = aBack(r, 'uncommon', c.id); draw(r, c, b); return `It holds, until it doesn’t. You land with ${BACKS[b].side.name}, on the back of ${named(c)}.`; } },
       { label: 'UNFOLD IT', note: '30 bolts.', go: (r) => { r.bolts += 30; return 'It’s somebody’s homework. It was pinned at both ends.'; } },
     ],
   },
@@ -187,7 +188,7 @@ const E = {
   eraser: {
     name: 'AN ERASER', art: 'snips', text: 'Pink one end, blue the other, and tied to some scissors so that nobody walks off with it. Everybody’s been told that the blue end does ink. It doesn’t. It does something else.',
     choices: [
-      { label: 'THE PINK END', note: 'Rub out the back of a card. A rare one goes there instead.', card: (c) => c.back !== null && canDraw({ ...c, back: null }, 'jab'), go: (r, c) => { const was = backOf(c).name, b = aBack(r, 'rare'); draw(r, c, b); return `${was} comes off. There was ${BACKS[b].side.name} under it.`; } },
+      { label: 'THE PINK END', note: 'Rub out the back of a card. A rare one goes there instead.', card: (c) => c.back !== null && canDraw({ ...c, back: null }, 'jab'), go: (r, c) => { const was = backOf(c).name, b = aBack(r, 'rare', c.id); draw(r, c, b); return `${was} comes off. There was ${BACKS[b].side.name} under it.`; } },
       { label: 'THE BLUE END', note: 'Lose 8 life. Every BLANK back you’ve got now gives 2 more SHIELD.', can: hardy(8), go: (r) => { lose(r, 8); for (const c of r.deck) if (c.back === null) c.pad = (c.pad ?? 0) + 2; return 'It doesn’t rub out. It rubs in.'; } },
       { label: 'PUT IT DOWN', note: 'Nothing happens.', go: () => 'It bounces, once, the wrong way.' },
     ],

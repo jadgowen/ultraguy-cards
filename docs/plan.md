@@ -119,5 +119,8 @@ blank, and a run is you deciding what goes on them.
 24. **BACKS THAT HELP THEIR FRONT.** Six: BLEED (3 more damage), LINING (SHIELD as well), PAPERCLIP (KEPT), MARGIN NOTES (draws), CUT-OUT (costs 1 less),
     PRESSED HARD (5 more damage). Before this no back did anything for the card it was on. Choosing where to draw one shows each front as it'd be. Everyone in your way has 11% more life now, not 8%.
 
+25. **And one of those each:** SECOND NATURE (ULTRAGUY: POWER), WIRED IN (RIVET: a TURRET), STATIC (PIP: SPARK), LOOSE END (CULL: goes off when its front's
+    DELETED). And nobody hands you a back on a card it'd do nothing for: four events, HEAD START and an odd rule could.
+
 ## Next, roughly in order
-25. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+26. Whatever playtesting turns up (`docs/playtest.md` has what to look for).

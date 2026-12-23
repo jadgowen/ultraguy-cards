@@ -54,6 +54,9 @@ export function describe(s: Side, w: Words = {}): string {
     if (l.draw) out.push(`Its FRONT draws ${cards(l.draw)} as well.`);
     if (l.cost) out.push(`Its FRONT costs ${l.cost} less.`);
     if (l.keep) out.push('Its FRONT is KEPT.');
+    const small = (fx: readonly Fx[]) => fx.map((x) => line(x, {}, 0)).map((t) => `${t[0].toLowerCase()}${t.slice(1)}`).join(' ');
+    if (l.also) out.push(`Its FRONT as well: ${small(l.also)}`);
+    if (l.gone) out.push(`If its FRONT’s DELETED: ${small(l.gone)}`);
   }
   if (s.keep) out.push('KEPT.');
   if (s.erase) out.push('ERASED once played.');

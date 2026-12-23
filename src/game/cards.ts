@@ -42,7 +42,7 @@ export type Kind = 'attack' | 'skill' | 'power' | 'blank';
 export type Rarity = 'starter' | 'common' | 'uncommon' | 'rare' | 'junk';
 
 /** `dmg`: on every hit. `cost`: that much less. The rest, as well as whatever else it does. */
-export interface Lends { dmg?: number; cost?: number; block?: number; draw?: number; keep?: true }
+export interface Lends { dmg?: number; cost?: number; block?: number; draw?: number; keep?: true; /** Anything else (that doesn't need aiming). */ also?: readonly Fx[]; /** When it's DELETED, front showing. */ gone?: readonly Fx[] }
 export interface Side {
   name: string;
   cost: number;
@@ -224,6 +224,10 @@ const BACKS_DRAWN = {
   cutout: plusBack(back('rare', 'CUT-OUT', 1, 'attack', 'cutout', [{ k: 'dmg', n: 6 }]), { lends: { cost: 1 } }),
   pressed: plusBack(back('rare', 'PRESSED HARD', 1, 'attack', 'pressed', [{ k: 'dmg', n: 9 }]), { lends: { dmg: 5 } }),
   followup: only('ultraguy', back('common', 'FOLLOW-UP', 1, 'attack', 'rapid', [{ k: 'dmg', n: 6 }, { k: 'draw', n: 1 }])),
+  nature: only('ultraguy', plusBack(back('rare', 'SECOND NATURE', 1, 'skill', 'overdrive', [{ k: 'block', n: 8 }]), { lends: { also: [{ k: 'power', n: 1 }] } })),
+  wired: only('rivet', plusBack(back('uncommon', 'WIRED IN', 1, 'skill', 'bolted', [{ k: 'block', n: 4 }]), { lends: { also: [{ k: 'build', n: 1 }] } })),
+  static: only('pip', plusBack(back('common', 'STATIC', 0, 'skill', 'cling', [{ k: 'spark', n: 3 }]), { lends: { also: [{ k: 'spark', n: 2 }] } })),
+  loose: only('cull', plusBack(back('uncommon', 'LOOSE END', 1, 'attack', 'film', [{ k: 'dmg', n: 8 }]), { lends: { gone: [{ k: 'dmg', n: 6, all: true }] } })),
   reserves: only('ultraguy', back('uncommon', 'RESERVES', 0, 'attack', 'charge', [{ k: 'dmg', n: 5, per: 'energy', more: 6 }, { k: 'spend' }])),
   backflip: only('ultraguy', back('uncommon', 'BACKFLIP', 0, 'skill', 'spring', [{ k: 'block', n: 5 }, { k: 'flip', n: 1 }])),
   underside: only('rivet', back('common', 'UNDERSIDE', 1, 'skill', 'bolted', [{ k: 'block', n: 7, per: 'turrets', more: 1 }])),
@@ -264,7 +268,7 @@ function finest(s: Side): Side {
 function lent(s: Side, l: Lends): Side {
   const fx = s.fx.map((f) => (f.k === 'dmg' && l.dmg ? { ...f, n: f.n + l.dmg } : f));
   const first = fx[0]?.k === 'flip' || fx[0]?.k === 'cut' ? 0 : 1; // (those have to come last)
-  return { ...s, cost: Math.max(0, s.cost - (l.cost ?? 0)), ...(l.keep && { keep: true as const }), fx: [...(l.draw ? [{ k: 'draw' as const, n: l.draw }] : []), ...fx.slice(0, first), ...(l.block ? [{ k: 'block' as const, n: l.block }] : []), ...fx.slice(first)] };
+  return { ...s, cost: Math.max(0, s.cost - (l.cost ?? 0)), ...(l.keep && { keep: true as const }), ...(l.gone && { gone: [...(s.gone ?? []), ...l.gone] }), fx: [...(l.draw ? [{ k: 'draw' as const, n: l.draw }] : []), ...fx.slice(0, first), ...(l.block ? [{ k: 'block' as const, n: l.block }] : []), ...(l.also ?? []), ...fx.slice(first)] };
 }
 const helped = new Map<string, Side>();
 export function frontOf(c: Card): Side {
