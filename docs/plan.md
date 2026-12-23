@@ -116,5 +116,8 @@ blank, and a run is you deciding what goes on them.
 23. **DARES.** A third of ordinary fights come with one ("Win in 3 turns", "Don't play a BLANK"), for 15 to 25 bolts. Nothing happens if you
     don't. Six of them, and a note for doing three in a run.
 
+24. **BACKS THAT HELP THEIR FRONT.** Six: BLEED (3 more damage), LINING (SHIELD as well), PAPERCLIP (KEPT), MARGIN NOTES (draws), CUT-OUT (costs 1 less),
+    PRESSED HARD (5 more damage). Before this no back did anything for the card it was on. Choosing where to draw one shows each front as it'd be. Everyone in your way has 11% more life now, not 8%.
+
 ## Next, roughly in order
-24. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+25. Whatever playtesting turns up (`docs/playtest.md` has what to look for).

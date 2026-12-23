@@ -1,6 +1,6 @@
 // A run: your deck, your life, the way there, and what you're in the middle of. All of it plain data (src/save.ts keeps
 // it as it is). Pure.
-import { BACK_IDS, type BackId, CARDS, CARD_IDS, type Card, type CardId, type Rarity, PERKS, backFrom, backHero, backRarity } from './cards';
+import { BACK_IDS, type BackId, CARDS, CARD_IDS, type Card, type CardId, type Rarity, PERKS, suits, backFrom, backHero, backRarity } from './cards';
 import { DARES, DARE_IDS } from './dares';
 import { type EventId, happen } from './events';
 import { HEROES } from './heroes';
@@ -119,8 +119,8 @@ export function makeCard(r: Pick<Run, 'kit'>, uid: number, id: CardId): Card {
 /** How hard everybody is, odd rules and all. */
 function against(k: Kit): Harder {
   const h = hard(k.layer);
-  // (A bit more than it says in enemies.ts: you've got stickers)
-  return { life: h.life * 1.08 * (odd(k, 'strong') ? 1.33 : 1) * (odd(k, 'glass') ? 0.75 : 1) * (odd(k, 'slow') ? 0.67 : 1) * (odd(k, 'echo') ? 1.5 : 1), power: h.power + (odd(k, 'glass') ? 2 : 0), bigPower: h.bigPower, bigLife: h.bigLife + (odd(k, 'tall') ? 0.5 : 0), mist: odd(k, 'mist') ? 1 : 0, energy: (odd(k, 'strong') ? 1 : 0) - (odd(k, 'slow') ? 1 : 0), hand: odd(k, 'hands') ? 2 : 0, encore: odd(k, 'echo') ? 1 : 0 };
+  // (A bit more than it says in enemies.ts: you've got stickers, and backs that help)
+  return { life: h.life * 1.11 * (odd(k, 'strong') ? 1.33 : 1) * (odd(k, 'glass') ? 0.75 : 1) * (odd(k, 'slow') ? 0.67 : 1) * (odd(k, 'echo') ? 1.5 : 1), power: h.power + (odd(k, 'glass') ? 2 : 0), bigPower: h.bigPower, bigLife: h.bigLife + (odd(k, 'tall') ? 0.5 : 0), mist: odd(k, 'mist') ? 1 : 0, energy: (odd(k, 'strong') ? 1 : 0) - (odd(k, 'slow') ? 1 : 0), hand: odd(k, 'hands') ? 2 : 0, encore: odd(k, 'echo') ? 1 : 0 };
 }
 const noTally = (): Run['tally'] => ({ fights: 0, minis: 0, backs: 0, bought: 0, clean: 0, blow: 0, flips: 0, stuck: 0, bosses: [] });
 /** Not everybody starts DOWNTOWN: two to choose from. */
@@ -330,7 +330,7 @@ export function takeCard(r: Run, id: CardId | null): boolean {
   return true;
 }
 /** A tracing of something that's erased when it's played would never be seen. */
-export const canDraw = (c: Card, b: BackId): boolean => c.back !== b && !CARDS[c.id].front.erase && (b !== 'trace' || c.id !== 'turn');
+export const canDraw = (c: Card, b: BackId): boolean => c.back !== b && !CARDS[c.id].front.erase && (b !== 'trace' || c.id !== 'turn') && suits(c.id, b);
 /** Draws one of the backs on offer on a card of yours. At DOT'S, that's what you stopped for. */
 export function drawBack(r: Run, b: BackId | null, uid?: number): boolean {
   const s = r.stage;

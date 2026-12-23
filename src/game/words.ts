@@ -47,6 +47,14 @@ export function describe(s: Side, w: Words = {}): string {
   if (s.kind === 'blank' && sketch) out.push(`Deal {+${sketch}} damage to somebody.`);
   if (s.turned) out.push(...s.turned.map((fx) => line(fx, {}, 0)).map((t) => `Whenever it’s turned over, ${t[0].toLowerCase()}${t.slice(1)}`));
   if (s.gone) { const t = s.gone.map((fx) => line(fx, {}, 0)).join(' '); out.push(`When it’s DELETED: ${t[0].toLowerCase()}${t.slice(1)}`); }
+  if (s.lends) {
+    const l = s.lends;
+    if (l.dmg) out.push(`Its FRONT deals ${l.dmg} more damage, every hit.`);
+    if (l.block) out.push(`Its FRONT gives ${l.block} SHIELD as well.`);
+    if (l.draw) out.push(`Its FRONT draws ${cards(l.draw)} as well.`);
+    if (l.cost) out.push(`Its FRONT costs ${l.cost} less.`);
+    if (l.keep) out.push('Its FRONT is KEPT.');
+  }
   if (s.keep) out.push('KEPT.');
   if (s.erase) out.push('ERASED once played.');
   return out.join(' ');

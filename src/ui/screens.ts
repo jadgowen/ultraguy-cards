@@ -10,7 +10,7 @@ import { POCKETS, STICKERS, type StickerId } from '../game/stickers';
 import { TOOLS, type ToolId } from '../game/tools';
 import { keep, kept } from '../save';
 import { art, icon, portrait } from './art';
-import { cardEl, marked, meanings, sideEl } from './cardView';
+import { cardEl, faceHtml, marked, meanings, sideEl } from './cardView';
 import { button, el } from './dom';
 import { sfx, toggle } from './sound';
 
@@ -39,14 +39,16 @@ function bothSides(c: Card): void {
     box.append(row, el('div', 'meanings', meanings(f, b)));
   });
 }
-function grid(cards: readonly (Card | Held)[], tap: (c: Card) => void, can: (c: Card) => boolean = () => true): HTMLElement {
+function grid(cards: readonly (Card | Held)[], tap: (c: Card) => void, can: (c: Card) => boolean = () => true, /** Fronts as they'd be with this on the back. */ with_?: BackId): HTMLElement {
   const g = el('div', 'grid');
   for (const c of cards) {
     const b = el('button', 'pickable');
     b.type = 'button';
     b.disabled = !can(c);
     b.setAttribute('aria-label', `${CARDS[c.id].front.name}, back: ${backOf(c).name}`);
-    b.append(cardEl(c, 'over' in c && c.over));
+    const e = cardEl(c, 'over' in c && c.over);
+    if (with_ && can(c)) e.front.innerHTML = faceHtml(frontOf({ ...c, back: with_ }), {}, backOf(c));
+    b.append(e);
     b.addEventListener('click', () => tap(c));
     g.append(b);
   }
@@ -220,7 +222,7 @@ function backEl(b: BackId): HTMLElement {
 /** Which card it goes on. */
 function drawOn(r: Run, b: BackId, done: () => void): void {
   overlay(`DRAW ${b === 'trace' ? 'A TRACING' : BACKS[b].side.name} ON WHICH?`, (box, shut) => {
-    box.append(el('p', 'note', 'These are the fronts. The strip along the bottom says what’s on the back now.'), grid(r.deck, (c) => {
+    box.append(el('p', 'note', `These are the fronts${backSide(b).lends ? ', as they’d be with this on the back' : ''}. The strip along the bottom says what’s on the back now.`), grid(r.deck, (c) => {
       const was = c.back, sure = () => { drawBack(r, b, c.uid); sfx('checkpoint'); shut(); done(); };
       if (was === null) { sure(); return; }
       overlay('DRAW OVER IT?', (inner, no) => {
@@ -228,7 +230,7 @@ function drawOn(r: Run, b: BackId, done: () => void): void {
         for (const [label, s] of [['NOW', backOf(c)], ['INSTEAD', backSide(b, c)]] as const) { const d = el('div', 'one', `<h3>${label}</h3>`); d.append(sideEl(s, 'rear')); row.append(d); }
         inner.append(row, button('DRAW IT', 'main', () => { no(); sure(); }));
       }, 'NOT THAT ONE');
-    }, (c) => canDraw(c, b)));
+    }, (c) => canDraw(c, b), b));
   }, 'BACK');
 }
 const offer = (cards: HTMLElement[], tap: (i: number) => void): HTMLElement => {

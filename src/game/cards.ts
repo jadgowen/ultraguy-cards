@@ -41,6 +41,8 @@ export type Perk = (typeof PERKS)[number];
 export type Kind = 'attack' | 'skill' | 'power' | 'blank';
 export type Rarity = 'starter' | 'common' | 'uncommon' | 'rare' | 'junk';
 
+/** `dmg`: on every hit. `cost`: that much less. The rest, as well as whatever else it does. */
+export interface Lends { dmg?: number; cost?: number; block?: number; draw?: number; keep?: true }
 export interface Side {
   name: string;
   cost: number;
@@ -54,6 +56,8 @@ export interface Side {
   turned?: readonly Fx[];
   /** What happens when it's DELETED with this side showing. (The same) */
   gone?: readonly Fx[];
+  /** (A back) What it does for the front of the card it's on, for as long as it's there. */
+  lends?: Lends;
   /** What's drawn on it: a drawing (src/ui/art.ts), or somebody's portrait. */
   art: string;
 }
@@ -66,7 +70,7 @@ const back = (rarity: BackDef['rarity'], name: string, cost: number, kind: Kind,
 
 /** With something more to it. */
 const plus = (d: CardDef, more: Pick<Side, 'keep' | 'turned' | 'gone'>): CardDef => ({ ...d, front: { ...d.front, ...more } });
-const plusBack = (d: BackDef, more: Pick<Side, 'keep' | 'turned' | 'gone'>): BackDef => ({ ...d, side: { ...d.side, ...more } });
+const plusBack = (d: BackDef, more: Pick<Side, 'keep' | 'turned' | 'gone' | 'lends'>): BackDef => ({ ...d, side: { ...d.side, ...more } });
 const only = <T extends object>(hero: HeroId, d: T) => ({ ...d, hero });
 
 const FRONTS = {
@@ -212,6 +216,13 @@ const BACKS_DRAWN = {
   blurb: back('uncommon', 'BLURB', 0, 'skill', 'bwee', [{ k: 'open', n: 1 }, { k: 'dazed', n: 1 }]),
   spine: plusBack(back('uncommon', 'SPINE', 1, 'skill', 'bookmark', [{ k: 'block', n: 8 }]), { turned: [{ k: 'draw', n: 1 }] }),
   twist: plusBack(back('rare', 'THE TWIST', 1, 'attack', 'blot', [{ k: 'dmg', n: 9, all: true }]), { turned: [{ k: 'dmg', n: 4, all: true }] }),
+  // (These do something for the front)
+  bleed: plusBack(back('common', 'BLEED', 1, 'attack', 'blot', [{ k: 'dmg', n: 6 }]), { lends: { dmg: 3 } }),
+  lining: plusBack(back('common', 'LINING', 1, 'skill', 'plate', [{ k: 'block', n: 6 }]), { lends: { block: 3 } }),
+  clip: plusBack(back('common', 'PAPERCLIP', 0, 'skill', 'clip', [{ k: 'block', n: 4 }]), { lends: { keep: true } }),
+  margin: plusBack(back('uncommon', 'MARGIN NOTES', 1, 'skill', 'pencil', [{ k: 'block', n: 7 }]), { lends: { draw: 1 } }),
+  cutout: plusBack(back('rare', 'CUT-OUT', 1, 'attack', 'cutout', [{ k: 'dmg', n: 6 }]), { lends: { cost: 1 } }),
+  pressed: plusBack(back('rare', 'PRESSED HARD', 1, 'attack', 'pressed', [{ k: 'dmg', n: 9 }]), { lends: { dmg: 5 } }),
   followup: only('ultraguy', back('common', 'FOLLOW-UP', 1, 'attack', 'rapid', [{ k: 'dmg', n: 6 }, { k: 'draw', n: 1 }])),
   reserves: only('ultraguy', back('uncommon', 'RESERVES', 0, 'attack', 'charge', [{ k: 'dmg', n: 5, per: 'energy', more: 6 }, { k: 'spend' }])),
   backflip: only('ultraguy', back('uncommon', 'BACKFLIP', 0, 'skill', 'spring', [{ k: 'block', n: 5 }, { k: 'flip', n: 1 }])),
@@ -249,10 +260,29 @@ function finest(s: Side): Side {
   const i = s.fx.findIndex((f) => f.k === 'dmg' || f.k === 'block' || f.k === 'heal' || f.k === 'power' || f.k === 'perk' || f.k === 'spark');
   return { ...s, fx: i < 0 ? [{ k: 'block', n: 2 }, ...s.fx] : s.fx.map((f, k) => (k === i ? { ...f, n: (f as { n: number }).n + 1 } as Fx : f)) };
 }
+/** With whatever its back does for it. */
+function lent(s: Side, l: Lends): Side {
+  const fx = s.fx.map((f) => (f.k === 'dmg' && l.dmg ? { ...f, n: f.n + l.dmg } : f));
+  const first = fx[0]?.k === 'flip' || fx[0]?.k === 'cut' ? 0 : 1; // (those have to come last)
+  return { ...s, cost: Math.max(0, s.cost - (l.cost ?? 0)), ...(l.keep && { keep: true as const }), fx: [...(l.draw ? [{ k: 'draw' as const, n: l.draw }] : []), ...fx.slice(0, first), ...(l.block ? [{ k: 'block' as const, n: l.block }] : []), ...fx.slice(first)] };
+}
+const helped = new Map<string, Side>();
 export function frontOf(c: Card): Side {
-  if (!c.fine) return CARDS[c.id].front;
-  if (!finer.has(c.id)) finer.set(c.id, finest(CARDS[c.id].front));
-  return finer.get(c.id)!;
+  let s = CARDS[c.id].front;
+  if (c.fine) {
+    if (!finer.has(c.id)) finer.set(c.id, finest(s));
+    s = finer.get(c.id)!;
+  }
+  const l = c.back && c.back !== 'trace' ? (BACKS[c.back].side as Side).lends : undefined;
+  if (!l) return s;
+  const key = `${c.id} ${c.back} ${c.fine ? 1 : 0}`;
+  if (!helped.has(key)) helped.set(key, lent(s, l));
+  return helped.get(key)!;
+}
+/** Whether a back that does something for the front would do anything for this one. */
+export function suits(id: CardId, b: BackId): boolean {
+  const l = b === 'trace' ? undefined : BACKS[b].side.lends, f = CARDS[id].front;
+  return !l || ((!l.dmg || f.fx.some((x) => x.k === 'dmg')) && (!l.cost || f.cost > 0) && (!l.keep || !f.keep));
 }
 function blankOf(pad: number): Side {
   if (!softer.has(pad)) softer.set(pad, { ...BLANK, fx: [{ k: 'block', n: 2 + pad }] });
