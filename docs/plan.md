@@ -151,6 +151,9 @@ blank, and a run is you deciding what goes on them.
     what's there now and what'd go there instead, and nothing's done till you press its button (`pick`, screens.ts: backs, rubbing out, and events). Pop-ups come up from the bottom
     on a phone, and in the middle anywhere else; the pause menu's got switches, and giving up asks properly.
 
+35. **WHAT YOU'VE JUST GOT.** `gains.ts` compares the run with how it was at the last screen, and acts out the difference: the old back rubbed off and the new one drawn in, cards and tools
+    off to the top bar, a card rubbed out, and bolts and life going up and down. Nobody has to wait for it.
+
 ## Next, roughly in order
-35. Two-sided music for the other places, if DOWNTOWN's goes down well.
-36. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+36. Two-sided music for the other places, if DOWNTOWN's goes down well.
+37. Whatever playtesting turns up (`docs/playtest.md` has what to look for).

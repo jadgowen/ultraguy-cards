@@ -39,6 +39,7 @@ scripts/ship.sh "What changed, in a line"   # check, commit, push, deploy, and w
   drawings (inked on a front, pencilled on a back) and the portraits.
 - `src/save.ts`: the run in progress, the career, and the settings. When what a run holds
   changes, bump `VERSION` in `run.ts` and bring old saves along in `upToDate` (or let them drop).
+- `src/ui/gains.ts`: acts out whatever's just changed in a run, between fights: backs drawn, cards got and lost, bolts, life.
 - `src/ui/fx.ts`: what flies about: scraps, shots, rings, screens arriving. All for show, and none of it for anybody who's asked for less movement.
 - `public/`: portraits (`cards.webp`), effects and most of the music, from Ultraguy 3D.
 - `scripts/music.mjs`: the game's own music, written as code (`node scripts/music.mjs`, needs `lame`): the title, the map, DOWNTOWN's fights, and losing.

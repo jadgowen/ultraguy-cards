@@ -25,4 +25,6 @@ much an answer would change:
 
 17. **Picking a card for a back.** Is tap, look, then DRAW IT right, or is it a tap too many once you know your deck?
 
+18. **Watching a back being drawn.** Does it make you want to draw another, or is it in the way?
+
 To see late things early, copy your game first: THE BOOK, MOVE YOUR GAME.

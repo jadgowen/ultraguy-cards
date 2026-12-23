@@ -10,6 +10,7 @@ import { career, dropRun, loadRun, saveCareer, saveRun } from './save';
 import { Battle } from './ui/battle';
 import { board, book, ending, heroPicker, inkOf, layerPicker, ownRules, starLines, today } from './ui/career';
 import { button, el } from './ui/dom';
+import { forget, gains } from './ui/gains';
 import { bolts, event, map, menu, rest, reward, shop, showCards, title, toolBar, toolbox, where } from './ui/screens';
 import { start, tune } from './ui/sound';
 
@@ -36,6 +37,7 @@ let last = '';
 function home(): void {
   const at = clear('title');
   app.dataset.place = '';
+  forget();
   run = null;
   tune('cover');
   const again = () => { saveCareer(); home(); };
@@ -60,6 +62,7 @@ function begin(kit = kitOf(career)): void {
   show();
 }
 
+function deckButton(r: Run): HTMLElement { const b = button(`DECK <b>${r.deck.length}</b>`, 'plain', () => showCards('YOUR DECK', r.deck)); b.dataset.deck = ''; return b; }
 /** Puts up whatever the run's in the middle of. */
 function show(): void {
   const r = run;
@@ -73,6 +76,7 @@ function show(): void {
     const got = endRun(career, r);
     dropRun();
     saveCareer();
+    forget();
     clear();
     tune(st.k !== 'won' ? (seenOff(r) ? 'cover' : 'turned') : r.place === 'desk' ? 'ending' : 'jingle_victory');
     run = null;
@@ -87,7 +91,7 @@ function show(): void {
   bar.append(
     el('div', 'hp', st.k === 'fight' ? `STOP ${r.path.length} OF ${r.map.length}` : `LIFE <b>${r.hp}</b>/${r.maxHp} ${bolts(r.bolts)}`),
     ...(r.tools.length || (r.stickers.length && st.k !== 'fight') ? [toolBar(r)] : []),
-    button(`DECK <b>${r.deck.length}</b>`, 'plain', () => showCards('YOUR DECK', r.deck)),
+    deckButton(r),
     button('MENU', 'plain', () => menu(home, () => { r.stage = { k: 'lost', quit: true }; r.fight = null; learnt = []; show(); })),
   );
   app.append(bar);
@@ -96,11 +100,13 @@ function show(): void {
     tune(stop === 'boss' ? p.bossTune : stop === 'miniboss' ? 'boss' : p.tune);
     battle = new Battle(r.fight!, { changed: () => saveRun(r), done: () => show(), pile: showCards, place: r.place });
     app.append(battle.root);
+    gains(r);
     return;
   }
   tune(st.k === 'shop' || st.k === 'rest' ? 'shop' : 'way');
   put(st.k, st.k === 'start' ? toolbox(r, show) : st.k === 'map' ? map(r, show) : st.k === 'where' ? where(r, show) : st.k === 'event' ? event(r, show) : st.k === 'reward' ? reward(r, show, starLines(learnt)) : st.k === 'shop' ? shop(r, show) : rest(r, show), at);
   if (st.k === 'map') app.querySelector('.map')?.prepend(weather(r.place));
+  gains(r);
 }
 
 addEventListener('pointerdown', start, { once: true });
