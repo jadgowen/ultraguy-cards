@@ -4,7 +4,8 @@ import { ENEMIES } from '../src/game/enemies';
 import { moveWords } from '../src/game/words';
 import { describe, expect, test } from 'vitest';
 import { CARDS, CARD_IDS, backOf, frontOf } from '../src/game/cards';
-import { met, secret, type Career, NOTE_IDS, affordable, bringHome, canBe, drawUp, endRun, finished, folkCost, fromBefore, kitOf, learn, newCareer, rankCost, swapDeck, upgrade } from '../src/game/career';
+import { MATCHES, MATCH_IDS } from '../src/game/matches';
+import { pairUp, met, secret, type Career, NOTE_IDS, affordable, bringHome, canBe, drawUp, endRun, finished, folkCost, fromBefore, kitOf, learn, newCareer, rankCost, swapDeck, upgrade } from '../src/game/career';
 import { endTurn, startFight } from '../src/game/fight';
 import { HERO_IDS, SECOND_COST } from '../src/game/heroes';
 import { BOARD, BOARD_IDS, FOLK_IDS, LAYERS, type Kit, bareKit } from '../src/game/kit';
@@ -148,6 +149,7 @@ test('the book can be finished', () => {
   c.folk = [...FOLK_IDS]; c.notes = [...NOTE_IDS]; c.deepest = LAYERS.length; c.seconds = [...HERO_IDS]; c.pages = PAGES.length;
   for (const id of CARD_IDS) c.plays[id] = 60;
   for (const e of EVERYBODY) c.foes[e] = 1;
+  c.matches = [...MATCH_IDS];
   expect(finished(c)).toBe(1);
 });
 test('playing before there was a book counts for something', () => {
@@ -200,4 +202,11 @@ test('everybody can be met, and has something to say for themselves', () => {
   for (const id of EVERYBODY) for (const m of Object.values(ENEMIES[id].moves)) expect(moveWords(m)).not.toMatch(/undefined|NaN/);
   expect(new Set(EVERYBODY).size).toBe(EVERYBODY.length);
   expect(EVERYBODY.at(-1)).toBe('page');
+});
+test('a match pays the first time you make it, and never again', () => {
+  const c = newCareer(), r = newRun(1);
+  expect(pairUp(c, r)).toEqual([]);
+  r.deck.find((x) => x.id === 'shot')!.back = MATCHES.onetwo.back;
+  expect(pairUp(c, r)).toEqual(['onetwo']);
+  expect([c.ink, pairUp(c, r), c.ink]).toEqual([4, [], 4]);
 });

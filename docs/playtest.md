@@ -27,4 +27,6 @@ much an answer would change:
 
 18. **Watching a back being drawn.** Does it make you want to draw another, or is it in the way?
 
+19. **Matches** (a pink link on a card). Did you put a back somewhere you wouldn't have, to make one? Is it too obvious where a back should go now?
+
 To see late things early, copy your game first: THE BOOK, MOVE YOUR GAME.

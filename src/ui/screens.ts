@@ -4,14 +4,15 @@ import { type Choice, EVENTS, canChoose, cardsFor, decide } from '../game/events
 import type { HeroId } from '../game/heroes';
 import { ENEMIES } from '../game/enemies';
 import { type Node, type Run, canDraw, drawBack, eat, go, goHome, moveOn, nodeAt, orange, rowOf, rubOut, takeCard, takeTool, travel, ways, backPrice, lookAgain, rubPrice, buyCard, buyTool, cardPrice, toolPrice, buySticker, stickerPrice, swapSticker } from '../game/run';
+import { MATCHES, matchOf } from '../game/matches';
 import { ACTS, PLACES } from '../game/places';
-import { GLOSSARY, describe } from '../game/words';
+import { GLOSSARY, describe, matchWords } from '../game/words';
 import { POCKETS, STICKERS, type StickerId } from '../game/stickers';
 import { TOOLS, type ToolId } from '../game/tools';
-import { keep, kept } from '../save';
+import { career, keep, kept } from '../save';
 import { art, icon, portrait } from './art';
 import { calm, drift } from './fx';
-import { cardEl, faceHtml, marked, meanings, sideEl } from './cardView';
+import { cardEl, clasp, faceHtml, marked, meanings, sideEl } from './cardView';
 import { button, el } from './dom';
 import { sfx, toggle } from './sound';
 
@@ -47,13 +48,18 @@ export function overlay(title: string, fill: (box: HTMLElement, shut: () => void
   return shut;
 }
 
+/** If the two sides go together: what they are, and what that does. */
+function paired(c: Card): string {
+  const m = matchOf(c.id, c.back);
+  return m ? `<p class="paired">${icon('pair')}<b>A MATCH: ${MATCHES[m].name}</b> <span>${marked(matchWords(m))}</span></p>` : '';
+}
 /** Both sides of a card, side by side. */
 export function bothSides(c: Card): void {
   const f = frontOf(c), b = backOf(c);
   overlay('BOTH SIDES', (box) => {
     const row = el('div', 'both');
     for (const [label, s, cls] of [['FRONT', f, `front r-${CARDS[c.id].rarity}${c.fine ? ' fine' : ''}`], ['BACK', b, 'rear']] as const) { const d = el('div', 'one', `<h3>${label}</h3>`); d.append(sideEl(s, cls)); row.append(d); }
-    box.append(row, el('div', 'meanings', meanings(f, b)));
+    box.append(row, ...(matchOf(c.id, c.back) ? [el('div', '', paired(c))] : []), el('div', 'meanings', meanings(f, b)));
   });
 }
 /** Point at one with a mouse (or get to it with Tab), and it turns over while you're there. */
@@ -71,7 +77,7 @@ function grid(cards: readonly (Card | Held)[], tap: (c: Card, b: HTMLElement) =>
     b.type = 'button';
     b.setAttribute('aria-label', `${CARDS[c.id].front.name}, back: ${backOf(c).name}`);
     const e = cardEl(c, over);
-    if (with_ && can(c)) e.front.innerHTML = faceHtml(frontOf({ ...c, back: with_ }), {}, backOf(c));
+    if (with_ && can(c)) { const then = { ...c, back: with_ }, m = clasp(then); e.front.innerHTML = faceHtml(frontOf(then), {}, backOf(c)) + m; e.front.classList.toggle('matched', !!m); }
     b.append(e);
     peeks(b, e, over);
     b.addEventListener('click', () => tap(c, b));
@@ -116,6 +122,7 @@ export function help(): void {
     box.append(el('div', 'help', `
       <p><b>Every card has two sides.</b> Play it, and it turns over: next time you draw it, you get the other side.</p>
       <p><b>The backs start out BLANK</b>, and a blank hardly does anything. Win fights, and draw something better on them.</p>
+      <p><b>Some fronts and backs go together.</b> Put the right back on the right card and it's a match: both sides are better for it. A back that'd make one with something of yours says so. THE BOOK keeps the ones you've found.</p>
       <p>You've 3 energy a turn. A card's cost is in its corner. What they're about to do is over their heads: tap one to read it. The red number by your life is what it'd cost you to end your turn as things stand.</p>
       <p>Tap a card, then who it's for; or tap it again; or drag it there. The strip along the bottom of a card says what's on its other side.</p>
       <p>Fights pay in bolts. RIVET takes bolts for cards, backs, and <b>tools</b>: rules that last the whole run. Your tools are along the top: tap them to see what they do.</p>
@@ -279,9 +286,11 @@ export function toolbox(r: Run, changed: () => void): HTMLElement {
 
 const backSide = (b: BackId, on?: Card): Side => (b === 'trace' ? (on ? frontOf(on) : { name: 'TRACING', cost: 0, kind: 'skill', art: 'turn', fx: [] }) : BACKS[b].side);
 /** One of the backs on offer. (TRACING has nothing of its own to say) */
-function backEl(b: BackId): HTMLElement {
+function backEl(b: BackId, r: Run): HTMLElement {
   const e = sideEl(backSide(b), 'rear');
   if (b === 'trace') { e.querySelector('.cost')!.textContent = '='; e.querySelector('.text')!.textContent = 'The same as the front, whatever that is.'; }
+  const c = r.deck.find((x) => matchOf(x.id, b) && canDraw(x, b)), m = c && matchOf(c.id, b);
+  if (m) e.append(el('div', 'goes', `${icon('pair')}<span>GOES WITH ${career.matches.includes(m) ? CARDS[c.id].front.name : 'SOMETHING'}</span>`));
   return e;
 }
 /** Which card it goes on. */
@@ -289,7 +298,7 @@ function drawOn(r: Run, b: BackId, done: () => void): void {
   pick(`DRAW ${b === 'trace' ? 'A TRACING' : BACKS[b].side.name} ON WHICH?`, r.deck, {
     note: backSide(b).lends ? 'The fronts are as they’d be with this on the back.' : undefined,
     can: (c) => canDraw(c, b), with_: b, cant: 'It can’t go on this one.', go: 'DRAW IT', close: 'BACK',
-    says: (c) => `<h4>ON THE BACK OF ${CARDS[c.id].front.name}</h4>${sideLine('NOW', backOf(c))}${sideLine('INSTEAD', backSide(b, c))}`,
+    says: (c) => `<h4>ON THE BACK OF ${CARDS[c.id].front.name}</h4>${sideLine('NOW', backOf(c))}${sideLine('INSTEAD', backOf({ ...c, back: b }))}${paired({ ...c, back: b })}`,
     done: (c) => { drawBack(r, b, c.uid); sfx('checkpoint'); done(); },
   });
 }
@@ -323,7 +332,7 @@ export function reward(r: Run, changed: () => void, learnt = ''): HTMLElement {
     two.append(h);
   }
   half('A NEW CARD', cards ? 'One goes in your deck.' : 'Done.', cards && offer(cards.map((c) => onOffer(r, c)), (i) => { takeCard(r, cards[i]); sfx('pickup'); changed(); }), cards ? meanings(...cards.map((c) => CARDS[c].front)) : '');
-  half('A NEW BACK', backs ? 'One goes on the back of a card you’ve got.' : 'Done.', backs && offer(backs.map(backEl), (i) => drawOn(r, backs[i], changed)), backs ? meanings(...backs.map((b) => backSide(b))) : '');
+  half('A NEW BACK', backs ? 'One goes on the back of a card you’ve got.' : 'Done.', backs && offer(backs.map((b) => backEl(b, r)), (i) => drawOn(r, backs[i], changed)), backs ? meanings(...backs.map((b) => backSide(b))) : '');
   const row = el('div', 'leaving');
   if (cards || backs || tools) row.append(...lookButton(r, changed));
   row.append(button(cards || backs || tools ? 'LEAVE THE REST' : 'ON', cards || backs || tools ? 'plain' : 'main', () => { moveOn(r); changed(); }));
@@ -346,7 +355,7 @@ export function rest(r: Run, changed: () => void): HTMLElement {
   list.append(
     button(n ? `HAVE AN ORANGE <small>heal ${n}</small>` : 'HAVE AN ORANGE <small>you’re fine, but it’s a nice orange</small>', 'main', () => { eat(r); sfx('pickup'); changed(); }),
     button(`DRAW A BACK <small>one of three, on a card of yours${more}</small>`, 'main', () => {
-      const shut = overlay('DRAW WHICH?', (box) => box.append(offer(st.backs.map(backEl), (i) => drawOn(r, st.backs[i], () => { shut(); changed(); })), el('div', 'meanings', meanings(...st.backs.map((b) => backSide(b))))), 'BACK');
+      const shut = overlay('DRAW WHICH?', (box) => box.append(offer(st.backs.map((b) => backEl(b, r)), (i) => drawOn(r, st.backs[i], () => { shut(); changed(); })), el('div', 'meanings', meanings(...st.backs.map((b) => backSide(b))))), 'BACK');
     }),
     button(`RUB ONE OUT <small>a card’s gone from your deck for good${more}</small>`, 'main', () => {
       rubWhich(r, changed);
@@ -378,7 +387,7 @@ export function shop(r: Run, changed: () => void): HTMLElement {
   halves.append(
     shelf('wide', 'TOOLS', 'Yours for the rest of the run.', st.tools.map((t) => ware(toolEl(t), toolPrice(r, t), () => { buyTool(r, t); sfx('ready'); changed(); }))),
     shelf('', 'CARDS', 'Straight into your deck.', st.cards.map((c) => ware(onOffer(r, c), cardPrice(r, c), () => { buyCard(r, c); sfx('pickup'); changed(); })), meanings(...st.cards.map((c) => CARDS[c].front))),
-    shelf('', 'BACKS', 'You pay once you’ve picked what it goes on.', st.backs.map((b) => ware(backEl(b), backPrice(r, b), () => drawOn(r, b, changed))), meanings(...st.backs.map((b) => backSide(b)))),
+    shelf('', 'BACKS', 'You pay once you’ve picked what it goes on.', st.backs.map((b) => ware(backEl(b, r), backPrice(r, b), () => drawOn(r, b, changed))), meanings(...st.backs.map((b) => backSide(b)))),
   );
   if (st.sticker) {
     const id = st.sticker, buy = (drop?: number) => { if (buySticker(r, drop)) { sfx('pickup'); changed(); } };

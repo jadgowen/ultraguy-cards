@@ -19,6 +19,7 @@ scripts/ship.sh "What changed, in a line"   # check, commit, push, deploy, and w
 ## Layout
 - `src/game/`: the rules. Pure (no DOM), all plain data, so a run can be saved mid-fight and a bot can play it.
   - `cards.ts`: every front and every back, as lists of effects. **Add a card here**; what's printed on it writes itself.
+  - `matches.ts`: the fronts and backs that go together, and what they get for it.
   - `words.ts`: the printing: card text, the glossary, what a foe says it'll do.
   - `enemies.ts`: who's in the way, their moves, and which turn up together.
   - `places.ts`: where a run goes, act by act: who's there, who's in charge of it, what plays.

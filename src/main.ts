@@ -1,5 +1,5 @@
 import './style.css';
-import { type NewStar, affordable, endRun, finished, kitOf, learn } from './game/career';
+import { type NewStar, affordable, endRun, finished, kitOf, learn, pairUp } from './game/career';
 import { dayOf, kitFor, seedOf } from './game/daily';
 import type { EnemyId } from './game/enemies';
 import { startFight } from './game/fight';
@@ -83,6 +83,7 @@ function show(): void {
     put('ending', ending(r, career, got, learnt, () => begin(r.kit.day ? r.kit : r.kit.own ? { ...kitOf(career), twists: r.kit.twists, own: true } : undefined), toBoard, home));
     return;
   }
+  const fresh = pairUp(career, r);
   saveRun(r);
   saveCareer();
   const p = PLACES[r.place];
@@ -106,7 +107,7 @@ function show(): void {
   tune(st.k === 'shop' || st.k === 'rest' ? 'shop' : 'way');
   put(st.k, st.k === 'start' ? toolbox(r, show) : st.k === 'map' ? map(r, show) : st.k === 'where' ? where(r, show) : st.k === 'event' ? event(r, show) : st.k === 'reward' ? reward(r, show, starLines(learnt)) : st.k === 'shop' ? shop(r, show) : rest(r, show), at);
   if (st.k === 'map') app.querySelector('.map')?.prepend(weather(r.place));
-  gains(r);
+  gains(r, fresh);
 }
 
 addEventListener('pointerdown', start, { once: true });

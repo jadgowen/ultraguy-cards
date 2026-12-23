@@ -1,6 +1,7 @@
 // Things that happen on the way. Each says what every choice costs and gets you before you make it (what it can't say
 // is which card, or which tool). Pure: a choice changes the run, and says what came of it.
 import { BACKS, CARDS, type BackId, type Card, type Rarity, backOf, backRarity, suits } from './cards';
+import { MATCHES, MATCH_IDS } from './matches';
 import { below, pick, roll } from './rng';
 import { POCKETS, STICKERS } from './stickers';
 import { type Run, aSticker, backPool, canDraw, cardPool, gainSticker, gainTool, makeCard, offerTools } from './run';
@@ -30,6 +31,8 @@ const draw = (r: Run, c: Card, b: BackId) => { c.back = b; r.tally.backs++; };
 const aTool = (r: Run) => { const [t] = offerTools(r, 1); if (!t) { r.bolts += 60; return '60 bolts'; } gainTool(r, t); return TOOLS[t].name; };
 /** The ones that do something for the front. */
 const helpful = (r: Run, on: Card) => backPool(r).filter((b): b is Exclude<BackId, 'trace'> => b !== 'trace' && !!BACKS[b].side.lends && BACKS[b].rarity !== 'rare' && canDraw(on, b));
+/** The ones it'd be a match with. */
+const fits = (r: Run, on: Card) => MATCH_IDS.filter((m) => MATCHES[m].on === on.id && backPool(r).includes(MATCHES[m].back) && canDraw(on, MATCHES[m].back));
 const blanks = (r: Run) => r.deck.filter((c) => c.back === null && real(c));
 const spare = (r: Run) => r.deck.length > 5;
 const real = (c: Card) => CARDS[c.id].rarity !== 'junk';
@@ -239,6 +242,14 @@ const E = {
       { label: 'EAT THE LOT', note: 'Heal all of your life. 5 less of it, for good.', can: (r) => r.maxHp > 20 && r.hp < r.maxHp - 5, go: (r) => { r.maxHp -= 5; r.hp = r.maxHp; return 'You’ve had too much cake. You’d do it again.'; } },
       { label: 'HAVE A SLICE', note: 'Heal 12.', go: (r) => `Heals ${heal(r, 12)}. You leave the piece with the writing on.` },
       { label: 'TAKE THE CLOTH', note: 'Your BLANKS give 1 more SHIELD, for the rest of the run.', go: (r) => { for (const c of r.deck) c.pad = (c.pad ?? 0) + 1; return 'You do the trick with it. One of the cups makes it.'; } },
+    ],
+  },
+  socks: {
+    name: 'ODD SOCKS', art: 'bobbin', text: 'A washing line, all the way across. Every sock on it’s the left one. Somewhere there’s another line, and it’s having the same trouble.',
+    choices: [
+      { label: 'FIND ITS PAIR', note: 'Pick a card. It gets a back that goes with it: a match.', card: (c, r) => fits(r, c).length > 0, go: (r, c) => { const m = pick(r.dice, fits(r, c)), b = MATCHES[m].back; draw(r, c, b); return `${named(c)}, and ${BACKS[b].side.name}. ${MATCHES[m].name}. You can’t think how they were ever apart.`; } },
+      { label: 'TAKE THE PEGS', note: 'Find 25 bolts.', go: (r) => { r.bolts += 25; return 'They’re bolts. That’s why it’s all been staying up.'; } },
+      { label: 'PUT A PAIR ON', note: 'Heal 10.', go: (r) => { heal(r, 10); return 'Two left ones. They’re very warm.'; } },
     ],
   },
   recycling: {

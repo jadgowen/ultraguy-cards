@@ -119,8 +119,8 @@ export function makeCard(r: Pick<Run, 'kit'>, uid: number, id: CardId): Card {
 /** How hard everybody is, odd rules and all. */
 function against(k: Kit): Harder {
   const h = hard(k.layer);
-  // (A bit more than it says in enemies.ts: you've got stickers, and backs that help)
-  return { life: h.life * 1.11 * (odd(k, 'strong') ? 1.33 : 1) * (odd(k, 'glass') ? 0.75 : 1) * (odd(k, 'slow') ? 0.67 : 1) * (odd(k, 'echo') ? 1.5 : 1), power: h.power + (odd(k, 'glass') ? 2 : 0), bigPower: h.bigPower, bigLife: h.bigLife + (odd(k, 'tall') ? 0.5 : 0), mist: odd(k, 'mist') ? 1 : 0, energy: (odd(k, 'strong') ? 1 : 0) - (odd(k, 'slow') ? 1 : 0), hand: odd(k, 'hands') ? 2 : 0, encore: odd(k, 'echo') ? 1 : 0 };
+  // (A bit more than it says in enemies.ts: you've got stickers, backs that help, and matches)
+  return { life: h.life * 1.2 * (odd(k, 'strong') ? 1.33 : 1) * (odd(k, 'glass') ? 0.75 : 1) * (odd(k, 'slow') ? 0.67 : 1) * (odd(k, 'echo') ? 1.5 : 1), power: h.power + (odd(k, 'glass') ? 2 : 0), bigPower: h.bigPower, bigLife: h.bigLife + (odd(k, 'tall') ? 0.5 : 0), mist: odd(k, 'mist') ? 1 : 0, energy: (odd(k, 'strong') ? 1 : 0) - (odd(k, 'slow') ? 1 : 0), hand: odd(k, 'hands') ? 2 : 0, encore: odd(k, 'echo') ? 1 : 0 };
 }
 const noTally = (): Run['tally'] => ({ fights: 0, minis: 0, backs: 0, bought: 0, clean: 0, blow: 0, flips: 0, stuck: 0, bosses: [] });
 /** Not everybody starts DOWNTOWN: two to choose from. */

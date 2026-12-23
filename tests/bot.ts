@@ -6,6 +6,7 @@ import { type Fight, alive, canPlay, choose, damage, endTurn, moveOf, peel, play
 import { ENEMIES } from '../src/game/enemies';
 import { EVENTS, canChoose, cardsFor, decide } from '../src/game/events';
 import type { Kit } from '../src/game/kit';
+import { matchOf } from '../src/game/matches';
 import { PLACES } from '../src/game/places';
 import { below, roll } from '../src/game/rng';
 import { type Run, canDraw, drawBack, buyCard, buySticker, buyTool, cardPrice, eat, go, moveOn, newRun, nodeAt, settle, takeCard, takeTool, toolPrice, travel, ways } from '../src/game/run';
@@ -113,7 +114,8 @@ export function playOn(r: Run, seed: number, after?: (f: Fight) => void): Outcom
       const kind = b === 'trace' ? '' : BACKS[b].side.kind;
       const on = r.deck.filter((c) => c.back === null && canDraw(c, b));
       const like = on.filter((c) => CARDS[c.id].front.kind !== kind);
-      const to = (like.length ? like : on)[below(mind, (like.length ? like : on).length)];
+      const goes = on.filter((c) => matchOf(c.id, b)); // (anybody'd put it there)
+      const to = goes[0] ?? (like.length ? like : on)[below(mind, (like.length ? like : on).length)];
       if (to) drawBack(r, b, to.uid); else if (s.k === 'rest') eat(r);
       moveOn(r);
     }

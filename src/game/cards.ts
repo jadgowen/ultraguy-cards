@@ -4,6 +4,7 @@
 
 import type { HeroId } from './heroes';
 import type { FolkId } from './kit';
+import { MATCHES, matchOf } from './matches';
 
 export type Fx =
   /** Damage. `per`: that much `more` for each of something (`Per`). */
@@ -264,11 +265,18 @@ function finest(s: Side): Side {
   const i = s.fx.findIndex((f) => f.k === 'dmg' || f.k === 'block' || f.k === 'heal' || f.k === 'power' || f.k === 'perk' || f.k === 'spark');
   return { ...s, fx: i < 0 ? [{ k: 'block', n: 2 }, ...s.fx] : s.fx.map((f, k) => (k === i ? { ...f, n: (f as { n: number }).n + 1 } as Fx : f)) };
 }
-/** With whatever its back does for it. */
+/** With whatever its back (or being half of a match) does for it. */
 function lent(s: Side, l: Lends): Side {
   const fx = s.fx.map((f) => (f.k === 'dmg' && l.dmg ? { ...f, n: f.n + l.dmg } : f));
+  /** Onto what's there already, if it does that anyway; or else it's one more thing. */
+  const more = (add: readonly Fx[]): Fx[] => add.filter((x) => {
+    const i = fx.findIndex((f) => f.k === x.k && f.k !== 'dmg' && f.k !== 'perk' && 'n' in f && ('all' in f) === ('all' in x));
+    if (i >= 0) fx[i] = { ...fx[i], n: (fx[i] as { n: number }).n + (x as { n: number }).n } as Fx;
+    return i < 0;
+  });
+  const start = more(l.draw ? [{ k: 'draw', n: l.draw }] : []), after = more([...(l.block ? [{ k: 'block' as const, n: l.block }] : []), ...(l.also ?? [])]);
   const first = fx[0]?.k === 'flip' || fx[0]?.k === 'cut' ? 0 : 1; // (those have to come last)
-  return { ...s, cost: Math.max(0, s.cost - (l.cost ?? 0)), ...(l.keep && { keep: true as const }), ...(l.gone && { gone: [...(s.gone ?? []), ...l.gone] }), fx: [...(l.draw ? [{ k: 'draw' as const, n: l.draw }] : []), ...fx.slice(0, first), ...(l.block ? [{ k: 'block' as const, n: l.block }] : []), ...(l.also ?? []), ...fx.slice(first)] };
+  return { ...s, cost: Math.max(0, s.cost - (l.cost ?? 0)), ...(l.keep && { keep: true as const }), ...(l.gone && { gone: [...(s.gone ?? []), ...l.gone] }), fx: [...start, ...fx.slice(0, first), ...after, ...fx.slice(first)] };
 }
 const helped = new Map<string, Side>();
 export function frontOf(c: Card): Side {
@@ -278,9 +286,10 @@ export function frontOf(c: Card): Side {
     s = finer.get(c.id)!;
   }
   const l = c.back && c.back !== 'trace' ? (BACKS[c.back].side as Side).lends : undefined;
-  if (!l) return s;
+  const m = matchOf(c.id, c.back);
+  if (!l && !m) return s;
   const key = `${c.id} ${c.back} ${c.fine ? 1 : 0}`;
-  if (!helped.has(key)) helped.set(key, lent(s, l));
+  if (!helped.has(key)) helped.set(key, lent(l ? lent(s, l) : s, m ? MATCHES[m].front : {}));
   return helped.get(key)!;
 }
 /** Whether a back that does something for the front would do anything for this one. */
@@ -299,7 +308,15 @@ export interface Held extends Card {
   pin?: true;
 }
 
-export const backOf = (c: Card): Side => (c.back === null ? blankOf(c.pad ?? 0) : c.back === 'trace' ? frontOf(c) : BACKS[c.back].side);
+const matched = new Map<string, Side>();
+export function backOf(c: Card): Side {
+  if (c.back === null) return blankOf(c.pad ?? 0);
+  if (c.back === 'trace') return frontOf(c);
+  const s = BACKS[c.back].side, m = matchOf(c.id, c.back);
+  if (!m) return s;
+  if (!matched.has(m)) matched.set(m, lent(s, MATCHES[m].rear));
+  return matched.get(m)!;
+}
 export const facing = (c: Held): Side => (c.over ? backOf(c) : frontOf(c));
 export const otherSide = (c: Held): Side => (c.over ? frontOf(c) : backOf(c));
 /** Has to be aimed at somebody. */

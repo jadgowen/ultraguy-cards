@@ -6,6 +6,7 @@ import type { Fight } from './fight';
 import { score } from './daily';
 import { HERO_IDS, SECOND_COST, type HeroId } from './heroes';
 import { BOARD, BOARD_IDS, type BoardId, FOLK_COSTS, FOLK_IDS, type FolkId, type Kit, LAYERS, bareKit } from './kit';
+import { MATCH_IDS, type MatchId, matchOf } from './matches';
 import { PAGES } from './pages';
 import { type Beaten, type Run, nodeAt, seenOff, stops } from './run';
 import { EVENT_IDS, type EventId } from './events';
@@ -40,6 +41,8 @@ export interface Career {
   /** Pages of the notebook you've found; and the deepest layer you've finished the last one on (-1: never). */
   pages: number;
   desk: number;
+  /** Matches you've made. */
+  matches: MatchId[];
   /** The last few runs, newest first. */
   log: Past[];
   /** The odd rules you last turned on. */
@@ -50,7 +53,7 @@ export interface Career {
   best: number;
 }
 export function newCareer(): Career {
-  return { version: 1, ink: 0, inkEver: 0, board: bareKit().board, folk: [], plays: {}, notes: [], foes: {}, seen: [], hero: 'ultraguy', seconds: [], second: [], open: 0, layer: 0, deepest: -1, days: {}, pages: 0, desk: -1, log: [], odd: [], runs: 0, wins: 0, best: 0 };
+  return { version: 1, ink: 0, inkEver: 0, board: bareKit().board, folk: [], plays: {}, notes: [], foes: {}, seen: [], hero: 'ultraguy', seconds: [], second: [], open: 0, layer: 0, deepest: -1, days: {}, pages: 0, desk: -1, matches: [], log: [], odd: [], runs: 0, wins: 0, best: 0 };
 }
 /** Whoever was playing before there was a book hasn't been playing for nothing. */
 export function fromBefore(runs: number, wins: number, best: number): Career {
@@ -122,6 +125,16 @@ export function learn(c: Career, f: Fight): NewStar[] {
   return out;
 }
 
+// --- Fronts and backs that go together ---
+export const MATCH_INK = 4;
+/** Any in your deck that you've not made before. (There's ink in each, the once) */
+export function pairUp(c: Career, r: Run): MatchId[] {
+  const out = [...new Set(r.deck.flatMap((x) => matchOf(x.id, x.back) ?? []))].filter((m) => !c.matches.includes(m));
+  c.matches.push(...out);
+  earn(c, out.length * MATCH_INK);
+  return out;
+}
+
 export const heroOf = (c: Career): HeroId => (canBe(c, c.hero) ? c.hero : 'ultraguy');
 export const kitOf = (c: Career): Kit => ({ hero: heroOf(c), ...(c.second.includes(heroOf(c)) && { second: true as const }), ...(c.notes.includes('vertex') && { roam: true as const }), ...(c.pages >= PAGES.length && { desk: true as const }), layer: c.layer, board: { ...c.board }, folk: [...c.folk], fine: CARD_IDS.filter((id) => starsOf(c, id) === STARS.length) });
 
@@ -160,6 +173,8 @@ const N = {
   tools: { name: 'HANDS FULL', text: 'Beat a lieutenant with three tools.', ink: 20, done: (r) => beat(r, (b) => b.tools >= 3) },
   thrift: { name: 'JUST LOOKING', text: 'Beat a lieutenant without buying anything at RIVET’S.', ink: 20, done: (r) => beat(r, (b) => !b.bought) },
   drawn: { name: 'NOTHING LEFT BLANK', text: 'Beat a lieutenant with at least 8 backs drawn.', ink: 25, done: (r) => beat(r, (b) => b.drawn >= 8) },
+  pairs: { name: 'MADE FOR EACH OTHER', text: 'Finish a run with three matches in your deck.', ink: 20, done: (r) => r.deck.filter((x) => matchOf(x.id, x.back)).length >= 3 },
+  matches: { name: 'EVERY ONE A PAIR', text: 'Make every match there is, at least once.', ink: 100, done: (_r, c) => MATCH_IDS.every((m) => c.matches.includes(m)) },
   folk: { name: 'FULL HOUSE', text: 'Bring everybody home.', ink: 30, done: (_r, c) => c.folk.length === FOLK_IDS.length },
   stars: { name: 'BY HEART', text: 'Ten cards with three stars.', ink: 30, done: (_r, c) => CARD_IDS.filter((id) => starsOf(c, id) === STARS.length).length >= 10 },
   events: { name: 'IT TAKES ALL SORTS', text: 'See everything that can happen on the way.', ink: 60, done: (_r, c) => c.seen.length === EVENT_IDS.length },
@@ -216,6 +231,6 @@ export function endRun(c: Career, r: Run): Receipt {
 /** How much of the book's finished, 0 to 1. It does get there. */
 export function finished(c: Career): number {
   const ranks = BOARD_IDS.reduce((n, b) => n + BOARD[b].costs.length, 0), has = BOARD_IDS.reduce((n, b) => n + c.board[b], 0);
-  const parts = [[has + c.seconds.length, ranks + HERO_IDS.length], [c.folk.length, FOLK_IDS.length], [c.notes.length, NOTE_IDS.length], [EVERYBODY.filter((e) => c.foes[e]).length, EVERYBODY.length], [c.pages, PAGES.length], [c.deepest + 1, LAYERS.length + 1], [CARD_IDS.reduce((n, id) => n + starsOf(c, id), 0), CARD_IDS.length * STARS.length]];
+  const parts = [[has + c.seconds.length, ranks + HERO_IDS.length], [c.folk.length, FOLK_IDS.length], [c.notes.length, NOTE_IDS.length], [EVERYBODY.filter((e) => c.foes[e]).length, EVERYBODY.length], [c.pages, PAGES.length], [MATCH_IDS.filter((m) => c.matches.includes(m)).length, MATCH_IDS.length], [c.deepest + 1, LAYERS.length + 1], [CARD_IDS.reduce((n, id) => n + starsOf(c, id), 0), CARD_IDS.length * STARS.length]];
   return parts.reduce((n, [a, b]) => n + a / b, 0) / parts.length;
 }

@@ -1,6 +1,7 @@
 // What's printed on a card, and what a foe's about to do, written from what they really do. `**` round a number that isn't
 // what's on the card any more (`up` or `down`). Pure.
-import { type Fx, type Per, type Side } from './cards';
+import { type Fx, type Lends, type Per, type Side } from './cards';
+import { MATCHES, type MatchId } from './matches';
 import { ENEMIES, type EnemyId, type Move } from './enemies';
 import { type Fight, type Foe, baseDamage, baseShield, cardDamage, damage, moveOf, alive } from './fight';
 
@@ -61,6 +62,17 @@ export function describe(s: Side, w: Words = {}): string {
   if (s.keep) out.push('KEPT.');
   if (s.erase) out.push('ERASED once played.');
   return out.join(' ');
+}
+
+/** What being half of a match does for a side. */
+function gets(l: Lends): string {
+  const out = [...(l.dmg ? [`${l.dmg} more damage, every hit`] : []), ...(l.block ? [`${l.block} SHIELD as well`] : []), ...(l.draw ? [`draws ${cards(l.draw)} as well`] : []), ...(l.cost ? [`costs ${l.cost} less`] : []), ...(l.keep ? ['KEPT'] : []),
+    ...(l.also ?? []).map((x) => { const t = line(x, {}, 0).replace(/\.$/, ''); return `${t.replace(/^(Gain|Everyone's) /, (w) => (w === 'Gain ' ? '' : 'everyone’s '))} as well`; })];
+  return `${out.join(', ')}.`;
+}
+export function matchWords(m: MatchId): string {
+  const { front, rear } = MATCHES[m], f = gets(front), b = gets(rear);
+  return f === b ? `BOTH SIDES: ${f}` : `FRONT: ${f} BACK: ${b}`;
 }
 
 export const GLOSSARY: Record<string, string> = {

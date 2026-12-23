@@ -154,6 +154,10 @@ blank, and a run is you deciding what goes on them.
 35. **WHAT YOU'VE JUST GOT.** `gains.ts` compares the run with how it was at the last screen, and acts out the difference: the old back rubbed off and the new one drawn in, cards and tools
     off to the top bar, a card rubbed out, and bolts and life going up and down. Nobody has to wait for it.
 
+36. **MATCHES.** Some fronts and backs go together (`matches.ts`): GUARD and BACK PLATE are SANDWICHED, and both sides are better for it, for as long as they're together. A back that'd
+    make one with something of yours says so (and says what with, once you've made it before). Each pays 4 ink the first time. THE BOOK shows one half of the ones you've not found. Two notes,
+    and an event (30 now), ODD SOCKS. Everyone in your way has 20% more life, not 11%, to make up for it. For the bot, with nothing bought: ULTRAGUY about 12%, the others about 20%.
+
 ## Next, roughly in order
-36. Two-sided music for the other places, if DOWNTOWN's goes down well.
-37. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+37. Two-sided music for the other places, if DOWNTOWN's goes down well.
+38. Whatever playtesting turns up (`docs/playtest.md` has what to look for).

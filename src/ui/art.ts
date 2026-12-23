@@ -104,6 +104,7 @@ export function art(what: string): string {
 }
 
 const ICON: Record<string, string> = {
+  pair: 'M10 7 H7 A5 5 0 0 0 7 17 H10 M14 7 H17 A5 5 0 0 1 17 17 H14 M8 12 H16',
   hit: 'M3 21 L6 14 L17 3 H21 V7 L10 18 Z M3 13 L11 21',
   block: 'M12 2 L21 5 V12 Q20 19 12 22 Q4 19 3 12 V5 Z',
   power: 'M12 2 L21 12 H16 V22 H8 V12 H3 Z',

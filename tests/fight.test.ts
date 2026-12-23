@@ -240,7 +240,7 @@ describe('tricks on the two sides of a card', () => {
   test('something facing you takes half from fronts, and all of it from backs', () => {
     const f = fight(['shot', 'shot'], ['wrecker']), hp = f.foes[0].hp;
     f.foes[0].guard = 'front';
-    f.hand[1].back = 'second'; f.hand[1].over = true;
+    f.hand[1].back = 'postscript'; f.hand[1].over = true;
     play(f, f.hand[0].uid, 0);
     expect(hp - f.foes[0].hp).toBe(3);
     play(f, f.hand[0].uid, 0);
