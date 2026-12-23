@@ -2,6 +2,7 @@
 // what's good. For finding out how hard it is (tests/balance.test.ts), and that nothing gets stuck.
 import { BACKS, CARDS, type BackId, type CardId, aimed, backRarity, facing } from '../src/game/cards';
 import { type Fight, alive, canPlay, choose, damage, endTurn, moveOf, play } from '../src/game/fight';
+import type { Kit } from '../src/game/kit';
 import { below, roll } from '../src/game/rng';
 import { type Run, canDraw, drawBack, buyCard, buyTool, cardPrice, eat, go, moveOn, newRun, nodeAt, settle, takeCard, takeTool, toolPrice, ways } from '../src/game/run';
 
@@ -17,7 +18,7 @@ function worth(f: Fight): number {
     foes += e.hp + e.block * 0.5 + 9 - e.open * 4;
   }
   const through = Math.max(0, coming - f.you.block);
-  return -through * 1.3 - foes + (through >= f.you.hp ? -500 : 0) + f.you.power * 8 + f.perks.aegis * 5 + f.perks.spring * 9 + f.perks.sketch * 3 + f.hand.length * 0.6
+  return -through * 1.3 - foes + (through >= f.you.hp ? -500 : 0) + f.you.power * 8 + f.perks.aegis * 5 + f.perks.spring * 9 + f.perks.sketch * 3 + f.perks.rope * 14 + f.hand.length * 0.6
     + f.energy * 0.5 + [...f.hand, ...f.discard].filter((c) => facing(c).kind !== 'blank').length * 0.7;
 }
 
@@ -48,26 +49,28 @@ const GOOD: Partial<Record<CardId, number>> = { overdrive: 9, crystal: 7, spring
 const rank = (r: string) => ({ common: 1, uncommon: 2, rare: 3 })[r] ?? 0;
 
 export interface Outcome { run: Run; row: number; won: boolean; turns: number[]; left: number[] }
-export function botRun(seed: number): Outcome {
-  const r = newRun(seed), mind = { seed: seed ^ 0x5bd1 }, turns: number[] = [], left: number[] = [];
+export function botRun(seed: number, kit?: Kit, after?: (f: Fight) => void): Outcome {
+  const r = newRun(seed, kit), mind = { seed: seed ^ 0x5bd1 }, turns: number[] = [], left: number[] = [];
   for (let n = 0; n < 60 && r.stage.k !== 'won' && r.stage.k !== 'lost'; n++) {
     const s = r.stage;
-    if (s.k === 'map') {
+    if (s.k === 'start') takeTool(r, s.tools[0]);
+    else if (s.k === 'map') {
       const w = ways(r), row = r.map[r.path.length];
       const strong = r.hp > r.maxHp * 0.7;
       go(r, w.find((i) => row[i].stop === (strong ? 'miniboss' : 'rest')) ?? w.find((i) => row[i].stop !== 'miniboss' && roll(mind) < 0.6) ?? w.find((i) => row[i].stop !== 'miniboss') ?? w[0]);
     } else if (s.k === 'fight') {
       const f = r.fight!;
       while (!f.over && f.turn < 60) botTurn(f);
-      if (!f.over) throw new Error(`Never ends: ${nodeAt(r)!.foes.join()}, seed ${seed}`);
+      if (!f.over) throw new Error(`Never ends: ${nodeAt(r)!.foes.join()}, seed ${seed}. ${JSON.stringify({ you: f.you, foes: f.foes, tools: f.tools, perks: f.perks, deck: r.deck.map((c) => `${c.id}/${c.back}`) })}`);
       turns.push(f.turn);
       left.push(f.you.hp);
+      after?.(f);
       settle(r);
     } else if (s.k === 'shop') {
       // A tool if it can, and then whatever's left goes on a card
-      const t = [...s.tools].sort((a, b) => toolPrice(b) - toolPrice(a)).find((x) => toolPrice(x) <= r.bolts);
+      const t = [...s.tools].sort((a, b) => toolPrice(r, b) - toolPrice(r, a)).find((x) => toolPrice(r, x) <= r.bolts);
       if (t) buyTool(r, t);
-      const c = s.cards.find((x) => cardPrice(x) <= r.bolts && CARDS[x].rarity !== 'common');
+      const c = s.cards.find((x) => cardPrice(r, x) <= r.bolts && CARDS[x].rarity !== 'common');
       if (c) buyCard(r, c);
       moveOn(r);
     } else if (s.k === 'reward' || s.k === 'rest') {

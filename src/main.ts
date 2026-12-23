@@ -1,60 +1,82 @@
 import './style.css';
+import { type NewStar, affordable, endRun, finished, kitOf, learn } from './game/career';
 import { type Run, newRun, nodeAt, settle } from './game/run';
-import { dropRun, keep, kept, loadRun, saveRun } from './save';
+import { career, dropRun, loadRun, saveCareer, saveRun } from './save';
 import { Battle } from './ui/battle';
+import { board, book, ending, inkOf, layerPicker, starLines } from './ui/career';
 import { button, el } from './ui/dom';
-import { ending, map, menu, rest, reward, shop, showCards, title, toolBar, bolts } from './ui/screens';
+import { bolts, map, menu, rest, reward, shop, showCards, title, toolBar, toolbox } from './ui/screens';
 import { start, tune } from './ui/sound';
 
 const app = document.getElementById('app')!;
 app.style.setProperty('--portraits', `url("${new URL(`${import.meta.env.BASE_URL}cards.webp`, location.href).href}")`);
-let run: Run | null = null, battle: Battle | null = null;
+let run: Run | null = null, battle: Battle | null = null, learnt: NewStar[] = [];
 
-function clear(): void {
+/** Clears the way for the next screen. Gives back how far down the last one was, if this is the same one again. */
+function clear(screen = ''): number {
+  const at = screen ? app.querySelector(`.screen[data-is="${screen}"]`)?.scrollTop ?? 0 : 0;
   battle?.destroy();
   battle = null;
   app.replaceChildren();
+  return at;
+}
+function put(screen: string, e: HTMLElement, at = 0): void {
+  e.dataset.is = screen;
+  app.append(e);
+  e.scrollTop = at;
 }
 function home(): void {
-  clear();
+  const at = clear('title');
   run = null;
   tune('title');
-  app.append(title(loadRun(), begin, () => { start(); run = loadRun(); show(); }));
+  put('title', title(loadRun(), { start: begin, resume: () => { start(); run = loadRun(); show(); }, board: toBoard, book: toBook }, inkOf(career.ink), affordable(career), finished(career),
+    career.open ? layerPicker(career, () => { saveCareer(); home(); }) : null), at);
+}
+function toBoard(): void {
+  const at = clear('board');
+  tune('shop');
+  put('board', board(career, () => { saveCareer(); toBoard(); }, home), at);
+}
+function toBook(): void {
+  clear();
+  put('book', book(career, home));
 }
 function begin(): void {
   start();
-  run = newRun((Math.random() * 2 ** 31) | 0);
-  kept.runs++;
-  keep();
+  learnt = [];
+  run = newRun((Math.random() * 2 ** 31) | 0, kitOf(career));
+  career.runs++;
+  saveCareer();
   show();
-}
-function finished(r: Run): void {
-  kept.best = Math.max(kept.best, r.path.length);
-  if (r.stage.k === 'won') kept.wins++;
-  keep();
-  dropRun();
 }
 
 /** Puts up whatever the run's in the middle of. */
 function show(): void {
   const r = run;
   if (!r) { home(); return; }
-  if (r.stage.k === 'fight' && r.fight?.over) settle(r); // (left just as it ended)
-  const st = r.stage, at = app.querySelector(`.screen.${st.k}`)?.scrollTop ?? 0; // (still there: still where you'd got to)
-  clear();
+  if (r.stage.k === 'fight' && r.fight?.over) { // (or left just as it ended)
+    learnt = learn(career, r.fight);
+    settle(r);
+  } else if (r.stage.k !== 'reward') learnt = [];
+  const st = r.stage;
   if (st.k === 'won' || st.k === 'lost') {
-    finished(r);
+    const got = endRun(career, r);
+    dropRun();
+    saveCareer();
+    clear();
     tune(st.k === 'won' ? 'jingle_victory' : 'title');
-    app.append(ending(r, begin, home));
+    run = null;
+    put('ending', ending(r, career, got, learnt, begin, toBoard, home));
     return;
   }
   saveRun(r);
-  const bar = el('header', 'top');
+  saveCareer();
+  const at = clear(st.k), bar = el('header', 'top');
   bar.append(
     el('div', 'hp', st.k === 'fight' ? `STOP ${r.path.length} OF ${r.map.length}` : `LIFE <b>${r.hp}</b>/${r.maxHp} ${bolts(r.bolts)}`),
     ...(r.tools.length ? [toolBar(r)] : []),
     button(`DECK <b>${r.deck.length}</b>`, 'plain', () => showCards('YOUR DECK', r.deck)),
-    button('MENU', 'plain', () => menu(home, () => { dropRun(); home(); })),
+    button('MENU', 'plain', () => menu(home, () => { r.stage = { k: 'lost', quit: true }; r.fight = null; learnt = []; show(); })),
   );
   app.append(bar);
   if (st.k === 'fight') {
@@ -65,11 +87,10 @@ function show(): void {
     return;
   }
   tune('shop');
-  app.append(st.k === 'map' ? map(r, show) : st.k === 'reward' ? reward(r, show) : st.k === 'shop' ? shop(r, show) : rest(r, show));
-  app.querySelector('.screen')!.scrollTop = at;
+  put(st.k, st.k === 'start' ? toolbox(r, show) : st.k === 'map' ? map(r, show) : st.k === 'reward' ? reward(r, show, starLines(learnt)) : st.k === 'shop' ? shop(r, show) : rest(r, show), at);
 }
 
 addEventListener('pointerdown', start, { once: true });
 addEventListener('keydown', start, { once: true });
 home();
-if (import.meta.env.DEV) Object.assign(window, { game: { get run() { return run; }, show } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get run() { return run; }, career, show, home } });

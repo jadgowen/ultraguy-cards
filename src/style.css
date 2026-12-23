@@ -160,6 +160,24 @@ button small { display: block; font: 700 13px/1.25 ui-rounded, system-ui, sans-s
 .price { background: var(--ink); border-radius: 9px; padding: 3px 11px; } .have, .paid { margin-top: 4px; } .have .bolts { font-size: 20px; color: var(--gold); }
 .leaving { display: flex; gap: 12px; } .leaving button { white-space: nowrap; } .leaving button:disabled { opacity: 0.5; } .s-shop .disc { background: #2f8f8a; } .p-tool { font-size: 15px; top: -4%; color: #8ff0e6; }
 
+/* ---- Between runs ---- */
+.i-ink { fill: #7a5cff; stroke: var(--ink); } .ink { color: #e6deff; } .have .ink { color: #c8b8ff; }
+.can-buy { color: var(--gold); white-space: nowrap; } .title .list { width: min(380px, 100%); } .title .hero { width: min(24vh, 220px); } .title .pair button:has(small) { font-size: 14px; }
+.layer { text-align: center; background: #0a0e2099; border-radius: 12px; padding: 8px 10px; } .stepper { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .stepper button { min-width: 48px; padding: 4px 12px; font-size: 20px; } .stepper button:disabled { opacity: 0.35; } .layer .note { margin-top: 5px; font-size: 13px; } .layer .note b { color: #c8b8ff; }
+.board { gap: 18px; } .board section { width: min(1100px, 100%); text-align: center; } .board section > h3 { font-size: 20px; color: var(--gold); } .board section > p { margin-bottom: 10px; font-size: 14px; }
+.rank { flex-direction: row; text-align: left; gap: 12px; width: min(350px, 100%); background: #2d3877; border: 3px solid var(--ink); border-radius: 14px; padding: 9px 12px; font: 700 14px/1.3 ui-rounded, 'SF Pro Rounded', 'Avenir Next', 'Segoe UI', system-ui, sans-serif; letter-spacing: 0; } .rank > div { flex: 1; } .rank .disc { flex: none; width: 54px; } .rank .now { opacity: 0.75; font-size: 13px; }
+.rank h4, .folk h4 { font: 900 14px/1.25 'Arial Black', system-ui, sans-serif; } .ware.whole:disabled { opacity: 1; } .ware.whole { border-color: var(--gold); } .full { color: var(--gold); }
+.pips { display: flex; gap: 4px; margin: 4px 0; } .pips i { width: 18px; height: 7px; border-radius: 4px; background: #0a0e20; } .pips i.on { background: var(--gold); }
+.folk { width: 104px; background: #2d3877; border: 3px solid var(--ink); border-radius: 14px; padding: 8px 6px; font-size: 14px; } .folk:not(.whole) .portrait { filter: grayscale(1) brightness(0.75); }
+.progress { width: min(360px, 80vw); height: 14px; margin: 8px auto; border: 3px solid var(--ink); border-radius: 9px; background: #0a0e20; overflow: hidden; } .progress i { display: block; height: 100%; background: linear-gradient(90deg, #7a5cff, var(--gold)); }
+.notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); gap: 8px; text-align: left; } .note-page { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; background: #232c62; border-radius: 10px; padding: 8px 12px; font-size: 14px; } .note-page b { flex: 1; font-size: 13px; } .note-page span:not(.bolts) { order: 3; flex-basis: 100%; opacity: 0.85; } .note-page.got { background: var(--paper); color: var(--ink); } .note-page.shut { opacity: 0.5; }
+.known { font-size: 12px; text-align: center; } .known.away .card { filter: grayscale(1) brightness(0.55); } .stars { color: var(--gold); letter-spacing: 1px; white-space: nowrap; } .stars i { color: #56629f; font-style: normal; }
+.front.fine { background: linear-gradient(115deg, #fff0 30%, #fff8 45%, #fff0 60%), linear-gradient(#ffdf6b, #e8a51c); }
+.learnt { font-size: 14px; } .opened { margin-top: 6px; color: #c8b8ff; } .ending .hero { width: min(20vh, 190px); } .ending { justify-content: safe center; } .title, .rest { justify-content: safe center; }
+.receipt { width: min(330px, 100%); display: grid; gap: 3px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; padding: 10px 14px; } .receipt div { display: flex; justify-content: space-between; animation: rise 0.3s both; animation-delay: calc(var(--i, 0) * 130ms + 250ms); } .receipt .ink { color: var(--ink); } .receipt .noted { color: #7a3fd0; } .receipt .sum { border-top: 2px dashed var(--pencil); margin-top: 4px; padding-top: 6px; font-size: 19px; animation: none; }
+@keyframes rise { from { opacity: 0; translate: 0 8px; } }
+.start { justify-content: safe center; }
+
 /* Upright: them along the top, him underneath */
 @media (max-aspect-ratio: 1/1) {
   .battle { --lunge: 0 44px; }

@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vitest run && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "balance": "BALANCE=1 vitest run tests/balance.test.ts --disable-console-intercept",
+    "balance": "BALANCE=1 vitest run tests/balance.test.ts tests/career.test.ts --disable-console-intercept",
     "deploy": "node scripts/deploy.mjs"
   },
   "devDependencies": {

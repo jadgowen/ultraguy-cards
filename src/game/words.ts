@@ -1,7 +1,7 @@
 // What's printed on a card, and what a foe's about to do, written from what they really do. `**` round a number that isn't
 // what's on the card any more (`up` or `down`). Pure.
-import { BLANK, type Fx, type Side } from './cards';
-import { type Fight, type Foe, baseDamage, damage, moveOf } from './fight';
+import { type Fx, type Side } from './cards';
+import { type Fight, type Foe, baseDamage, baseShield, damage, moveOf } from './fight';
 
 const times = (n?: number) => (n && n > 1 ? ` ${n} times` : '');
 const cards = (n: number) => (n === 1 ? 'a card' : `${n} cards`);
@@ -18,14 +18,17 @@ function line(fx: Fx, w: Words, cost: number): string {
       const more = fx.per === 'backs' ? ` ${fx.more} more for each card in hand showing its back.` : fx.per === 'flips' ? ` ${fx.more} more for each card turned over this turn.` : '';
       return `Deal ${number(fx, w, cost)} damage${times(fx.times)}${fx.all ? ' to everyone' : ''}.${more}`;
     }
-    case 'block': return `Gain ${fx.n} SHIELD.`;
+    case 'block': {
+      const n = w.fight ? baseShield(w.fight, fx, w.uid) : fx.n;
+      return `Gain ${n === fx.n ? n : `{+${n}}`} SHIELD.${fx.per ? ` ${fx.more} more for each card in hand showing its back.` : ''}`;
+    }
     case 'draw': return `Draw ${cards(fx.n)}.`;
     case 'energy': return `Gain ${fx.n} energy.`;
     case 'heal': return `Heal ${fx.n}.`;
     case 'open': return fx.all ? `Everyone's OPEN for ${fx.n}.` : `Leaves it OPEN for ${fx.n}.`;
     case 'dazed': return fx.all ? `Everyone's DAZED for ${fx.n}.` : `Leaves it DAZED for ${fx.n}.`;
     case 'power': return `Gain ${fx.n} POWER.`;
-    case 'perk': return { aegis: `Every turn starts with ${fx.n} SHIELD.`, spring: `Whenever you turn a card over, gain ${fx.n} SHIELD.`, sketch: `BLANKS also deal ${fx.n} damage to somebody.` }[fx.what];
+    case 'perk': return { aegis: `Every turn starts with ${fx.n} SHIELD.`, spring: `Whenever you turn a card over, gain ${fx.n} SHIELD.`, sketch: `BLANKS also deal ${fx.n} damage to somebody.`, rope: `Draw ${fx.n === 1 ? 'a card' : `${fx.n} cards`} more every turn.` }[fx.what];
     case 'flipHand': return 'Turn your whole hand over.';
     case 'flip': return `Turn over ${fx.n === 1 ? 'a card' : `${fx.n} cards`} in your hand.`;
   }
@@ -33,7 +36,7 @@ function line(fx: Fx, w: Words, cost: number): string {
 export function describe(s: Side, w: Words = {}): string {
   const out = s.fx.map((fx) => line(fx, w, s.cost));
   const sketch = w.fight?.perks.sketch;
-  if (s === BLANK && sketch) out.push(`Deal {+${sketch}} damage to somebody.`);
+  if (s.kind === 'blank' && sketch) out.push(`Deal {+${sketch}} damage to somebody.`);
   if (s.erase) out.push('ERASED once played.');
   return out.join(' ');
 }

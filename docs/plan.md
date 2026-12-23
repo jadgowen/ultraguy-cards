@@ -16,9 +16,21 @@ blank, and a run is you deciding what goes on them.
    - VERTEX went from 130 life to 152 to match. The bot wins about 35%, with one tool a run or so; against VERTEX, 29% with none and 38 to 71% with one or more.
    - Bolts from the fight after RIVET'S have nothing to go on until there's an Act 2.
 
+3. **The book: getting somewhere between runs.** Every run earns INK, won or lost. No timers, no streaks, no lucky dips:
+   every price and what it buys is on show, and it can be finished.
+   - **The Drawing Board**: 8 upgrades, 22 ranks (life, looking again, bolts, oranges, backs already drawn, RIVET'S prices,
+     better BLANKS, a tool to start with).
+   - **Neighbours**: six, each bringing a card and a back; three bring a tool too. The next costs more, whoever it is.
+   - **Stars**: 10, 30 and 60 plays of a card. At three its front's a little better for good.
+   - **Layers**: ten, each on top of the last, each opened by winning on the one above. 15% more ink a layer.
+   - **Notes**: 17 things to try, each paying once.
+   - For the bot: everything's bought by about run 27, and the bottom layer's open by about run 35. With nothing bought it
+     wins 40% at the top and 1% on layer 5; with everything, 100% at the top, 50% on layer 8, 14% on layer 10.
+   - POWERS are used up when played now, and from turn 15 everyone in your way gains 1 POWER a turn: with enough SHIELD, a
+     fight could go on for ever.
+
 ## Next, roughly in order
-3. **Act 2**: new machines, its own miniboss, and one of EDGE, FACE or RAY at the end. Bosses that do things to *sides*.
-4. **Events** on the map (the Creator's notes; the neighbours, each with something to swap).
-5. **Unlocks** between runs: more cards and backs, harder versions.
-6. **Other heroes**: Rivet, Pip, each with their own starting deck.
+4. **Act 2**: new machines, its own miniboss, and one of EDGE, FACE or RAY at the end. Bosses that do things to *sides*.
+5. **Events** on the map (the Creator's notes; the neighbours, each with something to swap).
+6. **Other heroes**: Rivet, Pip, each with their own starting deck, unlocked from the book.
 7. **CULL** at the end of it all, deleting whatever you leave unseen in your hand.

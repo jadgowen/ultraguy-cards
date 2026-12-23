@@ -213,3 +213,17 @@ describe('tools', () => {
     expect([f.foes[0].dazed, f.foes[0].open, f.hand.length]).toEqual([1, 2, 7]);
   });
 });
+test('they lose patience in the end', () => {
+  const f = fight(['guard'], ['wrecker']);
+  f.you.hp = f.you.maxHp = 99999;
+  for (let i = 0; i < 14; i++) endTurn(f);
+  const was = f.foes[0].power;
+  for (let i = 0; i < 6; i++) endTurn(f);
+  expect(f.foes[0].power).toBe(was + 6 + 2); // (and its own two)
+});
+test('POWERS are used up', () => {
+  const f = fight(['overdrive', 'shot'], ['wrecker']);
+  play(f, 1);
+  expect(f.erased.map((c) => c.uid)).toEqual([1]);
+  expect(f.you.power).toBe(3);
+});

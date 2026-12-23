@@ -106,6 +106,7 @@ export class Battle {
         if (f.perks.aegis) m.push(`<span class="mark" title="Every turn starts with SHIELD">FIELD ${f.perks.aegis}</span>`);
         if (f.perks.spring) m.push(`<span class="mark" title="SHIELD for every card you turn over">HEELS ${f.perks.spring}</span>`);
         if (f.perks.sketch) m.push(`<span class="mark" title="What BLANKS deal">SKETCH ${f.perks.sketch}</span>`);
+        if (f.perks.rope) m.push(`<span class="mark" title="More cards every turn">ROPE ${f.perks.rope}</span>`);
       }
       b.marks.innerHTML = m.join('');
       b.root.classList.toggle('dead', x.hp <= 0);
@@ -379,7 +380,7 @@ export class Battle {
       }
       case 'heal': this.setLife('you', e.hp, this.f.you.block); this.pop(this.you, `+${e.n}`, 'p-heal'); sfx('pickup', 0.7); return 180;
       case 'status': this.pop(this.at(e.who), `${e.what.toUpperCase()} ${e.what === 'power' ? '+' : ''}${e.n}`, `p-${e.what}`); sfx(e.what === 'power' ? 'ready' : 'zap', 0.4); return 200;
-      case 'perk': this.pop(this.you, { aegis: 'FORCE FIELD', spring: 'SPRING HEELS', sketch: 'ROUGH SKETCH' }[e.what], 'p-power'); return 200;
+      case 'perk': this.pop(this.you, { aegis: 'FORCE FIELD', spring: 'SPRING HEELS', sketch: 'ROUGH SKETCH', rope: 'ROPED ON' }[e.what], 'p-power'); return 200;
       case 'energy': this.energy.innerHTML = `<b>${this.f.energy}</b>`; this.energy.animate([{ scale: '1' }, { scale: '1.4' }, { scale: '1' }], { duration: 300 }); sfx('checkpoint', 0.4); return 120;
       case 'die': {
         const b = this.at(e.who);

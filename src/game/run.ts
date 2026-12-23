@@ -1,6 +1,7 @@
 // A run: your deck, your life, the way there, and what you're in the middle of. All of it plain data (src/save.ts keeps
 // it as it is). Pure.
-import { BACK_IDS, type BackId, CARDS, CARD_IDS, type Card, type CardId, type Rarity, STARTING_DECK, backRarity } from './cards';
+import { BACK_IDS, type BackId, CARDS, CARD_IDS, type Card, type CardId, type Rarity, STARTING_DECK, backFrom, backRarity } from './cards';
+import { type Kit, bareKit, hard } from './kit';
 import { BOSS, EASY, type EnemyId, HARD, MINIBOSS } from './enemies';
 import { type Fight, startFight } from './fight';
 import { type Dice, below, pick, roll, shuffled } from './rng';
@@ -14,6 +15,8 @@ export const LANES = 3;
 export type Stop = 'fight' | 'miniboss' | 'rest' | 'shop' | 'boss';
 export interface Node { stop: Stop; lane: number; to: number[]; foes: EnemyId[] }
 export type Stage =
+  /** The toolbox, before you've set out. */
+  | { k: 'start'; tools: ToolId[] }
   | { k: 'map' }
   | { k: 'fight' }
   /** Null: had it, or left it. */
@@ -22,7 +25,8 @@ export type Stage =
   /** What's still on the shelf, and whether he'll still rub one out for you. */
   | { k: 'shop'; tools: ToolId[]; cards: CardId[]; backs: BackId[]; rub: boolean }
   | { k: 'won' }
-  | { k: 'lost' };
+  /** `quit`: gave it up. */
+  | { k: 'lost'; quit?: true };
 export interface Run {
   version: number;
   dice: Dice;
@@ -31,6 +35,12 @@ export interface Run {
   deck: Card[];
   bolts: number;
   tools: ToolId[];
+  /** What you set out with. */
+  kit: Kit;
+  /** Times left to look again. */
+  looks: number;
+  /** For the book. */
+  tally: { fights: number; minis: number; backs: number; bought: number; clean: number; blow: number; flips: number };
   uid: number;
   map: Node[][];
   /** The lanes you've taken, a row at a time. */
@@ -38,7 +48,7 @@ export interface Run {
   stage: Stage;
   fight: Fight | null;
 }
-export const VERSION = 2;
+export const VERSION = 3;
 
 /** Nine stops. The fifth has THE WRECKER in one lane; the sixth's always RIVET'S; the last before VERTEX is always DOT'S. */
 const ROWS = 9, SHOP_ROW = 5;
@@ -65,12 +75,19 @@ function buildMap(d: Dice): Node[][] {
   return map;
 }
 
-export function newRun(seed: number): Run {
-  const dice: Dice = { seed: seed | 0 };
-  return {
-    version: VERSION, dice, hp: LIFE, maxHp: LIFE, deck: STARTING_DECK.map((id, i) => ({ uid: i + 1, id, back: null })), uid: STARTING_DECK.length + 1, bolts: 0, tools: [],
-    map: buildMap(dice), path: [], stage: { k: 'map' }, fight: null,
+const makeCard = (r: Pick<Run, 'kit'>, uid: number, id: CardId): Card => ({ uid, id, back: null, ...(r.kit.fine.includes(id) && { fine: true as const }), ...(r.kit.board.pencil && { pad: r.kit.board.pencil }) });
+const noTally = (): Run['tally'] => ({ fights: 0, minis: 0, backs: 0, bought: 0, clean: 0, blow: 0, flips: 0 });
+export function newRun(seed: number, kit: Kit = bareKit()): Run {
+  const dice: Dice = { seed: seed | 0 }, map = buildMap(dice), b = kit.board, life = LIFE + b.life * 4;
+  const r: Run = {
+    version: VERSION, dice, hp: life - hard(kit.layer).down, maxHp: life, deck: STARTING_DECK.map((id, i) => makeCard({ kit }, i + 1, id)), uid: STARTING_DECK.length + 1, bolts: b.pocket * 15, tools: [],
+    kit, looks: b.look, tally: noTally(), map, path: [], stage: { k: 'map' }, fight: null,
   };
+  // The head start: an ordinary back each, on different sorts of card if it can
+  const plain = BACK_IDS.filter((x) => backRarity(x) === 'common' && !backFrom(x));
+  for (const c of shuffled(dice, r.deck.filter((x) => x.id !== 'turn')).slice(0, b.head)) c.back = pick(dice, plain);
+  if (b.toolbox) r.stage = { k: 'start', tools: offerTools(r, b.toolbox + 1) };
+  return r;
 }
 
 export const rowOf = (r: Run): number => r.path.length - 1;
@@ -86,11 +103,11 @@ export function go(r: Run, i: number): boolean {
   if (r.stage.k !== 'map' || !ways(r).includes(i)) return false;
   r.path.push(i);
   const n = nodeAt(r)!;
-  if (n.stop === 'rest') r.stage = { k: 'rest', backs: offerBacks(r.dice) };
+  if (n.stop === 'rest') r.stage = { k: 'rest', backs: offerBacks(r) };
   else if (n.stop === 'shop') r.stage = stock(r);
   else {
     r.stage = { k: 'fight' };
-    r.fight = startFight(r.deck, r.hp, r.maxHp, n.foes, r.dice, r.tools);
+    r.fight = startFight(r.deck, r.hp, r.maxHp, n.foes, r.dice, r.tools, hard(r.kit.layer));
     r.dice = r.fight.dice;
   }
   return true;
@@ -109,11 +126,11 @@ function three<T>(d: Dice, all: readonly T[], of: (t: T) => Rarity, from: 'fight
   }
   return out;
 }
-export const offerCards = (d: Dice, from: 'fight' | 'miniboss' = 'fight'): CardId[] => three(d, CARD_IDS, (c) => CARDS[c].rarity, from);
-export const offerBacks = (d: Dice, from: 'fight' | 'miniboss' = 'fight'): BackId[] => three(d, BACK_IDS, backRarity, from);
-
+const home = (r: Run, who?: Kit['folk'][number]): boolean => !who || r.kit.folk.includes(who);
+export const offerCards = (r: Run, from: 'fight' | 'miniboss' = 'fight'): CardId[] => three(r.dice, CARD_IDS.filter((c) => home(r, CARDS[c].from)), (c) => CARDS[c].rarity, from);
+export const offerBacks = (r: Run, from: 'fight' | 'miniboss' = 'fight'): BackId[] => three(r.dice, BACK_IDS.filter((b) => home(r, backFrom(b))), backRarity, from);
 /** Tools you haven't got, no two the same: fewer than you asked for, if that's all there are. */
-export const offerTools = (r: Run, n: number): ToolId[] => shuffled(r.dice, TOOL_IDS.filter((t) => !r.tools.includes(t))).slice(0, n);
+export const offerTools = (r: Run, n: number): ToolId[] => shuffled(r.dice, TOOL_IDS.filter((t) => !r.tools.includes(t) && home(r, TOOLS[t].by))).slice(0, n);
 
 // --- RIVET'S ---
 export const PRICE = {
@@ -124,10 +141,12 @@ export const PRICE = {
 };
 /** What a fight pays (about: a few bolts either way). */
 const PAY = { early: 14, fight: 20, miniboss: 35 };
-export const toolPrice = (t: ToolId): number => PRICE.tool[TOOLS[t].tier];
-export const cardPrice = (c: CardId): number => PRICE.card[CARDS[c].rarity];
-export const backPrice = (b: BackId): number => PRICE.back[backRarity(b)];
-const stock = (r: Run): Stage => ({ k: 'shop', tools: offerTools(r, 3), cards: offerCards(r.dice), backs: offerBacks(r.dice), rub: true });
+const asked = (r: Run, n: number): number => Math.round(n * hard(r.kit.layer).price * (1 - r.kit.board.regular * 0.1));
+export const toolPrice = (r: Run, t: ToolId): number => asked(r, PRICE.tool[TOOLS[t].tier]);
+export const cardPrice = (r: Run, c: CardId): number => asked(r, PRICE.card[CARDS[c].rarity]);
+export const backPrice = (r: Run, b: BackId): number => asked(r, PRICE.back[backRarity(b)]);
+export const rubPrice = (r: Run): number => asked(r, PRICE.rub);
+const stock = (r: Run): Stage => ({ k: 'shop', tools: offerTools(r, 3), cards: offerCards(r), backs: offerBacks(r), rub: true });
 
 export function gainTool(r: Run, t: ToolId): void {
   r.tools.push(t);
@@ -136,28 +155,45 @@ export function gainTool(r: Run, t: ToolId): void {
 function pay(r: Run, price: number): boolean {
   if (r.bolts < price) return false;
   r.bolts -= price;
+  r.tally.bought++;
   return true;
 }
 const without = <T>(from: T[], one: T): T[] => from.filter((x) => x !== one);
 export function buyTool(r: Run, t: ToolId): boolean {
   const s = r.stage;
-  if (s.k !== 'shop' || !s.tools.includes(t) || !pay(r, toolPrice(t))) return false;
+  if (s.k !== 'shop' || !s.tools.includes(t) || !pay(r, toolPrice(r, t))) return false;
   s.tools = without(s.tools, t);
   gainTool(r, t);
   return true;
 }
 export function buyCard(r: Run, c: CardId): boolean {
   const s = r.stage;
-  if (s.k !== 'shop' || !s.cards.includes(c) || !pay(r, cardPrice(c))) return false;
+  if (s.k !== 'shop' || !s.cards.includes(c) || !pay(r, cardPrice(r, c))) return false;
   s.cards = without(s.cards, c);
-  r.deck.push({ uid: r.uid++, id: c, back: null });
+  r.deck.push(makeCard(r, r.uid++, c));
   return true;
 }
 /** One of the tools THE WRECKER had on it (null: leaves them). */
 export function takeTool(r: Run, t: ToolId | null): boolean {
-  if (r.stage.k !== 'reward' || !r.stage.tools || (t && !r.stage.tools.includes(t))) return false;
+  if ((r.stage.k !== 'reward' && r.stage.k !== 'start') || !r.stage.tools || (t && !r.stage.tools.includes(t))) return false;
   if (t) gainTool(r, t);
-  r.stage.tools = null;
+  if (r.stage.k === 'start') r.stage = { k: 'map' }; else r.stage.tools = null;
+  return true;
+}
+/** Everything that's still on offer, swapped for something else. */
+export function lookAgain(r: Run): boolean {
+  const s = r.stage;
+  if (!r.looks || (s.k !== 'reward' && s.k !== 'shop' && s.k !== 'start')) return false;
+  if (s.k === 'start') s.tools = offerTools(r, s.tools.length);
+  else if (s.k === 'shop') { s.tools = offerTools(r, s.tools.length); s.cards = offerCards(r).slice(0, s.cards.length); s.backs = offerBacks(r).slice(0, s.backs.length); }
+  else {
+    if (!s.cards && !s.backs && !s.tools) return false;
+    const from = nodeAt(r)!.stop === 'miniboss' ? 'miniboss' : 'fight';
+    if (s.tools) s.tools = offerTools(r, 2);
+    if (s.cards) s.cards = offerCards(r, from);
+    if (s.backs) s.backs = offerBacks(r, from);
+  }
+  r.looks--;
   return true;
 }
 
@@ -168,22 +204,25 @@ export function settle(r: Run): void {
   r.hp = f.you.hp;
   r.dice = f.dice; // (loaded from a save, they're two)
   r.fight = null;
-  const stop = nodeAt(r)!.stop;
+  const stop = nodeAt(r)!.stop, t = r.tally;
+  t.blow = Math.max(t.blow, f.blow);
+  t.flips = Math.max(t.flips, f.most);
+  if (f.over === 'won') { if (stop === 'miniboss') t.minis++; else if (stop === 'fight') t.fights++; if (!f.lost) t.clean++; }
   if (f.over === 'lost') r.stage = { k: 'lost' };
   else if (stop === 'boss') r.stage = { k: 'won' };
   else {
     const from = stop === 'miniboss' ? 'miniboss' : 'fight';
     if (r.tools.includes('sky')) r.hp = Math.min(r.maxHp, r.hp + 4);
-    const bolts = PAY[from === 'miniboss' ? from : rowOf(r) < 2 ? 'early' : 'fight'] - 2 + below(r.dice, 5);
+    const bolts = PAY[from === 'miniboss' ? from : rowOf(r) < 2 ? 'early' : 'fight'] - 2 + below(r.dice, 5) + (r.tools.includes('key') ? 8 : 0);
     r.bolts += bolts;
-    r.stage = { bolts, tools: from === 'miniboss' ? offerTools(r, 2) : null, k: 'reward', cards: offerCards(r.dice, from), backs: offerBacks(r.dice, from) };
+    r.stage = { bolts, tools: from === 'miniboss' ? offerTools(r, 2) : null, k: 'reward', cards: offerCards(r, from), backs: offerBacks(r, from) };
   }
 }
 
 /** Takes one of the cards on offer (null: leaves them). */
 export function takeCard(r: Run, id: CardId | null): boolean {
   if (r.stage.k !== 'reward' || !r.stage.cards || (id && !r.stage.cards.includes(id))) return false;
-  if (id) r.deck.push({ uid: r.uid++, id, back: null });
+  if (id) r.deck.push(makeCard(r, r.uid++, id));
   r.stage.cards = null;
   return true;
 }
@@ -195,8 +234,9 @@ export function drawBack(r: Run, b: BackId | null, uid?: number): boolean {
   if (s.k === 'reward' && s.backs && b === null) { s.backs = null; return true; }
   const on = r.deck.find((c) => c.uid === uid);
   if ((s.k !== 'reward' && s.k !== 'rest' && s.k !== 'shop') || !b || !s.backs?.includes(b) || !on || !canDraw(on, b)) return false;
-  if (s.k === 'shop' && !pay(r, backPrice(b))) return false;
+  if (s.k === 'shop' && !pay(r, backPrice(r, b))) return false;
   on.back = b;
+  r.tally.backs++;
   if (s.k === 'shop') s.backs = without(s.backs, b);
   else if (s.k === 'rest') r.stage = { k: 'map' };
   else s.backs = null;
@@ -206,7 +246,7 @@ export function drawBack(r: Run, b: BackId | null, uid?: number): boolean {
 export function moveOn(r: Run): void {
   if (r.stage.k === 'reward' || r.stage.k === 'shop') r.stage = { k: 'map' };
 }
-export const orange = (r: Run): number => Math.min(r.maxHp - r.hp, Math.round(r.maxHp * REST));
+export const orange = (r: Run): number => Math.min(r.maxHp - r.hp, Math.round(r.maxHp * (REST + r.kit.board.orchard * 0.08 - hard(r.kit.layer).orange) + 1e-9));
 export function eat(r: Run): boolean {
   if (r.stage.k !== 'rest') return false;
   r.hp += orange(r);
@@ -217,7 +257,7 @@ export function eat(r: Run): boolean {
 export function rubOut(r: Run, uid: number): boolean {
   const s = r.stage;
   if ((s.k !== 'rest' && s.k !== 'shop') || !r.deck.some((c) => c.uid === uid) || r.deck.length <= 5) return false;
-  if (s.k === 'shop') { if (!s.rub || !pay(r, PRICE.rub)) return false; s.rub = false; } else r.stage = { k: 'map' };
+  if (s.k === 'shop') { if (!s.rub || !pay(r, rubPrice(r))) return false; s.rub = false; } else r.stage = { k: 'map' };
   r.deck = r.deck.filter((c) => c.uid !== uid);
   return true;
 }
@@ -228,6 +268,11 @@ export function upToDate(r: Run): Run | null {
     Object.assign(r, { version: 2, bolts: 0, tools: [] });
     if (r.stage.k === 'reward') Object.assign(r.stage, { bolts: 0, tools: null });
     if (r.fight) Object.assign(r.fight, { tools: [], tally: { attacks: 0, played: 0, hurt: false, dashed: false } });
+  }
+  // (2: before there was a book)
+  if (r.version === 2) {
+    Object.assign(r, { version: 3, kit: bareKit(), looks: 0, tally: { ...noTally(), fights: r.path.length - (r.fight ? 1 : 0) } });
+    if (r.fight) { Object.assign(r.fight, { plays: {}, most: 0, blow: 0, lost: 0 }); r.fight.perks.rope = 0; }
   }
   return r.version === VERSION ? r : null;
 }

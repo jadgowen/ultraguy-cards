@@ -1,5 +1,7 @@
-// Tools: what the lieutenants leave behind. One of each at most, and each is a rule that lasts all run. What they do is in
+// Tools: what the lieutenants leave behind (and a few the neighbours bring). One of each at most, and each is a rule that lasts all run. What they do is in
 // fight.ts (and, for the two that aren't about fighting, run.ts); this is what they're called, and who they came off. Pure.
+import type { FolkId } from './kit';
+
 export type Tier = 'common' | 'uncommon' | 'rare';
 export interface ToolDef {
   name: string;
@@ -7,6 +9,8 @@ export interface ToolDef {
   from: string;
   tier: Tier;
   text: string;
+  /** Somebody who has to come home first. */
+  by?: FolkId;
 }
 const T = {
   // --- Common ---
@@ -25,6 +29,10 @@ const T = {
   boots: { name: 'VERTEX BOOTS', from: 'vertex', tier: 'rare', text: 'The first card you play each turn comes back to your hand, other side up.' },
   gravity: { name: 'GRAVITY BOOTS', from: 'normal', tier: 'rare', text: 'Whenever your discards are shuffled back in, gain 1 energy.' },
   aegis: { name: 'AEGIS SHELL', from: 'face', tier: 'rare', text: 'Start a turn with 4 SHIELD, if you haven’t lost life since your last one.' },
+  // --- And what the neighbours bring with them ---
+  key: { name: 'HAULER’S KEY', from: 'hauler', tier: 'common', text: 'Fights pay 8 more bolts.', by: 'miles' },
+  song: { name: 'WHALE SONG', from: 'whale', tier: 'uncommon', text: 'Start with 2 POWER against THE WRECKER and VERTEX.', by: 'coral' },
+  battery: { name: 'PIP’S BATTERY', from: 'pip', tier: 'uncommon', text: '1 more energy on the first turn of a fight.', by: 'plum' },
 } satisfies Record<string, ToolDef>;
 export type ToolId = keyof typeof T;
 export const TOOLS: Record<ToolId, ToolDef> = T;

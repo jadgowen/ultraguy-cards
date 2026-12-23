@@ -83,7 +83,7 @@ describe('RIVET\'S', () => {
   test('pay for it and it is yours, and off the shelf', () => {
     const r = shop(200);
     expect(buyTool(r, 'heart')).toBe(true);
-    expect([r.hp, r.maxHp, r.bolts]).toEqual([80, 80, 200 - toolPrice('heart')]);
+    expect([r.hp, r.maxHp, r.bolts]).toEqual([80, 80, 200 - toolPrice(r, 'heart')]);
     expect(buyTool(r, 'heart')).toBe(false);
     expect(buyCard(r, 'rapid')).toBe(true);
     expect(drawBack(r, 'jab', 1)).toBe(true);
@@ -98,7 +98,7 @@ describe('RIVET\'S', () => {
     const r = shop(5), was = JSON.stringify(r);
     expect([buyTool(r, 'boots'), buyCard(r, 'rapid'), drawBack(r, 'jab', 1), rubOut(r, 1)]).toEqual([false, false, false, false]);
     expect(JSON.stringify(r)).toBe(was);
-    expect(cardPrice('rapid')).toBeGreaterThan(5);
+    expect(cardPrice(r, 'rapid')).toBeGreaterThan(5);
   });
   test('fights pay, and THE WRECKER has two tools on it', () => {
     const r = newRun(2);
@@ -121,11 +121,29 @@ describe('RIVET\'S', () => {
     const r = newRun(8);
     go(r, 0);
     const old = JSON.parse(JSON.stringify(r)) as Record<string, any>;
-    old.version = 1; delete old.tools; delete old.bolts; delete old.fight.tools; delete old.fight.tally;
+    old.version = 1; delete old.tools; delete old.bolts; delete old.fight.tools; delete old.fight.tally; delete old.kit; delete old.looks; delete old.tally; delete old.fight.plays; delete old.fight.perks.rope;
     const now = upToDate(old as Run)!;
     while (!now.fight!.over) botTurn(now.fight!);
     settle(now);
     expect(now.bolts).toBeGreaterThan(0);
     expect(upToDate({ ...r, version: 99 })).toBe(null);
   });
+});
+test('a save from before there was a book carries on', () => {
+  const r = newRun(11);
+  go(r, 0);
+  const old = JSON.parse(JSON.stringify(r));
+  old.version = 2;
+  for (const k of ['kit', 'looks', 'tally']) delete old[k];
+  for (const k of ['plays', 'most', 'blow', 'lost']) delete old.fight[k];
+  delete old.fight.perks.rope;
+  const now = upToDate(old)!;
+  expect(now.version).toBe(3);
+  expect(now.tally.fights).toBe(0);
+  play(now.fight!, now.fight!.hand[0].uid, 0);
+  expect(Object.values(now.fight!.plays)).toEqual([1]);
+  now.fight!.over = 'won';
+  settle(now);
+  expect(now.stage.k).toBe('reward');
+  expect(now.tally.fights).toBe(1);
 });

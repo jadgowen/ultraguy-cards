@@ -1,5 +1,5 @@
 // A card, as it's seen: two faces, back to back, that really do turn over.
-import { type Card, CARDS, type Side, backOf } from '../game/cards';
+import { type Card, CARDS, type Side, backOf, frontOf } from '../game/cards';
 import { GLOSSARY, type Words, describe } from '../game/words';
 import { art } from './art';
 import { el } from './dom';
@@ -26,9 +26,9 @@ export function cardEl(c: Card, over = false): CardEl {
   return e;
 }
 export function paint(e: CardEl, c: Card, w: Words = {}): void {
-  const f = CARDS[c.id].front, b = backOf(c);
+  const f = frontOf(c), b = backOf(c);
   const set = (d: HTMLElement, cls: string, html: string) => { if (d.className !== cls) d.className = cls; if (d.dataset.html !== html) { d.innerHTML = html; d.dataset.html = html; } };
-  set(e.front, `face front k-${f.kind} r-${CARDS[c.id].rarity}`, faceHtml(f, w, b));
+  set(e.front, `face front k-${f.kind} r-${CARDS[c.id].rarity}${c.fine ? ' fine' : ''}`, faceHtml(f, w, b));
   set(e.rear, `face rear k-${b.kind}`, faceHtml(b, w, f));
 }
 /** One side of one, by itself: what's on offer. */

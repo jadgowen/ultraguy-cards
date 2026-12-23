@@ -1,0 +1,150 @@
+import { describe, expect, test } from 'vitest';
+import { CARDS, CARD_IDS, backOf, frontOf } from '../src/game/cards';
+import { type Career, NOTE_IDS, affordable, bringHome, endRun, finished, folkCost, fromBefore, kitOf, learn, newCareer, rankCost, upgrade } from '../src/game/career';
+import { startFight } from '../src/game/fight';
+import { BOARD_IDS, FOLK_IDS, LAYERS, type Kit, bareKit } from '../src/game/kit';
+import { lookAgain, newRun, offerBacks, offerCards, offerTools, orange, settle, go, takeTool, toolPrice } from '../src/game/run';
+import { describe as print } from '../src/game/words';
+import { botRun } from './bot';
+
+const full = (layer = 0): Kit => ({ layer, board: { life: 5, look: 3, pocket: 3, orchard: 2, head: 3, regular: 2, pencil: 2, toolbox: 2 }, folk: [...FOLK_IDS], fine: ['shot', 'guard', 'charge', 'turn'] });
+
+describe('the Drawing Board', () => {
+  test('costs ink, goes up in rank, and stops', () => {
+    const c = newCareer();
+    expect(upgrade(c, 'pencil')).toBe(false);
+    c.ink = 200;
+    expect(affordable(c)).toBeGreaterThan(5);
+    expect([upgrade(c, 'pencil'), upgrade(c, 'pencil'), upgrade(c, 'pencil')]).toEqual([true, true, false]);
+    expect(c.ink).toBe(0);
+    expect(rankCost(c, 'pencil')).toBe(null);
+  });
+  test('what you bought is there when you set out', () => {
+    const r = newRun(7, full());
+    expect([r.hp, r.maxHp, r.bolts, r.looks]).toEqual([90, 90, 45, 3]);
+    expect(r.deck.filter((c) => c.back).length).toBe(3);
+    expect(print(backOf(r.deck.find((c) => !c.back)!))).toBe('Gain 4 SHIELD.');
+    if (r.stage.k !== 'start') throw new Error(r.stage.k);
+    expect(r.stage.tools.length).toBe(3);
+    expect(takeTool(r, r.stage.tools[0])).toBe(true);
+    expect((r.stage as { k: string }).k).toBe('map');
+    expect(toolPrice(r, 'boots')).toBe(76);
+  });
+  test('with nothing bought, a run is what it always was', () => {
+    const r = newRun(7);
+    expect([r.hp, r.bolts, r.stage.k, r.deck.some((c) => c.back || c.fine)]).toEqual([70, 0, 'map', false]);
+  });
+  test('looking again', () => {
+    const r = newRun(3, { ...full(), board: { ...bareKit().board, look: 1 } });
+    r.stage = { k: 'reward', bolts: 0, cards: ['shot'], backs: null, tools: null };
+    r.path = [0];
+    expect(lookAgain(r)).toBe(true);
+    expect(r.stage.cards!.length).toBe(3);
+    expect(r.stage.backs).toBe(null); // (had it: still had it)
+    expect(lookAgain(r)).toBe(false);
+  });
+});
+
+test('neighbours: nobody\'s things turn up until they are home', () => {
+  const c = newCareer(), r = newRun(1), all = newRun(1, full());
+  const seen = (x: typeof r) => { const s = new Set<string>(); for (let i = 0; i < 400; i++) { offerCards(x).forEach((k) => s.add(k)); offerBacks(x).forEach((k) => s.add(k)); offerTools(x, 5).forEach((k) => s.add(k)); } return s; };
+  const a = seen(r), b = seen(all);
+  for (const k of ['percy', 'coral', 'miles', 'reed', 'mayor', 'plum', 'portrait', 'belay', 'key', 'song', 'battery']) expect([k, a.has(k), b.has(k)]).toEqual([k, false, true]);
+  c.ink = 1000;
+  for (const f of FOLK_IDS) expect(bringHome(c, f)).toBe(true);
+  expect(bringHome(c, 'percy')).toBe(false);
+  expect(folkCost(c)).toBe(null);
+});
+
+test('stars: play it enough and you know it by heart', () => {
+  const c = newCareer(), f = startFight([{ uid: 1, id: 'shot', back: null }], 70, 70, ['jack'], { seed: 1 });
+  f.plays = { shot: 29 };
+  expect(learn(c, f)).toEqual([{ id: 'shot', stars: 1, ink: 2 }]);
+  f.plays = { shot: 40 };
+  expect(learn(c, f)).toEqual([{ id: 'shot', stars: 3, ink: 12 }]);
+  expect(c.ink).toBe(14);
+  expect(kitOf(c).fine).toEqual(['shot']);
+  const shot = newRun(1, kitOf(c)).deck[0];
+  expect(print(frontOf(shot))).toBe('Deal 7 damage.');
+  // Every one of them's better for it, one way or another
+  for (const id of CARD_IDS) expect(print(frontOf({ uid: 0, id, back: null, fine: true }))).not.toBe(print(CARDS[id].front));
+});
+
+describe('the end of a run', () => {
+  const over = (k: 'won' | 'lost', layer = 0) => { const r = newRun(2, { ...bareKit(), layer }); r.path = [0, 0, 0, 0, 0, 0, 0, 0, 0]; r.stage = { k }; r.tally = { ...r.tally, fights: 5, backs: 4 }; r.hp = 12; return r; };
+  test('losing still pays; winning pays more, and opens a layer', () => {
+    const c = newCareer(), lost = endRun(c, over('lost'));
+    expect(lost.lines.map((l) => l.ink)).toEqual([25, 4]);
+    expect(lost.opened).toBe(null);
+    const won = endRun(c, over('won'));
+    expect(won.opened).toBe(1);
+    expect(won.notes).toContain('vertex');
+    expect(c.ink).toBe(lost.total + won.total);
+    expect(endRun(c, over('won')).opened).toBe(null); // (still on layer 0)
+    expect(endRun(c, over('won')).notes).toEqual([]);
+  });
+  test('giving up at the door gets you nothing', () => {
+    const c = newCareer(), r = newRun(1);
+    r.stage = { k: 'lost', quit: true };
+    expect(endRun(c, r)).toEqual({ lines: [], notes: [], opened: null, total: 0 });
+  });
+  test('the bottom is the bottom', () => {
+    const c = newCareer();
+    c.open = c.layer = LAYERS.length;
+    expect(endRun(c, over('won', LAYERS.length)).opened).toBe(null);
+    expect(c.open).toBe(LAYERS.length);
+  });
+});
+test('layers: harder, as it says', () => {
+  const r = newRun(5, { ...bareKit(), layer: 10 });
+  expect(r.hp).toBe(60);
+  r.hp = 10;
+  expect(orange(r)).toBe(18);
+  go(r, 0);
+  expect(r.fight!.foes[0].power).toBe(2);
+  r.fight!.over = 'won';
+  settle(r);
+  expect(r.tally.fights).toBe(1);
+});
+test('the book can be finished', () => {
+  const c = newCareer();
+  expect(finished(c)).toBe(0);
+  for (const b of BOARD_IDS) while (rankCost(c, b) !== null) { c.ink = 999; upgrade(c, b); }
+  c.folk = [...FOLK_IDS]; c.notes = [...NOTE_IDS]; c.deepest = LAYERS.length;
+  for (const id of CARD_IDS) c.plays[id] = 60;
+  expect(finished(c)).toBe(1);
+});
+test('playing before there was a book counts for something', () => {
+  const c = fromBefore(4, 2, 9);
+  expect([c.ink, c.open, c.wins]).toEqual([112, 1, 2]);
+});
+
+/** Plays on and on, buying whatever's cheapest, always as deep as it can. */
+function career(seed: number, runs: number, each: (c: Career, n: number, won: boolean) => void): Career {
+  const c = newCareer();
+  for (let n = 0; n < runs; n++) {
+    c.layer = c.open;
+    const o = botRun(seed * 100003 + n * 7919, kitOf(c), (f) => learn(c, f));
+    c.runs++;
+    endRun(c, o.run);
+    each(c, n, o.won);
+    for (;;) {
+      const next = [...BOARD_IDS.map((b) => ({ n: rankCost(c, b) ?? Infinity, go: () => upgrade(c, b) })), { n: folkCost(c) ?? Infinity, go: () => bringHome(c, FOLK_IDS.find((f) => !c.folk.includes(f))!) }].sort((a, b) => a.n - b.n)[0];
+      if (next.n > c.ink) break;
+      next.go();
+    }
+  }
+  return c;
+}
+test('it gets somewhere', () => {
+  const report = !!process.env.BALANCE, LIVES = report ? 40 : 3, RUNS = report ? 60 : 12;
+  const at = Array.from({ length: RUNS }, () => ({ ink: 0, open: 0, won: 0, done: 0, board: 0 }));
+  for (let s = 0; s < LIVES; s++) career(s + 1, RUNS, (c, n, won) => { const a = at[n]; a.ink += c.inkEver; a.open += c.open; a.won += won ? 1 : 0; a.done += finished(c); a.board += BOARD_IDS.reduce((k, b) => k + c.board[b], 0) + c.folk.length; });
+  if (report) {
+    for (const n of [0, 1, 2, 4, 7, 11, 15, 19, 24, 29, 39, 49, 59]) { const a = at[n]; console.log(`after run ${String(n + 1).padStart(2)}: ink ${(a.ink / LIVES).toFixed(0).padStart(5)}, bought ${(a.board / LIVES).toFixed(1).padStart(4)} of 28, layer ${(a.open / LIVES).toFixed(1)}, book ${((100 * a.done) / LIVES).toFixed(0)}%`); }
+    const W = (k: Kit) => { let w = 0; for (let i = 0; i < 400; i++) if (botRun(i * 7919 + 1, k).won) w++; return `${(w / 4).toFixed(0)}%`; };
+    console.log('nothing bought:', [0, 1, 2, 5].map((l) => `L${l} ${W({ ...bareKit(), layer: l })}`).join(', '));
+    console.log('everything bought:', [0, 2, 4, 5, 6, 7, 8, 9, 10].map((l) => `L${l} ${W(full(l))}`).join(', '));
+  }
+  expect(at[RUNS - 1].board / LIVES).toBeGreaterThan(6);
+});
