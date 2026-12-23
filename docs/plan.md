@@ -42,7 +42,7 @@ blank, and a run is you deciding what goes on them.
    Where: `src/game/events.ts`. The book keeps a list of the ones you've seen. For the bot, who chooses at random: 6% with
    nothing bought, 33% with half, 60% with all of it.
 
-7. **RIVET and PIP.** RIVET (62 life, comes once you've beaten VERTEX) puts up TURRETS, which shoot somebody for 2 at the end of
+7. **RIVET and PIP.** RIVET (56 life, comes once you've beaten VERTEX) puts up TURRETS, which shoot somebody for 2 at the end of
    every turn. PIP (54 life, comes once you've beaten EDGE, FACE or RAY) draws 6 cards and saves up SPARK, which all goes on the
    next attack. Each has fourteen cards or so and three backs nobody else is offered; ULTRAGUY kept nine of the old ones to
    himself. Who's who: `src/game/heroes.ts`. For the bot, with nothing bought, then everything: ULTRAGUY 6% and 60%, RIVET 11%
@@ -102,5 +102,9 @@ blank, and a run is you deciding what goes on them.
 19. **Every screen measured on four phone sizes.** The way out of RIVET'S was off the edge of an ordinary phone. Sideways, your tools covered what
     they were about to do, and the map's labels ran together. END TURN ran off the very smallest.
 
+20. **RIVET'S, PIP'S and CULL'S cards weighed**, as ULTRAGUY'S were. Four made you worse off for having them. PRODUCTION LINE costs 1 and puts a
+    TURRET up there and then; THE RED LIGHT costs 1; JUGGLE gives 3 SPARK; DYNAMO, 3 a turn. RIVET has 56 life, to make up for it. No
+    fight but CULL stops more than one run in ten, half bought. The endings fit on every phone size.
+
 ## Next, roughly in order
-20. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+21. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
