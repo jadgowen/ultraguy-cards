@@ -13,7 +13,8 @@ import { HEROES } from '../game/heroes';
 import { art, icon, portrait } from './art';
 import { type CardEl, cardEl, marked, meanings, paint } from './cardView';
 import { button, el, wait as pause } from './dom';
-import { Fx } from './fx';
+import type { PlaceId } from '../game/places';
+import { Fx, calm, weather } from './fx';
 import { lastStand, sfx, turnTo } from './sound';
 
 const wait = (ms: number): Promise<void> => pause(kept.quick ? ms * 0.45 : ms);
@@ -28,7 +29,7 @@ const TIPS = [
 const NEWS = { sticker: 'Stickers: they’re free, and work once. Tap one.', dare: 'A DARE: do it, and win, and it pays. Or don’t.' };
 
 interface Body { root: HTMLElement; sprite: HTMLElement; bar: HTMLElement; life: HTMLElement; shield: HTMLElement; marks: HTMLElement; intent?: HTMLElement; coming: HTMLElement }
-export interface Hooks { changed(): void; done(): void; pile(title: string, cards: readonly Held[]): void }
+export interface Hooks { changed(): void; done(): void; pile(title: string, cards: readonly Held[]): void; place: PlaceId }
 
 /** What lasts all fight: what it's called, what the badge says, and what that means. */
 const LASTING: Record<Perk, { name: string; mark: string; title: string }> = {
@@ -88,7 +89,9 @@ export class Battle {
     this.end = button('END TURN', 'end', () => void this.endTurn());
     bar.append(this.energy, this.drawPile, this.discardPile, this.stuck, this.end);
     if (f.dare) this.root.append(this.dare);
-    this.root.append(el('div', 'city'), arena, this.tip, bar, this.hand, this.bubble, this.fx.layer);
+    const city = el('div', 'city');
+    city.append(weather(hooks.place));
+    this.root.append(city, arena, this.tip, bar, this.hand, this.bubble, this.fx.layer);
     this.root.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('.arena, .city') && !e.target.closest('.foe')) { this.held = null; this.pick(null); } });
     const on = { signal: this.listeners.signal };
     addEventListener('resize', () => this.layout(), on);
@@ -100,8 +103,29 @@ export class Battle {
     const fresh = f.events.length > 0;
     if (fresh && kept.tips === 3) { kept.tips = 4; keep(); } // (they've won one, so they know)
     this.shown = fresh ? [] : f.hand.map((c) => c.uid);
-    requestAnimationFrame(() => { if (this.gone) return; this.busy = false; this.refresh(fresh); this.showTip(); if (fresh) void this.act(); });
+    requestAnimationFrame(() => { if (this.gone) return; this.busy = false; this.refresh(fresh); this.showTip(); if (fresh) void this.open(); });
+    f.foes.forEach((x, i) => { if (this.halfway(i, x.hp)) this.foes[i].root.classList.add('cross'); });
   }
+  /** Somebody big gets a proper entrance. */
+  private async open(): Promise<void> {
+    const i = this.f.foes.findIndex((x) => ENEMIES[x.id].big);
+    if (i >= 0 && !calm()) {
+      const d = ENEMIES[this.f.foes[i].id];
+      this.busy = true;
+      this.fx.banner(d.name, d.colour, kept.quick ? 700 : 1500);
+      this.fx.drop(this.foes[i].sprite, kept.quick ? 260 : 480);
+      await wait(480);
+      if (this.gone) return;
+      sfx('explode', 0.5, 0.7);
+      this.shake();
+      this.fx.ring(this.foes[i].sprite, d.colour, 2);
+      await wait(700);
+      if (this.gone) return;
+    }
+    await this.act();
+  }
+  private halfway(i: number, hp: number): boolean { const x = this.f.foes[i]; return !!ENEMIES[x.id].big && hp > 0 && hp <= x.maxHp / 2; }
+  private shake(): void { if (!calm()) this.root.animate([{ translate: '0' }, { translate: '-8px 4px' }, { translate: '7px -4px' }, { translate: '0' }], { duration: 260 }); }
   destroy(): void { this.gone = true; this.listeners.abort(); this.root.remove(); }
 
   private foe(i: number): Body {
@@ -482,9 +506,19 @@ export class Battle {
         if (e.n) {
           this.fx.scraps(b.sprite, Math.min(16, 4 + Math.round(e.n / 2)), e.who === 'you' ? '#ff8a2a' : ENEMIES[this.f.foes[e.who].id].colour);
           b.sprite.animate([{ translate: '0', filter: 'brightness(3)' }, { translate: `${e.who === 'you' ? -10 : 10}px 0` }, { translate: '0' }], { duration: 220 });
-          if (e.who === 'you' && e.n >= 10) this.root.animate([{ translate: '0' }, { translate: '-8px 4px' }, { translate: '7px -4px' }, { translate: '0' }], { duration: 260 });
+          if (e.who === 'you' && e.n >= 10) this.shake();
         }
         if (e.who !== 'you' && ENEMIES[this.f.foes[e.who].id].big && e.hp <= this.f.foes[e.who].maxHp / 2) lastStand();
+        if (e.who !== 'you' && !b.root.classList.contains('cross') && this.halfway(e.who, e.hp)) {
+          const { colour } = ENEMIES[this.f.foes[e.who].id];
+          b.root.classList.add('cross');
+          this.pop(b, 'HALFWAY', 'p-power p-half');
+          this.fx.ring(b.sprite, colour, 3);
+          this.fx.scraps(b.sprite, 14, colour, 1.5);
+          this.shake();
+          sfx('explode', 0.5, 1.2);
+          return 420;
+        }
         return 150;
       }
       case 'block': {
@@ -509,6 +543,7 @@ export class Battle {
         this.fx.scraps(b.sprite, 22, e.who === 'you' ? '#ff8a2a' : ENEMIES[this.f.foes[e.who].id].colour, 1.6);
         this.fx.keel(b.sprite, e.who === 'you');
         b.root.classList.add('dead');
+        if (e.who !== 'you' && ENEMIES[this.f.foes[e.who].id].big) { const { colour } = ENEMIES[this.f.foes[e.who].id]; this.fx.ring(b.sprite, colour, 4); this.fx.scraps(b.sprite, 24, 'var(--gold)', 2.4); this.shake(); }
         sfx(e.who === 'you' ? 'die' : this.f.over === 'won' ? 'explode' : 'enemyDie', 0.8);
         return 260;
       }

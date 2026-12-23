@@ -4,7 +4,7 @@ import { dayOf, kitFor, seedOf } from './game/daily';
 import type { EnemyId } from './game/enemies';
 import { startFight } from './game/fight';
 import { PLACES, type PlaceId } from './game/places';
-import { arrive } from './ui/fx';
+import { arrive, weather } from './ui/fx';
 import { type Run, newRun, nodeAt, seenOff, settle, travel } from './game/run';
 import { career, dropRun, loadRun, saveCareer, saveRun } from './save';
 import { Battle } from './ui/battle';
@@ -94,12 +94,13 @@ function show(): void {
   if (st.k === 'fight') {
     const stop = nodeAt(r)!.stop;
     tune(stop === 'boss' ? p.bossTune : stop === 'miniboss' ? 'boss' : p.tune);
-    battle = new Battle(r.fight!, { changed: () => saveRun(r), done: () => show(), pile: showCards });
+    battle = new Battle(r.fight!, { changed: () => saveRun(r), done: () => show(), pile: showCards, place: r.place });
     app.append(battle.root);
     return;
   }
   tune(st.k === 'shop' || st.k === 'rest' ? 'shop' : 'way');
   put(st.k, st.k === 'start' ? toolbox(r, show) : st.k === 'map' ? map(r, show) : st.k === 'where' ? where(r, show) : st.k === 'event' ? event(r, show) : st.k === 'reward' ? reward(r, show, starLines(learnt)) : st.k === 'shop' ? shop(r, show) : rest(r, show), at);
+  if (st.k === 'map') app.querySelector('.map')?.prepend(weather(r.place));
 }
 
 addEventListener('pointerdown', start, { once: true });

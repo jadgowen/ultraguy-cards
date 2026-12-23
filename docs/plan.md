@@ -144,5 +144,9 @@ blank, and a run is you deciding what goes on them.
     upside down, and the music turns over as your hand does. New ones for the title, the map and losing too. And: fronts fire bolts and backs throw paper darts, hits knock scraps
     off, whoever's beaten turns over and falls, winning gets confetti, screens turn like pages, and cards drift down behind the title.
 
+33. **ENTRANCES AND WEATHER.** Anybody big drops in under their own name, says HALFWAY (and glows) when they get there, and goes out with a bang. Every place has something in the
+    air (`weather`, fx.ts), in fights and on the map: fireflies, balloons, embers, bubbles, rain, blocks falling both ways.
+
 ## Next, roughly in order
-33. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+34. Two-sided music for the other places, if DOWNTOWN's goes down well.
+35. Whatever playtesting turns up (`docs/playtest.md` has what to look for).

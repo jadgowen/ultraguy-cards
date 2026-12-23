@@ -1,5 +1,6 @@
 // Things that fly about: scraps, shots, rings. All for show: nothing waits for any of it, and none of it's there for anybody who's asked their
 // machine for less movement.
+import type { PlaceId } from '../game/places';
 import { el } from './dom';
 
 export const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -58,6 +59,20 @@ export class Fx {
     if (calm()) return;
     who.animate([{ transform: 'perspective(500px) rotateY(0) translateY(0)', opacity: 1, scale: '1' }, { transform: 'perspective(500px) rotateY(180deg) translateY(-12%)', opacity: 1, scale: '1', offset: 0.5 }, { transform: 'perspective(500px) rotateY(180deg) rotateX(80deg) translateY(50%)', opacity: 0, scale: '0.9' }], { duration: you ? 950 : 560, easing: 'ease-in' });
   }
+  /** Who it is, right across the fight. */
+  banner(name: string, colour: string, ms: number): void {
+    if (calm()) return;
+    const e = el('div', 'banner', `<b>${name}</b>`);
+    e.style.setProperty('--glow', colour);
+    this.layer.append(e);
+    const gone = () => e.remove();
+    e.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)', offset: 0.16 }, { clipPath: 'inset(0 0 0 0)', offset: 0.82 }, { clipPath: 'inset(0 0 0 100%)' }], { duration: ms, easing: 'ease-in-out', fill: 'both' }).finished.then(gone, gone);
+    e.firstElementChild!.animate([{ translate: '-60px 0' }, { translate: '60px 0' }], { duration: ms, fill: 'both' });
+  }
+  /** Down it comes, and lands. */
+  drop(who: HTMLElement, ms: number): void {
+    who.animate([{ translate: '0 -130%', scale: '1.1' }, { translate: '0', scale: '1', offset: 0.7, easing: 'ease-out' }, { translate: '0 5%', scale: '1.14 0.84', offset: 0.82 }, { translate: '0', scale: '1' }], { duration: ms / 0.7, easing: 'ease-in' });
+  }
   confetti(): void {
     const w = this.layer.clientWidth, h = this.layer.clientHeight;
     for (let i = 0; i < 34; i++) {
@@ -79,6 +94,22 @@ export function drift(): HTMLElement {
   for (let i = 0; i < 11; i++) {
     const e = el('i'), s = 0.5 + Math.random() * 0.9;
     e.style.cssText = `left:${Math.round((i + Math.random()) * 9)}%;--s:${s.toFixed(2)};animation-duration:${(17 - s * 6).toFixed(1)}s,${(3 + Math.random() * 4).toFixed(1)}s;animation-delay:${(-Math.random() * 17).toFixed(1)}s,0s;--c:${['#e8452f', '#2f7fe0', '#ffb020'][i % 3]}`;
+    d.append(e);
+  }
+  return d;
+}
+
+/** What's in the air, somewhere: what sort, how many, how big (at most), and how long one takes to go by. */
+const AIR: Record<PlaceId, [string, number, number, number]> = {
+  downtown: ['page', 7, 20, 15], marsh: ['fly', 16, 7, 7], toytown: ['balloon', 7, 34, 20], meridian: ['ember', 18, 6, 8], reef: ['bubble', 16, 18, 10],
+  lighthouse: ['rain', 26, 2, 1.3], fortress: ['block', 10, 26, 18], line: ['streak', 12, 130, 2.4], behind: ['gone', 16, 26, 6], desk: ['dust', 20, 5, 16],
+};
+export function weather(place: PlaceId): HTMLElement {
+  const [cls, n, big, secs] = AIR[place], d = el('div', `air a-${cls}`);
+  for (let i = 0; i < n; i++) {
+    const e = el('i'), k = 0.5 + Math.random() * 0.5, t = secs * (1.5 - k * 0.6);
+    e.style.cssText = `--x:${((i + Math.random()) * 100 / n).toFixed(1)};--y:${(Math.random() * 100).toFixed(1)};--w:${(big * k).toFixed(1)}px;animation-duration:${t.toFixed(2)}s;animation-delay:${(-Math.random() * t).toFixed(2)}s;--c:${['#ff6a55', '#59a6ff', '#ffd23f', '#7df0a0'][i % 4]}`;
+    if (i % 2) e.className = 'odd';
     d.append(e);
   }
   return d;
