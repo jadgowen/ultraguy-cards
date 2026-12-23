@@ -339,7 +339,7 @@ button.note-page { width: 100%; border: 0; color: var(--ink); text-align: left; 
 .after { margin-top: 3px; color: #9df0b4; } .after.worse { color: #ff9a8a; } @media (min-width: 861px) { .after { display: none; } }
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) { #app .top { transition: opacity 0.12s; } #app:has(.battle.saying) .top { opacity: 0; pointer-events: none; } .after { display: none; } }
 /* You, in a fight: all of you, facing them */
-.portrait.figure { background: var(--heroes) var(--at) 0 / 500% 100% no-repeat; } .aiming .figure.f-ultraguy { background-position-x: 100%; }
+.portrait.figure { background: var(--poses) var(--pose, 0) var(--who, 0) / 500% 400% no-repeat; }
 /* (Upright, there's room over your head: a size up, and nothing else moves) */
 @media (max-aspect-ratio: 1/1) { .you .figure { width: 130%; margin: -30% -15% 0; } }
 @media (max-width: 350px) and (max-aspect-ratio: 1/1) { .you .figure { width: 150%; margin: -50% -25% 0; } }

@@ -165,13 +165,15 @@ blank, and a run is you deciding what goes on them.
 38. **ROOM TO STAND.** On a wide window, the title, DOT'S, the events and the end of a run are scenes: whoever it is stands on the ground on the left, and
     what there is to say and do is on the right. After a fight and at RIVET'S, everything's in panels that line up. THE BOOK has a tab for each part.
 
+39. **POSES.** You brace when your SHIELD goes up (or holds), reel when you're hit, and jump when you've won; and RIVET, PIP and CULL have an attack of their
+    own to do, as ULTRAGUY had.
+
 ## Next, roughly in order
-39. Two-sided music for the other places, if DOWNTOWN's goes down well.
-40. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+40. Two-sided music for the other places, if DOWNTOWN's goes down well.
+41. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
 
-## You, in a fight (`public/heroes.webp`)
+## You, in a fight (`public/poses.webp`)
 
-Five pictures in a row, 400px each: ULTRAGUY, RIVET, PIP, CULL, and ULTRAGUY with his cannon up (shown while an attack's going off).
-They're Ultraguy 3D's own models, taken with its `src/render/cardArt.ts`, turned the other way so they face the enemies: `turn` -0.7, -0.6,
--0.7, -0.6 and -0.95, all of them in the picture (no `top`), CULL `near` 0.95. For the last one `charge` is 0.16 (that's what raises the arm),
-and it's slid across until his feet are where they are in the first.
+360px each. A row for ULTRAGUY, RIVET, PIP and CULL; a column for standing, attacking, hurt, guarding and winning (`FIGURES`, `POSES`, art.ts). They're
+Ultraguy 3D's own models. What poses them is `docs/poses.js`, which goes with a copy of that game's `src/render/cardArt.ts` that can keep the camera
+where it was from one pose to the next (`lock`). Then ULTRAGUY's and RIVET's are slid about until their feet are in the same place.

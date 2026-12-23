@@ -244,7 +244,7 @@ export function ending(r: Run, c: Career, got: Receipt, stars: readonly NewStar[
     });
     list.append(b);
   }
-  const top = best(r), left = r.tally.left, them = !won && !quit && at?.foes[0], who = them ? standing(ENEMIES[them].art) : (el('div', '', figure(r.kit.hero, 'hero')).firstElementChild as HTMLElement), last = el('div', 'last');
+  const top = best(r), left = r.tally.left, them = !won && !quit && at?.foes[0], who = them ? standing(ENEMIES[them].art) : (el('div', '', figure(r.kit.hero, 'hero', won ? 'win' : 'stand')).firstElementChild as HTMLElement), last = el('div', 'last');
   last.append(who);
   if (top) {
     const b = button('', 'hardest', () => bothSides(top.card));

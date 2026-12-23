@@ -12,7 +12,7 @@ import { TOOLS } from '../game/tools';
 import { GLOSSARY, coming, describe, intentWords, intents } from '../game/words';
 import { keep, kept } from '../save';
 import { HEROES } from '../game/heroes';
-import { art, figure, icon, portrait } from './art';
+import { type Pose, art, figure, icon, portrait, strike } from './art';
 import { type CardEl, cardEl, marked, meanings, paint } from './cardView';
 import { button, el, wait as pause } from './dom';
 import type { PlaceId } from '../game/places';
@@ -78,7 +78,9 @@ export class Battle {
   private gone = false;
   /** They've tapped while it's acting something out: get on with it. */
   private hurry = false;
-  private lower = 0;
+  /** How you're standing, and when you'll stop. */
+  private posed: Pose = 'stand';
+  private relax = 0;
   /** Matches that have had their name up already, this fight. */
   private readonly named = new Set<MatchId>();
   private drag: { uid: number; id: number; x: number; y: number; moved: boolean; was: boolean } | null = null;
@@ -475,10 +477,7 @@ export class Battle {
     setTimeout(() => (side.erase ? e.classList.add('erased') : this.toDiscard(e)), 620);
     if (side.erase) setTimeout(() => e.remove(), 1100);
     if (side.kind === 'attack') {
-      // (Up comes the cannon)
-      clearTimeout(this.lower);
-      this.you.root.classList.add('aiming');
-      this.lower = window.setTimeout(() => this.you.root.classList.remove('aiming'), 620);
+      this.pose('attack', 620);
       this.you.sprite.animate([{ translate: '0' }, { translate: '-8px 0', offset: 0.25 }, { translate: '20px -4px', offset: 0.55 }, { translate: '0' }], { duration: 300, easing: 'ease-out' });
       sfx(side.cost > 1 ? 'chargeShot' : 'shoot', 0.7);
       const hit = [...new Set(this.f.events.flatMap((x) => ((x.t === 'hit' || x.t === 'miss') && x.who !== 'you' && this.foes[x.who] ? [x.who] : [])))];
@@ -541,7 +540,7 @@ export class Battle {
     this.refresh();
     if (!this.f.over) return;
     this.busy = true;
-    if (this.f.over === 'won') { this.fx.confetti(); this.you.sprite.animate([{ translate: '0' }, { translate: '0 -26px' }, { translate: '0' }, { translate: '0 -14px' }, { translate: '0' }], { duration: 640, easing: 'ease-in-out' }); }
+    if (this.f.over === 'won') { this.pose('win', 0); this.fx.confetti(); this.you.sprite.animate([{ translate: '0' }, { translate: '0 -26px' }, { translate: '0' }, { translate: '0 -14px' }, { translate: '0' }], { duration: 640, easing: 'ease-in-out' }); }
     await this.wait(this.f.over === 'won' ? 700 : 1300);
     if (!this.gone) this.hooks.done();
   }
@@ -552,6 +551,7 @@ export class Battle {
         this.setLife(e.who, e.hp, e.block);
         if (e.n) this.pop(b, String(e.n), 'p-hit'); else this.pop(b, 'BLOCKED', 'p-block');
         sfx(e.n ? (e.who === 'you' ? 'hurt' : 'hit') : 'punchBlock', 0.7);
+        if (e.who === 'you') this.pose(e.n ? 'hurt' : 'guard', 420);
         if (e.n) {
           this.fx.scraps(b.sprite, Math.min(16, 4 + Math.round(e.n / 2)), e.who === 'you' ? '#ff8a2a' : ENEMIES[this.f.foes[e.who].id].colour);
           b.sprite.animate([{ translate: '0', filter: 'brightness(3)' }, { translate: `${e.who === 'you' ? -10 : 10}px 0` }, { translate: '0' }], { duration: 220 });
@@ -575,6 +575,7 @@ export class Battle {
         this.setLife(e.who, Number(life) || x.hp, e.block);
         this.pop(this.at(e.who), `+${e.n}`, 'p-block');
         this.fx.ring(this.at(e.who).sprite, '#59a6ff');
+        if (e.who === 'you') this.pose('guard', 520);
         sfx('land', 0.4);
         return 130;
       }
@@ -590,6 +591,7 @@ export class Battle {
       case 'die': {
         const b = this.at(e.who);
         this.fx.scraps(b.sprite, 22, e.who === 'you' ? '#ff8a2a' : ENEMIES[this.f.foes[e.who].id].colour, 1.6);
+        if (e.who === 'you') this.pose('hurt', 0);
         this.fx.keel(b.sprite, e.who === 'you');
         b.root.classList.add('dead');
         if (e.who !== 'you' && ENEMIES[this.f.foes[e.who].id].big) { const { colour } = ENEMIES[this.f.foes[e.who].id]; this.fx.ring(b.sprite, colour, 4); this.fx.scraps(b.sprite, 24, 'var(--gold)', 2.4); this.shake(); }
@@ -660,6 +662,14 @@ export class Battle {
         return this.f.turn > 1 ? 120 : 250;
       }
     }
+  }
+  /** (Putting a guard up doesn't stop you shooting) */
+  private pose(p: Pose, ms: number): void {
+    if (p === 'guard' && this.posed === 'attack') return;
+    const now = (x: Pose) => { this.posed = x; strike(this.you.sprite.firstElementChild as HTMLElement, x); };
+    clearTimeout(this.relax);
+    now(p);
+    if (ms) this.relax = window.setTimeout(() => now('stand'), ms);
   }
   private pop(b: Body, text: string, cls: string): void {
     const e = el('div', `pop ${cls}`, text);
