@@ -32,6 +32,18 @@ const P = {
     hard: [['sentry', 'drone'], ['hopper', 'drone'], ['jack', 'mine'], ['drone', 'drone', 'mine'], ['collector', 'sentry'], ['hopper', 'collector']],
     minis: ['wrecker'], boss: 'vertex', tune: 'chase', bossTune: 'boss_vertex', dot: 'That’s VERTEX up there. Sit down a minute first.', down: 'VERTEX CAME DOWN', after: 'Went up. Came down. Took it badly.',
   },
+  marsh: {
+    name: 'THE MARSH', line: 'There’s a FOG on it. The fog’s got a name.', act: 0, rows: 9, mini: 4, shop: 5, rest: 2,
+    easy: [['ringer'], ['moth'], ['mine', 'drone'], ['wisp'], ['collector']],
+    hard: [['ringer', 'drone'], ['moth', 'mine'], ['wisp', 'drone'], ['collector', 'ringer'], ['moth', 'drone'], ['wisp', 'mine']],
+    minis: ['bog'], boss: 'fog', tune: 'canopy', bossTune: 'boss_fog', dot: 'When it goes misty, hit it with something small. Then something big.', down: 'FOG LIFTED', after: 'It’s quite a nice marsh, once you can see it.',
+  },
+  toytown: {
+    name: 'TOY TOWN', line: 'SCALE’S shrunk the lot. Mind your feet.', act: 0, rows: 9, mini: 4, shop: 5, rest: 2,
+    easy: [['windup'], ['bobbin'], ['jack'], ['drone', 'drone'], ['mine', 'drone']],
+    hard: [['windup', 'bobbin'], ['jack', 'drone'], ['bobbin', 'mine'], ['windup', 'drone'], ['sentry', 'windup'], ['bobbin', 'jack']],
+    minis: ['stamp'], boss: 'scale', tune: 'walker', bossTune: 'boss_scale', dot: 'Everybody’s that size to somebody, dear.', down: 'SCALE WAS CUT DOWN TO SIZE', after: 'It turned out to be about as big as a loaf.',
+  },
   meridian: {
     name: 'MERIDIAN CITY', line: 'EDGE isn’t deleting it. He’s cutting it.', act: 1, rows: 8, mini: 4, shop: 3, rest: 2,
     easy: [['tank'], ['crane', 'crane'], ['stutter', 'drone'], ['ripsaw']],
@@ -50,11 +62,23 @@ const P = {
     hard: [['eye', 'moth'], ['hollow', 'moth'], ['burrower', 'moth'], ['sentry', 'hollow'], ['eye', 'sentry'], ['burrower', 'hollow']],
     minis: ['index'], boss: 'ray', tune: 'climb', bossTune: 'boss_ray', dot: 'If it stares, stare back. That’s what I’d do.', down: 'RAY WENT OUT', after: 'It’s dark. It’s a lot better.',
   },
+  fortress: {
+    name: 'THE TURNING FORTRESS', line: 'NORMAL’S sat across the road. The road’s on the ceiling.', act: 1, rows: 8, mini: 4, shop: 3, rest: 2,
+    easy: [['tank'], ['hollow'], ['burrower'], ['stutter', 'drone']],
+    hard: [['tank', 'windup'], ['warden', 'stutter'], ['burrower', 'sentry'], ['hollow', 'stutter'], ['warden', 'bobbin'], ['tank', 'moth']],
+    minis: ['clip'], boss: 'normal', tune: 'fortress', bossTune: 'boss_normal', dot: 'Down’s wherever you’re standing. Everything else is an opinion.', down: 'NORMAL FELL OVER', after: 'Down, as it turns out, was that way.',
+  },
+  line: {
+    name: 'CONTINUITY', line: 'SPLINE’S line runs right round the city, and never stops.', act: 1, rows: 8, mini: 4, shop: 3, rest: 2,
+    easy: [['bomber'], ['ripsaw'], ['needle', 'drone'], ['windup', 'windup']],
+    hard: [['bomber', 'needle'], ['ripsaw', 'windup'], ['stutter', 'needle'], ['bomber', 'moth'], ['ripsaw', 'needle'], ['sentry', 'bomber']],
+    minis: ['depth'], boss: 'spline', tune: 'sortie', bossTune: 'boss_spline', dot: 'It goes round and round. So get off, that’s what I say.', down: 'SPLINE CAME TO AN END', after: 'Both ends, in fact. It hadn’t had any before.',
+  },
   behind: {
     name: 'BEHIND THE WORLD', line: 'It’s all sticks and backs of things. CULL’s in the middle of it.', act: 2, rows: 7, mini: 3, shop: 2, rest: 1,
     easy: [['strider'], ['heavy'], ['rammer'], ['hatch'], ['thumper']],
     hard: [['heavy', 'moon'], ['bulwark', 'thumper'], ['strider', 'moon'], ['rammer', 'hollow'], ['hatch', 'eye'], ['bulwark', 'strider']],
-    minis: ['cursor', 'zfight', 'tessellate'], boss: 'cull', tune: 'mission9', bossTune: 'finalboss', dot: 'It deletes whatever nobody’s looking at. So don’t leave anything lying about in your hand.', down: 'CULL WAS SEEN', after: 'Nobody had ever looked back at it before.',
+    minis: ['cursor', 'zfight', 'tessellate', 'mesh', 'skybox', 'vantage'], boss: 'cull', tune: 'mission9', bossTune: 'finalboss', dot: 'It deletes whatever nobody’s looking at. So don’t leave anything lying about in your hand.', down: 'CULL WAS SEEN', after: 'Nobody had ever looked back at it before.',
   },
 } satisfies Record<string, Place>;
 export type PlaceId = keyof typeof P;

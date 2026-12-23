@@ -7,7 +7,7 @@ import { type Outcome, botRun } from './bot';
 // How hard it is, for a careful beginner. `npm run balance` prints where they got to, over many more runs: with nothing
 // bought, half of everything, and all of it.
 const full = !!process.env.BALANCE;
-const kit = (part: number): Kit => ({ ...bareKit(), board: Object.fromEntries(BOARD_IDS.map((b) => [b, Math.round(BOARD[b].costs.length * part)])) as Kit['board'], folk: FOLK_IDS.slice(0, Math.round(FOLK_IDS.length * part)) });
+const kit = (part: number): Kit => ({ ...bareKit(), board: Object.fromEntries(BOARD_IDS.map((b) => [b, Math.round(BOARD[b].costs.length * part)])) as Kit['board'], folk: FOLK_IDS.slice(0, Math.round(FOLK_IDS.length * part)), ...(part && { roam: true as const }) });
 const pc = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(0)}%`;
 const mean = (l: number[]) => (l.reduce((a, b) => a + b, 0) / Math.max(1, l.length)).toFixed(1);
 /** How many got past act `a`. */
@@ -28,6 +28,7 @@ test('a careful beginner gets past VERTEX sometimes', () => {
   expect(past(all, 0) / all.length).toBeLessThan(0.75);
 }, 120000);
 test.runIf(full)('and with more behind them', () => {
+  report('nothing bought, starting anywhere', runs(900, { ...kit(0), roam: true }));
   report('half bought', runs(500, kit(0.5)));
   for (const hero of ['rivet', 'pip'] as const) for (const part of [0, 0.5, 1]) { const all = runs(300, { ...kit(part), hero }); console.log(`${hero} with ${part * 100}% bought: past each act ${[0, 1, 2].map((a) => pc(past(all, a), all.length)).join(', ')}`); }
   const most = runs(500, kit(1));

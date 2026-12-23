@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { type Run, buyCard, buyTool, cardPrice, drawBack, eat, go, moveOn, newRun, nodeAt, rubOut, settle, takeCard, takeTool, toolPrice, upToDate, VERSION, ways } from '../src/game/run';
+import { type Run, buyCard, buyTool, cardPrice, drawBack, eat, go, moveOn, newRun, nodeAt, rubOut, settle, takeCard, takeTool, toolPrice, travel, upToDate, VERSION, ways } from '../src/game/run';
+import { bareKit } from '../src/game/kit';
 import { play, endTurn } from '../src/game/fight';
 import { botRun, botTurn } from './bot';
 
@@ -146,4 +147,15 @@ test('a save from before there was a book carries on', () => {
   settle(now);
   expect(now.stage.k).toBe('reward');
   expect(now.tally.fights).toBe(1);
+});
+
+test('starting somewhere else', () => {
+  const r = newRun(3, { ...bareKit(), roam: true, layer: 7 });
+  expect(r.stage.k).toBe('where');
+  if (r.stage.k !== 'where') return;
+  expect(r.stage.places.length).toBe(2);
+  const [p] = r.stage.places, hp = r.hp;
+  expect(travel(r, p)).toBe(true);
+  expect([r.place, r.hp, r.before, r.stage.k as string]).toEqual([p, hp, 0, 'map']);
+  expect(go(r, 0)).toBe(true);
 });

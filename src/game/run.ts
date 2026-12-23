@@ -62,7 +62,7 @@ export interface Run {
   stage: Stage;
   fight: Fight | null;
 }
-export const VERSION = 8;
+export const VERSION = 9;
 
 /** Somebody big in one lane; RIVET'S, whichever way you go; DOT'S in one lane early, and in all of them before the end. */
 function buildMap(d: Dice, at: PlaceId): Node[][] {
@@ -94,11 +94,12 @@ function buildMap(d: Dice, at: PlaceId): Node[][] {
 export const PATCHED = 0.7;
 export function travel(r: Run, to: PlaceId): boolean {
   if (r.stage.k !== 'where' || !r.stage.places.includes(to)) return false;
+  const first = !r.map.length;
   r.before += r.map.length;
   r.place = to;
   r.map = buildMap(r.dice, to);
   r.path = [];
-  r.hp += Math.round((r.maxHp - r.hp) * (PATCHED + r.kit.board.blanket * 0.1));
+  if (!first) r.hp += Math.round((r.maxHp - r.hp) * (PATCHED + r.kit.board.blanket * 0.1));
   r.stage = { k: 'map' };
   return true;
 }
@@ -107,8 +108,10 @@ export const stops = (r: Run): number => r.before + r.path.length;
 
 export const makeCard = (r: Pick<Run, 'kit'>, uid: number, id: CardId): Card => ({ uid, id, back: null, ...(r.kit.fine.includes(id) && { fine: true as const }), ...(r.kit.board.pencil && { pad: r.kit.board.pencil }) });
 const noTally = (): Run['tally'] => ({ fights: 0, minis: 0, backs: 0, bought: 0, clean: 0, blow: 0, flips: 0, bosses: [] });
+/** Not everybody starts DOWNTOWN: two to choose from. */
+const whereFirst = (r: Run): Stage => ({ k: 'where', places: shuffled(r.dice, placesIn(0)).slice(0, 2) });
 export function newRun(seed: number, kit: Kit = bareKit()): Run {
-  const dice: Dice = { seed: seed | 0 }, map = buildMap(dice, 'downtown'), b = kit.board, who = HEROES[kit.hero], deck = kit.second ? who.second.deck : who.deck, life = who.life + b.life * 4;
+  const dice: Dice = { seed: seed | 0 }, map = kit.roam ? [] : buildMap(dice, 'downtown'), b = kit.board, who = HEROES[kit.hero], deck = kit.second ? who.second.deck : who.deck, life = who.life + b.life * 4;
   const r: Run = {
     version: VERSION, dice, hp: life - hard(kit.layer).down, maxHp: life, deck: deck.map((id, i) => makeCard({ kit }, i + 1, id)), uid: deck.length + 1, bolts: b.pocket * 15, tools: [],
     kit, looks: b.look, wind: b.wind, tally: noTally(), place: 'downtown', before: 0, seen: [], map, path: [], stage: { k: 'map' }, fight: null,
@@ -117,6 +120,7 @@ export function newRun(seed: number, kit: Kit = bareKit()): Run {
   const plain = BACK_IDS.filter((x) => backRarity(x) === 'common' && !backFrom(x) && !backHero(x));
   for (const c of shuffled(dice, r.deck.filter((x) => x.id !== 'turn')).slice(0, b.head)) c.back = pick(dice, plain);
   for (let i = 0; i < hard(kit.layer).glitch; i++) r.deck.push({ uid: r.uid++, id: 'glitch', back: null });
+  if (kit.roam) r.stage = whereFirst(r);
   if (b.toolbox) r.stage = { k: 'start', tools: offerTools(r, b.toolbox + 1) };
   return r;
 }
@@ -213,7 +217,7 @@ export function buyCard(r: Run, c: CardId): boolean {
 export function takeTool(r: Run, t: ToolId | null): boolean {
   if ((r.stage.k !== 'reward' && r.stage.k !== 'start') || !r.stage.tools || (t && !r.stage.tools.includes(t))) return false;
   if (t) gainTool(r, t);
-  if (r.stage.k === 'start') r.stage = { k: 'map' }; else r.stage.tools = null;
+  if (r.stage.k === 'start') r.stage = r.map.length ? { k: 'map' } : whereFirst(r); else r.stage.tools = null;
   return true;
 }
 /** Everything that's still on offer, swapped for something else. */
@@ -342,5 +346,7 @@ export function upToDate(r: Run): Run | null {
     r.kit.board = { ...bareKit().board, ...r.kit.board };
     if (r.fight) r.fight.wind = 0;
   }
+  // (8: before there was MIST)
+  if (r.version === 8) { r.version = 9; for (const e of r.fight?.foes ?? []) e.mist = 0; }
   return r.version === VERSION ? r : null;
 }

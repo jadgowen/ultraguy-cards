@@ -62,5 +62,5 @@ export function hard(layer: number): Hard {
   return h;
 }
 
-export interface Kit { hero: HeroId; /** Set out with their other deck. */ second?: true; layer: number; board: Record<BoardId, number>; folk: FolkId[]; /** Cards you know inside out: three stars. */ fine: CardId[] }
+export interface Kit { hero: HeroId; /** Set out with their other deck. */ second?: true; /** Choose where to start. */ roam?: true; layer: number; board: Record<BoardId, number>; folk: FolkId[]; /** Cards you know inside out: three stars. */ fine: CardId[] }
 export const bareKit = (): Kit => ({ hero: 'ultraguy', layer: 0, board: Object.fromEntries(BOARD_IDS.map((b) => [b, 0])) as Record<BoardId, number>, folk: [], fine: [] });

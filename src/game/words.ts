@@ -53,12 +53,13 @@ export const GLOSSARY: Record<string, string> = {
   OPEN: 'Takes half as much damage again.',
   DAZED: 'Deals a quarter less damage.',
   POWER: 'That much more damage, every hit.',
-  SPARK: 'That much more on your next attack, every hit. Then it’s used up.',
+  SPARK: 'That much more on your next attack, every hit. Then it’s used up, if it lands.',
   TURRET: 'Shoots somebody for 2 at the end of your turn.',
   TURRETS: 'Each shoots somebody for 2 at the end of your turn.',
   KEPT: 'Stays in your hand when your turn ends.',
   ERASED: 'Out of your deck until the fight’s over.',
   SPIKES: 'Every attack on it does that much back to you.',
+  MIST: 'Each one’s a hit that does nothing to it.',
   PINNED: 'Won’t turn over, next time it’s played.',
   FRONTS: 'Fronts do half damage to it.',
   BACKS: 'Backs do half damage to it.',
@@ -68,14 +69,16 @@ export const GLOSSARY: Record<string, string> = {
   BLANKS: 'Backs nobody has drawn on yet.',
 };
 
-export interface Intent { icon: 'hit' | 'block' | 'power' | 'bad' | 'stuck' | 'cut' | 'spikes' | 'cull' | 'face'; label: string }
+export interface Intent { icon: 'hit' | 'block' | 'power' | 'bad' | 'stuck' | 'cut' | 'spikes' | 'cull' | 'face' | 'mist' | 'mend'; label: string }
 /** The badge over its head. */
 export function intents(f: Fight, e: Foe): Intent[] {
   return moveOf(e).acts.flatMap((a): Intent[] => {
     switch (a.k) {
       case 'hit': return [{ icon: a.through ? 'cut' : 'hit', label: `${damage(a.n, e, f.you)}${a.times ? `×${a.times}` : ''}` }];
       case 'block': return [{ icon: 'block', label: String(a.n) }];
-      case 'power': return [{ icon: 'power', label: `+${a.n}` }];
+      case 'power': return [{ icon: 'power', label: a.n < 0 ? `−${-a.n}` : `+${a.n}` }];
+      case 'mist': return [{ icon: 'mist', label: String(a.n) }];
+      case 'mend': return [{ icon: 'mend', label: String(a.n) }];
       case 'rally': return [{ icon: 'power', label: `+${a.n}` }];
       case 'spikes': return [{ icon: 'spikes', label: String(a.n) }];
       case 'cull': return [{ icon: 'cull', label: String(a.n) }];
@@ -91,7 +94,9 @@ export function intentWords(f: Fight, e: Foe): string {
     switch (a.k) {
       case 'hit': return `hit you for ${damage(a.n, e, f.you)}${times(a.times)}${a.through ? ', straight through your SHIELD' : ''}`;
       case 'block': return `gain ${a.n} SHIELD`;
-      case 'power': return `gain ${a.n} POWER`;
+      case 'power': return a.n < 0 ? `lose ${-a.n} POWER` : `gain ${a.n} POWER`;
+      case 'mist': return `gain ${a.n} MIST`;
+      case 'mend': return `mend ${a.n}`;
       case 'open': return `leave you OPEN for ${a.n}`;
       case 'dazed': return `leave you DAZED for ${a.n}`;
       case 'scramble': return `turn over ${a.n} cards in your next hand`;

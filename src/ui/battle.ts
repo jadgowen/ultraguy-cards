@@ -121,10 +121,11 @@ export class Battle {
     for (const who of ['you', ...f.foes.map((_, i) => i)] as Who[]) {
       const x = who === 'you' ? f.you : f.foes[who], b = this.at(who);
       this.setLife(who, x.hp, x.block);
-      const m = (['power', 'open', 'dazed'] as const).filter((k) => x[k] > 0).map((k) => `<span class="mark m-${k}" title="${k.toUpperCase()}: ${GLOSSARY[k.toUpperCase()]}">${icon(k)}${x[k]}</span>`);
+      const m = (['power', 'open', 'dazed'] as const).filter((k) => x[k]).map((k) => `<span class="mark m-${k}" title="${k.toUpperCase()}: ${GLOSSARY[k.toUpperCase()]}">${icon(k)}${x[k]}</span>`);
       if (who !== 'you') {
         const e = f.foes[who];
         if (e.spikes) m.push(`<span class="mark" title="SPIKES: ${GLOSSARY.SPIKES}">${icon('spikes')}${e.spikes}</span>`);
+        if (e.mist) m.push(`<span class="mark" title="MIST: ${GLOSSARY.MIST}">${icon('mist')}${e.mist}</span>`);
         if (e.guard) m.push(`<span class="mark m-guard" title="${GLOSSARY[e.guard === 'front' ? 'FRONTS' : 'BACKS']}">${icon('block')}${e.guard === 'front' ? 'FRONTS' : 'BACKS'}</span>`);
       }
       if (who === 'you') {
@@ -410,7 +411,7 @@ export class Battle {
         return 130;
       }
       case 'heal': this.setLife('you', e.hp, this.f.you.block); this.pop(this.you, `+${e.n}`, 'p-heal'); sfx('pickup', 0.7); return 180;
-      case 'status': this.pop(this.at(e.who), `${e.what.toUpperCase()} ${e.what === 'power' ? '+' : ''}${e.n}`, `p-${e.what}`); sfx(e.what === 'power' ? 'ready' : 'zap', 0.4); return 200;
+      case 'status': this.pop(this.at(e.who), `${e.what.toUpperCase()} ${e.what === 'power' && e.n > 0 ? '+' : ''}${e.n}`, `p-${e.what}`); sfx(e.what === 'power' ? 'ready' : 'zap', 0.4); return 200;
       case 'perk': this.pop(this.you, LASTING[e.what].name, 'p-power'); return 200;
       case 'build': this.pop(this.you, e.n === 1 ? 'TURRET UP' : `${e.n} TURRETS UP`, 'p-tool'); sfx('land', 0.5, 1.2); return 170;
       case 'spark': this.pop(this.you, `SPARK +${e.n}`, 'p-power'); sfx('zap', 0.4, 1.4); return 90;
@@ -473,6 +474,9 @@ export class Battle {
       case 'drain': this.pop(this.you, `${e.n} LESS ENERGY`, 'p-dazed'); this.energy.innerHTML = `<b>${this.f.energy}</b>`; sfx('zap', 0.5); return 200;
       case 'spikes': this.pop(this.foes[e.who], `SPIKES ${e.n}`, 'p-dazed'); sfx('deflect', 0.4); return 180;
       case 'face': this.pop(this.foes[e.who], e.to === 'front' ? 'FRONTS GLANCE OFF' : 'BACKS GLANCE OFF', 'p-dazed'); this.foes[e.who].sprite.animate([{ transform: 'rotateY(0)' }, { transform: 'rotateY(360deg)' }], { duration: 400 }); sfx('door', 0.5); return 260;
+      case 'mist': this.pop(this.foes[e.who], `MIST ${e.n}`, 'p-dazed'); this.foes[e.who].sprite.animate([{ opacity: '1' }, { opacity: '0.25' }, { opacity: '1' }], { duration: 500 }); sfx('whoosh', 0.5, 0.6); return 200;
+      case 'miss': this.pop(this.foes[e.who], 'MISSED', 'p-block'); this.foes[e.who].sprite.animate([{ opacity: '0.2' }, { opacity: '1' }], { duration: 260 }); sfx('whoosh', 0.5, 1.2); return 150;
+      case 'mend': if (!e.n) return 0; this.setLife(e.who, e.hp, this.f.foes[e.who].block); this.pop(this.foes[e.who], `+${e.n}`, 'p-heal'); sfx('pickup', 0.6, 0.8); return 200;
       case 'shuffle': sfx('whoosh', 0.4, 0.8); return 60;
       case 'turn': {
         // (Your SHIELD's gone, and what they're doing next is up)

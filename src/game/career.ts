@@ -80,7 +80,7 @@ export const affordable = (c: Career): number =>
   + (SECOND_COST <= c.ink ? HERO_IDS.filter((h) => canBe(c, h) && !c.seconds.includes(h)).length : 0);
 
 // --- Who you can be ---
-export const canBe = (c: Career, h: HeroId): boolean => h === 'ultraguy' || (h === 'rivet' ? ['vertex'] : ['edge', 'face', 'ray']).some((n) => c.notes.includes(n as NoteId));
+export const canBe = (c: Career, h: HeroId): boolean => h === 'ultraguy' || (h === 'rivet' ? ['vertex'] : ['edge', 'face', 'ray', 'normal', 'spline']).some((n) => c.notes.includes(n as NoteId));
 
 // --- Knowing a card ---
 export const STARS = [{ plays: 10, ink: 2 }, { plays: 30, ink: 4 }, { plays: 60, ink: 8 }] as const;
@@ -102,7 +102,7 @@ export function learn(c: Career, f: Fight): NewStar[] {
 }
 
 export const heroOf = (c: Career): HeroId => (canBe(c, c.hero) ? c.hero : 'ultraguy');
-export const kitOf = (c: Career): Kit => ({ hero: heroOf(c), ...(c.second.includes(heroOf(c)) && { second: true as const }), layer: c.layer, board: { ...c.board }, folk: [...c.folk], fine: CARD_IDS.filter((id) => starsOf(c, id) === STARS.length) });
+export const kitOf = (c: Career): Kit => ({ hero: heroOf(c), ...(c.second.includes(heroOf(c)) && { second: true as const }), ...(c.notes.includes('vertex') && { roam: true as const }), layer: c.layer, board: { ...c.board }, folk: [...c.folk], fine: CARD_IDS.filter((id) => starsOf(c, id) === STARS.length) });
 
 // --- Notes: things to try ---
 export interface Note { name: string; text: string; ink: number; done(r: Run, c: Career): boolean }
@@ -112,8 +112,12 @@ const beat = (r: Run, how: (b: Beaten) => boolean = () => true) => r.tally.bosse
 const N = {
   first: { name: 'FIRST PAGE', text: 'Finish a run. Any way you like.', ink: 5, done: () => true },
   shop: { name: 'WINDOW SHOPPING', text: 'Get as far as RIVET’S.', ink: 5, done: (r) => stops(r) >= 6 },
-  wrecker: { name: 'WRECKED', text: 'Beat THE WRECKER.', ink: 10, done: (r) => r.tally.minis > 0 },
-  vertex: { name: 'WHAT GOES UP', text: 'Beat VERTEX.', ink: 25, done: (r) => beat(r) },
+  wrecker: { name: 'WRECKED', text: 'Beat somebody big on the way to a lieutenant.', ink: 10, done: (r) => r.tally.minis > 0 },
+  vertex: { name: 'WHAT GOES UP', text: 'Beat VERTEX, DOWNTOWN.', ink: 25, done: (r) => beat(r, (b) => b.boss === 'vertex') },
+  fog: { name: 'CLEARED UP', text: 'Beat FOG, in THE MARSH.', ink: 25, done: (r) => beat(r, (b) => b.boss === 'fog') },
+  scale: { name: 'TO SIZE', text: 'Beat SCALE, in TOY TOWN.', ink: 25, done: (r) => beat(r, (b) => b.boss === 'scale') },
+  normal: { name: 'THE RIGHT WAY UP', text: 'Beat NORMAL, in THE TURNING FORTRESS.', ink: 25, done: (r) => beat(r, (b) => b.boss === 'normal') },
+  spline: { name: 'END OF THE LINE', text: 'Beat SPLINE, on CONTINUITY.', ink: 25, done: (r) => beat(r, (b) => b.boss === 'spline') },
   edge: { name: 'BLUNTED', text: 'Beat EDGE, in MERIDIAN CITY.', ink: 25, done: (r) => beat(r, (b) => b.boss === 'edge') },
   face: { name: 'FACED DOWN', text: 'Beat FACE, at THE REEF.', ink: 25, done: (r) => beat(r, (b) => b.boss === 'face') },
   ray: { name: 'LIGHTS OUT', text: 'Beat RAY, at THE LIGHTHOUSE.', ink: 25, done: (r) => beat(r, (b) => b.boss === 'ray') },
@@ -124,11 +128,11 @@ const N = {
   clean: { name: 'NOT A SCRATCH', text: 'Win three fights in a run without losing any life in them.', ink: 10, done: (r) => r.tally.clean >= 3 },
   blow: { name: 'THAT’LL DO IT', text: 'Hit something for 40 in one go.', ink: 15, done: (r) => r.tally.blow >= 40 },
   flips: { name: 'PAGE TURNER', text: 'Turn over 12 cards in a turn.', ink: 15, done: (r) => r.tally.flips >= 12 },
-  healthy: { name: 'HARDLY NOTICED', text: 'Beat VERTEX with 40 life left.', ink: 15, done: (r) => beat(r, (b) => b.hp >= 40) },
-  small: { name: 'SHORT STORY', text: 'Beat VERTEX with 10 cards or fewer.', ink: 30, done: (r) => beat(r, (b) => b.deck <= 10) },
+  healthy: { name: 'HARDLY NOTICED', text: 'Beat a lieutenant with 40 life left.', ink: 15, done: (r) => beat(r, (b) => b.hp >= 40) },
+  small: { name: 'SHORT STORY', text: 'Beat a lieutenant with 10 cards or fewer.', ink: 30, done: (r) => beat(r, (b) => b.deck <= 10) },
   big: { name: 'EPIC', text: 'Beat a lieutenant with 18 cards or more.', ink: 15, done: (r) => beat(r, (b) => b.deck >= 18) },
   tools: { name: 'HANDS FULL', text: 'Beat a lieutenant with three tools.', ink: 20, done: (r) => beat(r, (b) => b.tools >= 3) },
-  thrift: { name: 'JUST LOOKING', text: 'Beat VERTEX without buying anything at RIVET’S.', ink: 20, done: (r) => beat(r, (b) => !b.bought) },
+  thrift: { name: 'JUST LOOKING', text: 'Beat a lieutenant without buying anything at RIVET’S.', ink: 20, done: (r) => beat(r, (b) => !b.bought) },
   drawn: { name: 'NOTHING LEFT BLANK', text: 'Beat a lieutenant with at least 8 backs drawn.', ink: 25, done: (r) => beat(r, (b) => b.drawn >= 8) },
   folk: { name: 'FULL HOUSE', text: 'Bring everybody home.', ink: 30, done: (_r, c) => c.folk.length === FOLK_IDS.length },
   stars: { name: 'BY HEART', text: 'Ten cards with three stars.', ink: 30, done: (_r, c) => CARD_IDS.filter((id) => starsOf(c, id) === STARS.length).length >= 10 },

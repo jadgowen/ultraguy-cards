@@ -18,7 +18,7 @@ function worth(f: Fight): number {
   for (const i of alive(f)) {
     const e = f.foes[i];
     for (const a of moveOf(e).acts) if (a.k === 'hit') coming += damage(a.n, e, f.you) * (a.times ?? 1);
-    foes += e.hp + e.block * 0.5 + 9 - e.open * 4 + (ENEMIES[e.id].leaves?.length ?? 0) * 24;
+    foes += e.hp + e.block * 0.5 + 9 + (e.mist ?? 0) * 5 - e.open * 4 + (ENEMIES[e.id].leaves?.length ?? 0) * 24;
   }
   const through = Math.max(0, coming - f.you.block);
   const left = f.hand.filter((c) => facing(c).kind !== 'blank').length, cull = alive(f).reduce((n, i) => n + moveOf(f.foes[i]).acts.reduce((k, a) => k + (a.k === 'cull' ? a.n : 0), 0), 0);

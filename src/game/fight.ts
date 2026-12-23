@@ -12,7 +12,7 @@ export const PATIENCE = 15;
 
 export interface Fighter { hp: number; maxHp: number; block: number; open: number; dazed: number; power: number }
 /** `guard`: which side of a card half glances off it. `spikes`: what it does back to every attack. */
-export interface Foe extends Fighter { id: EnemyId; turn: number; move: string; guard: 'front' | 'back' | null; spikes: number }
+export interface Foe extends Fighter { id: EnemyId; turn: number; move: string; guard: 'front' | 'back' | null; spikes: number; /** Hits that'll do nothing. */ mist: number }
 export type Who = 'you' | number;
 /** `hp` and `block` are what's left after it, so the screen can count down as it goes. */
 export type FightEvent =
@@ -36,6 +36,7 @@ export type FightEvent =
   | { t: 'face'; who: number; to: 'front' | 'back' }
   | { t: 'spikes'; who: number; n: number }
   | { t: 'join'; who: number }
+  | { t: 'mist' | 'miss' | 'mend'; who: number; n: number; hp: number }
   | { t: 'tool'; id: ToolId }
   | { t: 'turn' };
 
@@ -99,7 +100,7 @@ export function startFight(deck: readonly Card[], hp: number, maxHp: number, foe
 }
 function join(f: Fight, id: EnemyId): void {
   const d = ENEMIES[id], [lo, hi] = d.hp, life = Math.round((lo + below(f.dice, hi - lo + 1)) * (f.harder.life + (d.big ? f.harder.bigLife ?? 0 : 0)));
-  f.foes.push({ ...fighter(life, life), power: f.harder.power + (d.big ? f.harder.bigPower : 0), id, turn: 0, move: d.next(0, 1, f.dice, null), guard: d.guard ?? null, spikes: d.spikes ?? 0 });
+  f.foes.push({ ...fighter(life, life), power: f.harder.power + (d.big ? f.harder.bigPower : 0), id, turn: 0, move: d.next(0, 1, f.dice, null), guard: d.guard ?? null, spikes: d.spikes ?? 0, mist: 0 });
 }
 /** Whether you've got it; and if so, it's doing its thing. */
 function using(f: Fight, id: ToolId): boolean {
@@ -144,6 +145,7 @@ export const baseShield = (f: Fight, fx: Extract<Fx, { k: 'block' }>, uid?: numb
 function hurt(f: Fight, who: Who, n: number, through = false): void {
   const to = who === 'you' ? f.you : f.foes[who];
   if (to.hp <= 0) return;
+  if (who !== 'you' && n > 0 && f.foes[who].mist) { f.foes[who].mist--; f.events.push({ t: 'miss', who, n: f.foes[who].mist, hp: to.hp }); return; }
   if (who === 'you' && (through || n > to.block) && n > 0 && !f.tally.dashed && using(f, 'clip')) { f.tally.dashed = true; return; }
   const blocked = through ? 0 : Math.min(to.block, n);
   to.block -= blocked;
@@ -250,11 +252,13 @@ export function play(f: Fight, uid: number, at?: number): boolean {
   if (CARDS[c.id].rarity !== 'junk') f.plays[c.id] = (f.plays[c.id] ?? 0) + 1;
   const sparked = side.kind === 'attack' ? f.spark : 0, spiky = side.kind !== 'attack' ? 0 : (side.fx.some((x) => x.k === 'dmg' && x.all) ? alive(f) : [at!]).reduce((n, t) => n + (f.foes[t]?.spikes ?? 0), 0);
   f.hand.splice(i, 1);
+  const from = f.events.length;
   for (let k = f.perks.encore && !f.tally.played ? 2 : 1; k > 0; k--) for (const fx of side.fx) {
     if (f.over) break;
     effect(f, fx, side.cost, c.over, at);
   }
-  f.spark -= f.perks.hum ? Math.ceil(sparked / 2) : sparked;
+  // (If all it did was miss, the SPARK's still there)
+  if (f.events.slice(from).some((e) => e.t === 'hit' && e.who !== 'you')) f.spark -= f.perks.hum ? Math.ceil(sparked / 2) : sparked;
   if (spiky && !f.over) hurt(f, 'you', spiky);
   if (side.kind === 'attack' && ++f.tally.attacks % 3 === 0 && !f.over && using(f, 'blade')) for (const t of alive(f)) hurt(f, t, 6);
   if (side.kind === 'skill' && ++f.tally.skills % 4 === 0 && !f.over && using(f, 'tile')) hurt(f, pick(f.dice, alive(f)), 9);
@@ -342,6 +346,8 @@ export function endTurn(f: Fight): boolean {
         case 'face': e.guard = a.to; f.events.push({ t: 'face', who: i, to: a.to }); break;
         case 'rally': for (const t of alive(f)) status(f, t, 'power', a.n); break;
         case 'call': if (alive(f).length < 4) { join(f, a.id as EnemyId); f.events.push({ t: 'join', who: f.foes.length - 1 }); } break;
+        case 'mist': e.mist += a.n; f.events.push({ t: 'mist', who: i, n: a.n, hp: e.hp }); break;
+        case 'mend': { const n = Math.min(a.n, e.maxHp - e.hp); e.hp += n; f.events.push({ t: 'mend', who: i, n, hp: e.hp }); break; }
         case 'gone': e.hp = 0; f.events.push({ t: 'die', who: i }); break;
       }
     }

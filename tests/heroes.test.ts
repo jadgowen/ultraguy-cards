@@ -46,6 +46,14 @@ describe('PIP', () => {
     go(f, 'bzzt');
     expect([f.foes[0].hp, f.spark]).toEqual([485, 0]);
   });
+  test('a miss doesn’t use it up', () => {
+    const f = fight('pip', 'buzz', 'zap', 'zap', 'bzzt');
+    f.foes[0].mist = 1;
+    go(f, 'buzz'); go(f, 'zap');
+    expect([f.foes[0].hp, f.foes[0].mist, f.spark]).toEqual([500, 0, 3]);
+    go(f, 'zap');
+    expect([f.foes[0].hp, f.spark]).toEqual([492, 0]);
+  });
   test('or half of it is, humming', () => {
     const f = fight('pip', 'hum', 'zap', 'cling', 'guard');
     go(f, 'hum'); go(f, 'zap');

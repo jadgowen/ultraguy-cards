@@ -98,7 +98,7 @@ export function title(saved: Run | null, go: Doors, ink: string, can: number, do
   s.append(el('div', 'city'));
   const logo = el('div', 'logo', '<div class="flipper"><h1><span>ULTRAGUY</span></h1></div><h2>DOUBLE SIDED</h2><p>Everything’s got a back now. <br>Most of them are blank.</p>');
   const list = el('div', 'list');
-  if (saved) list.append(button(`CONTINUE <small>${PLACES[saved.place].name}, stop ${Math.max(1, saved.path.length)} of ${saved.map.length}, ${saved.fight?.you.hp ?? saved.hp} life</small>`, 'main', go.resume));
+  if (saved) list.append(button(`CONTINUE <small>${saved.map.length ? `${PLACES[saved.place].name}, stop ${Math.max(1, saved.path.length)} of ${saved.map.length}` : 'Just setting out'}, ${saved.fight?.you.hp ?? saved.hp} life</small>`, 'main', go.resume));
   const begin = button(saved ? 'NEW RUN' : 'START', saved ? 'plain' : 'main', () => {
     if (saved && !begin.dataset.sure) { begin.dataset.sure = '1'; begin.innerHTML = 'LOSE THAT RUN? TAP AGAIN'; return; }
     go.start();
@@ -167,7 +167,7 @@ export function where(r: Run, went: () => void): HTMLElement {
     const p = PLACES[id];
     row.append(button(`${portrait(ENEMIES[p.boss].art)}<h3>${p.name}</h3><p>${p.line}</p><span class="who-else">${[...new Set(p.hard.flat())].map((f) => `<span title="${ENEMIES[f].name}">${portrait(ENEMIES[f].art)}</span>`).join('')}</span>`, 'ware place', () => { if (travel(r, id)) { sfx('whoosh'); went(); } }));
   }
-  s.append(standing('hauler'), el('div', 'head', `<h2>THE HAULER</h2><p>“Get in. You look terrible. I’ll see to that on the way.”</p><p class="note">Act ${PLACES[r.place].act + 2} of ${ACTS}. ${r.kit.hero === 'rivet' ? 'You patch' : 'RIVET patches'} up most of what you’ve lost.</p>`), row);
+  s.append(standing('hauler'), el('div', 'head', `<h2>THE HAULER</h2><p>${r.map.length ? '“Get in. You look terrible. I’ll see to that on the way.”' : '“Where to first?”'}</p><p class="note">Act ${r.map.length ? PLACES[r.place].act + 2 : 1} of ${ACTS}.${r.map.length ? '' : ' VERTEX isn’t the only one about.'} ${r.map.length ? `${r.kit.hero === 'rivet' ? 'You patch' : 'RIVET patches'} up most of what you’ve lost.` : ''}</p>`), row);
   return s;
 }
 

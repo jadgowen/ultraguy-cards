@@ -57,6 +57,9 @@ blank, and a run is you deciding what goes on them.
    For the bot, everything's bought by about run 16, and it's at layer 10 by run 25. With all of it: 90% on the top layer, 46%
    on layer 5, 4% on 10, 1% on 14.
 
+10. **More places.** Once you've beaten VERTEX, a run can start in THE MARSH (FOG) or TOY TOWN (SCALE) as well as DOWNTOWN; and
+   Act 2 has THE TURNING FORTRESS (NORMAL) and CONTINUITY (SPLINE) too. You're always offered two. MESH, SKYBOX and VANTAGE turn up
+   behind the world. New tricks: MIST (each one's a hit that misses), and things that mend.
+
 ## Next, roughly in order
-10. More places and lieutenants, so that no act's always the same.
 11. A run of the day.

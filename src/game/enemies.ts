@@ -31,6 +31,10 @@ export type Act =
   | { k: 'rally'; n: number }
   /** Somebody else turns up. */
   | { k: 'call'; id: string }
+  /** The next so many hits on it do nothing. */
+  | { k: 'mist'; n: number }
+  /** Gets some of its life back. */
+  | { k: 'mend'; n: number }
   /** And that's the end of it. */
   | { k: 'gone' };
 export interface Move { name: string; acts: readonly Act[] }
@@ -128,6 +132,135 @@ const DEFS = {
     next: (t, h, _d, last) => {
       if (h <= 0.5) return last === 'pinball' ? 'slam' : last === 'slam' ? 'spring' : last === 'flare' || last === 'spring' ? 'pinball' : 'flare';
       return (['bank', 'shell', 'slam', 'spring'] as const)[t % 4];
+    },
+  },
+  // ---- ACT 1: THE MARSH ----
+  ringer: {
+    name: 'RINGER', hp: [26, 30], art: 'ringer', colour: '#e8c860',
+    moves: {
+      swing: { name: 'SWINGS', acts: [{ k: 'hit', n: 9 }] },
+      toll: { name: 'TOLLS', acts: [{ k: 'block', n: 6 }, { k: 'dazed', n: 1 }] },
+      peal: { name: 'PEALS', acts: [{ k: 'hit', n: 3, times: 2 }, { k: 'rally', n: 1 }] },
+    },
+    next: (t) => (['swing', 'toll', 'peal'] as const)[t % 3],
+  },
+  bog: {
+    name: 'THE BOG LIGHT', hp: [70, 70], art: 'wisp', colour: '#50f0a0', big: true,
+    moves: {
+      hide: { name: 'GOES OUT', acts: [{ k: 'mist', n: 2 }, { k: 'power', n: 1 }] },
+      this: { name: 'THIS WAY', acts: [{ k: 'hit', n: 6 }, { k: 'scramble', n: 2 }] },
+      deep: { name: 'IN YOU GO', acts: [{ k: 'hit', n: 15 }] },
+    },
+    next: (t) => (['this', 'hide', 'deep'] as const)[t % 3],
+  },
+  fog: {
+    name: 'FOG', hp: [132, 132], art: 'fog', colour: '#b8d8d0', big: true,
+    moves: {
+      roll: { name: 'ROLLS IN', acts: [{ k: 'mist', n: 2 }, { k: 'hit', n: 6 }] },
+      lunge: { name: 'SOMETHING IN IT', acts: [{ k: 'hit', n: 14 }] },
+      thick: { name: 'THICKENS', acts: [{ k: 'block', n: 9 }, { k: 'power', n: 1 }, { k: 'dazed', n: 1 }] },
+      lost: { name: 'WHERE WAS I?', acts: [{ k: 'scramble', n: 3 }, { k: 'hit', n: 7 }] },
+      breathe: { name: 'BREATHES IT ALL IN', acts: [{ k: 'mist', n: 2 }, { k: 'power', n: 1 }] },
+      out: { name: 'AND OUT', acts: [{ k: 'hit', n: 4, times: 3 }] },
+      teeth: { name: 'TEETH', acts: [{ k: 'hit', n: 13 }, { k: 'stuck', n: 1 }, { k: 'power', n: 1 }] },
+    },
+    next: (t, h, _d, last) => {
+      if (h <= 0.5) return last === 'breathe' || last === 'teeth' ? 'out' : last === 'out' ? 'teeth' : 'breathe';
+      return (['roll', 'lunge', 'thick', 'lost'] as const)[t % 4];
+    },
+  },
+  // ---- ACT 1: TOY TOWN ----
+  windup: {
+    name: 'WINDUP', hp: [24, 28], art: 'windup', colour: '#ff9ab0',
+    moves: {
+      wind: { name: 'WINDS ITSELF UP', acts: [{ k: 'power', n: 2 }, { k: 'block', n: 4 }] },
+      march: { name: 'MARCHES', acts: [{ k: 'hit', n: 3, times: 2 }] },
+      run: { name: 'RUNS DOWN', acts: [{ k: 'hit', n: 7 }, { k: 'stuck', n: 1 }] },
+    },
+    next: (t) => (['march', 'wind', 'march', 'run'] as const)[t % 4],
+  },
+  bobbin: {
+    name: 'BOBBIN', hp: [25, 29], art: 'bobbin', colour: '#6aa8ff',
+    moves: {
+      thread: { name: 'TIES YOU UP', acts: [{ k: 'pin', n: 2 }, { k: 'hit', n: 4 }] },
+      pull: { name: 'PULLS', acts: [{ k: 'hit', n: 9 }] },
+    },
+    next: (t) => (t % 2 ? 'pull' : 'thread'),
+  },
+  stamp: {
+    name: 'THE STAMP', hp: [80, 80], art: 'stamp', colour: '#d88a5a', big: true,
+    moves: {
+      ink: { name: 'INKS UP', acts: [{ k: 'block', n: 8 }, { k: 'power', n: 1 }] },
+      no: { name: 'REJECTED', acts: [{ k: 'hit', n: 15 }, { k: 'smudge', n: 1 }] },
+      forms: { name: 'IN TRIPLICATE', acts: [{ k: 'hit', n: 4, times: 3 }] },
+    },
+    next: (t) => (['forms', 'ink', 'no'] as const)[t % 3],
+  },
+  scale: {
+    name: 'SCALE', hp: [134, 134], art: 'scale', colour: '#ff6a6a', big: true,
+    moves: {
+      step: { name: 'STEPS ON YOU', acts: [{ k: 'hit', n: 9 }] },
+      bigger: { name: 'BIGGER', acts: [{ k: 'power', n: 4 }, { k: 'block', n: 8 }] },
+      stomp: { name: 'STOMP', acts: [{ k: 'hit', n: 12 }, { k: 'stuck', n: 1 }] },
+      smaller: { name: 'SMALLER', acts: [{ k: 'power', n: -3 }, { k: 'mist', n: 2 }, { k: 'hit', n: 3, times: 2 }] },
+      out: { name: 'OUT OF PROPORTION', acts: [{ k: 'power', n: 3 }, { k: 'block', n: 12 }] },
+      squash: { name: 'SQUASH AND STRETCH', acts: [{ k: 'hit', n: 2, times: 4 }, { k: 'power', n: 1 }] },
+    },
+    next: (t, h, _d, last) => {
+      if (h <= 0.5) return last === 'out' || last === 'stomp' ? 'squash' : last === 'squash' ? 'stomp' : 'out';
+      return (['step', 'bigger', 'stomp', 'smaller'] as const)[t % 4];
+    },
+  },
+  // ---- ACT 2: THE FORTRESS ----
+  clip: {
+    name: 'CLIP', hp: [108, 108], art: 'clip', colour: '#40ffb0', big: true,
+    moves: {
+      half: { name: 'HALFWAY THROUGH YOU', acts: [{ k: 'hit', n: 9, through: true }] },
+      slip: { name: 'SLIPS OUTSIDE', acts: [{ k: 'mist', n: 3 }, { k: 'power', n: 1 }] },
+      flick: { name: 'FLICKERS', acts: [{ k: 'hit', n: 6, times: 2 }, { k: 'scramble', n: 2 }] },
+    },
+    next: (t) => (['flick', 'slip', 'half'] as const)[t % 3],
+  },
+  normal: {
+    name: 'NORMAL', hp: [230, 230], art: 'normal', colour: '#b088ff', big: true,
+    moves: {
+      up: { name: 'WHICH WAY IS UP', acts: [{ k: 'scramble', n: 5 }, { k: 'hit', n: 9 }] },
+      weight: { name: 'DROPS A WEIGHT', acts: [{ k: 'hit', n: 20 }, { k: 'stuck', n: 1 }] },
+      plumb: { name: 'PLUMB', acts: [{ k: 'block', n: 15 }, { k: 'power', n: 1 }] },
+      three: { name: 'THREE OF THEM', acts: [{ k: 'hit', n: 6, times: 3 }] },
+      go: { name: 'LETS GO', acts: [{ k: 'power', n: 2 }, { k: 'block', n: 14 }, { k: 'scramble', n: 5 }] },
+      down: { name: 'DOWN', acts: [{ k: 'hit', n: 17 }, { k: 'open', n: 1 }] },
+      all: { name: 'ALL THE WAY DOWN', acts: [{ k: 'hit', n: 5, times: 3 }, { k: 'scramble', n: 3 }, { k: 'power', n: 1 }] },
+    },
+    next: (t, h, _d, last) => {
+      if (h <= 0.5) return last === 'go' || last === 'down' ? 'all' : last === 'all' ? 'down' : 'go';
+      return (['up', 'three', 'plumb', 'weight'] as const)[t % 4];
+    },
+  },
+  // ---- ACT 2: THE LINE ----
+  depth: {
+    name: 'DEPTH', hp: [126, 126], art: 'depth', colour: '#8ab0e8', big: true, guard: 'back',
+    moves: {
+      near: { name: 'NEAR', acts: [{ k: 'face', to: 'front' }, { k: 'hit', n: 12 }] },
+      far: { name: 'FAR', acts: [{ k: 'face', to: 'back' }, { k: 'block', n: 10 }, { k: 'power', n: 1 }] },
+      sort: { name: 'SORTS YOU', acts: [{ k: 'hit', n: 7, times: 2 }, { k: 'smudge', n: 1 }] },
+    },
+    next: (t) => (['sort', 'near', 'far'] as const)[t % 3],
+  },
+  spline: {
+    name: 'SPLINE', hp: [205, 205], art: 'spline', colour: '#4ac8ff', big: true,
+    moves: {
+      ride: { name: 'RIDES THROUGH', acts: [{ k: 'hit', n: 8, times: 2 }] },
+      loop: { name: 'LOOPS BACK', acts: [{ k: 'mend', n: 12 }, { k: 'block', n: 10 }, { k: 'power', n: 1 }] },
+      handle: { name: 'PULLS A HANDLE', acts: [{ k: 'pin', n: 2 }, { k: 'hit', n: 12 }] },
+      crack: { name: 'CRACKS LIKE A WHIP', acts: [{ k: 'hit', n: 19 }, { k: 'stuck', n: 1 }] },
+      inf: { name: 'INFINITY', acts: [{ k: 'mend', n: 15 }, { k: 'power', n: 2 }] },
+      eight: { name: 'ROUND', acts: [{ k: 'hit', n: 4, times: 4 }] },
+      again: { name: 'AND ROUND', acts: [{ k: 'hit', n: 13 }, { k: 'mend', n: 6 }, { k: 'power', n: 1 }] },
+    },
+    next: (t, h, _d, last) => {
+      if (h <= 0.5 || last === 'inf' || last === 'eight' || last === 'again') return last === 'inf' || last === 'again' ? 'eight' : last === 'eight' ? 'again' : 'inf';
+      return (['ride', 'handle', 'loop', 'crack'] as const)[t % 4];
     },
   },
   // ---- ACT 2: MERIDIAN CITY ----
@@ -422,6 +555,33 @@ const DEFS = {
       fit: { name: 'FITS TOGETHER', acts: [{ k: 'rally', n: 1 }, { k: 'hit', n: 12 }] },
     },
     next: (t) => (['more', 'spin', 'fit'] as const)[t % 3],
+  },
+  mesh: {
+    name: 'MESH', hp: [165, 165], art: 'mesh', colour: '#7affc0', big: true,
+    moves: {
+      wire: { name: 'WIRE', acts: [{ k: 'hit', n: 8, times: 2 }] },
+      weave: { name: 'WEAVES ITSELF', acts: [{ k: 'mend', n: 12 }, { k: 'block', n: 10 }, { k: 'power', n: 1 }] },
+      tangle: { name: 'TRIES TO REMEMBER', acts: [{ k: 'pin', n: 2 }, { k: 'junk', n: 1 }, { k: 'hit', n: 13 }] },
+    },
+    next: (t) => (['wire', 'tangle', 'weave'] as const)[t % 3],
+  },
+  skybox: {
+    name: 'SKYBOX', hp: [170, 170], art: 'skybox', colour: '#6ac0ff', big: true, guard: 'front',
+    moves: {
+      day: { name: 'DAY', acts: [{ k: 'face', to: 'front' }, { k: 'hit', n: 8, times: 2 }] },
+      night: { name: 'NIGHT', acts: [{ k: 'face', to: 'back' }, { k: 'smudge', n: 1 }, { k: 'power', n: 1 }, { k: 'block', n: 12 }] },
+      fall: { name: 'THE SKY FALLS IN', acts: [{ k: 'hit', n: 20 }, { k: 'stuck', n: 1 }] },
+    },
+    next: (t) => (['day', 'night', 'fall'] as const)[t % 3],
+  },
+  vantage: {
+    name: 'VANTAGE', hp: [160, 160], art: 'vantage', colour: '#ffb060', big: true,
+    moves: {
+      here: { name: 'FROM HERE', acts: [{ k: 'mist', n: 2 }, { k: 'hit', n: 11 }] },
+      there: { name: 'FROM THERE', acts: [{ k: 'hit', n: 19 }] },
+      line: { name: 'IT ALL LINES UP', acts: [{ k: 'power', n: 2 }, { k: 'block', n: 12 }, { k: 'open', n: 1 }] },
+    },
+    next: (t) => (['here', 'line', 'there'] as const)[t % 3],
   },
   tile: {
     name: 'ANOTHER ONE', hp: [20, 23], art: 'tessellate', colour: '#ffe040',
