@@ -39,6 +39,13 @@ const T = {
   tile: { name: 'A SPARE TILE', from: 'tessellate', tier: 'uncommon', text: 'Every fourth skill you play deals 9 damage to somebody.' },
   dish: { name: 'LISTENING DISH', from: 'moon', tier: 'uncommon', text: 'Nobody else can turn over, rub out or leave PINNED what’s in your hand. Start with 5 SHIELD.' },
   both: { name: 'BOTH AT ONCE', from: 'zfight', tier: 'rare', text: 'Backs deal 4 more damage, every hit.' },
+  // --- And some more ---
+  thump: { name: 'A GOOD THUMP', from: 'thumper', tier: 'common', text: 'Start every fight with 1 POWER.' },
+  puff: { name: 'A DEEP BREATH', from: 'puffer', tier: 'common', text: 'The first time you lose life in a fight, gain 10 SHIELD.' },
+  half: { name: 'THE OTHER HALF', from: 'splitter', tier: 'uncommon', text: 'Whenever somebody goes down, gain 1 energy.' },
+  arrow: { name: 'CURSOR’S ARROW', from: 'cursor', tier: 'uncommon', text: 'The fifth card you play in a turn also deals 10 damage to everyone.' },
+  index: { name: 'AN INDEX CARD', from: 'index', tier: 'uncommon', text: 'The first card left in your hand is KEPT, every turn.' },
+  eye: { name: 'A SPARE EYE', from: 'eye', tier: 'rare', text: 'Draw 1 more card, every turn.' },
   // --- And what the neighbours bring with them ---
   key: { name: 'HAULER’S KEY', from: 'hauler', tier: 'common', text: 'Fights pay 8 more bolts.', by: 'miles' },
   song: { name: 'WHALE SONG', from: 'whale', tier: 'uncommon', text: 'Start with 2 POWER against anybody big.', by: 'coral' },

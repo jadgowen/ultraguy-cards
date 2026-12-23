@@ -98,6 +98,7 @@ export function startFight(deck: readonly Card[], hp: number, maxHp: number, foe
   beginTurn(f);
   if (using(f, 'lantern')) for (const i of alive(f)) status(f, i, 'dazed', 1);
   if (using(f, 'vantage')) for (const i of alive(f)) status(f, i, 'open', 2);
+  if (using(f, 'thump')) status(f, 'you', 'power', 1);
   if (foes.some((id) => ENEMIES[id].big) && using(f, 'song')) status(f, 'you', 'power', 2);
   return f;
 }
@@ -128,41 +129,43 @@ export function cardDamage(n: number, from: Fighter, to: Foe | undefined, rear: 
   return to?.guard === (rear ? 'back' : 'front') ? Math.floor(d / 2) : d;
 }
 /** How many of them there are, not counting the card itself. */
-function count(f: Fight, per: Per | undefined, uid?: number): number {
+function count(f: Fight, per: Per | undefined, uid?: number, cost = 0): number {
   switch (per) {
     case 'backs': return f.hand.filter((c) => c.over && c.uid !== uid).length;
     case 'hand': return f.hand.filter((c) => c.uid !== uid).length;
     case 'flips': return f.flips;
     case 'turrets': return f.perks.turret;
     case 'cut': return f.erased.length;
+    case 'energy': return Math.max(0, f.energy - (uid === undefined ? 0 : cost)); // (still in your hand, it's not paid for yet)
     case undefined: return 0;
   }
 }
 /** What's on a side's damage in this hand (not counting the card itself). `cost`: the side's. */
 export function baseDamage(f: Fight, fx: Extract<Fx, { k: 'dmg' }>, cost: number, uid?: number, rear = false): number {
-  return fx.n + f.spark + count(f, fx.per, uid) * (fx.more ?? 0) + (cost >= 2 && f.tools.includes('handles') ? 4 : 0) + (rear && f.tools.includes('both') ? 4 : 0) + (!f.tally.attacks && f.tools.includes('bell') ? 6 : 0);
+  return fx.n + f.spark + count(f, fx.per, uid, cost) * (fx.more ?? 0) + (cost >= 2 && f.tools.includes('handles') ? 4 : 0) + (rear && f.tools.includes('both') ? 4 : 0) + (!f.tally.attacks && f.tools.includes('bell') ? 6 : 0);
 }
 
 /** The same, for SHIELD. */
-export const baseShield = (f: Fight, fx: Extract<Fx, { k: 'block' }>, uid?: number): number => fx.n + count(f, fx.per, uid) * (fx.more ?? 0);
+export const baseShield = (f: Fight, fx: Extract<Fx, { k: 'block' }>, uid?: number, cost = 0): number => fx.n + count(f, fx.per, uid, cost) * (fx.more ?? 0);
 
 function hurt(f: Fight, who: Who, n: number, through = false): void {
   const to = who === 'you' ? f.you : f.foes[who];
   if (to.hp <= 0) return;
   if (who !== 'you' && n > 0 && f.foes[who].mist) { f.foes[who].mist--; f.events.push({ t: 'miss', who, n: f.foes[who].mist, hp: to.hp }); return; }
   if (who === 'you' && (through || n > to.block) && n > 0 && !f.tally.dashed && using(f, 'clip')) { f.tally.dashed = true; return; }
-  const blocked = through ? 0 : Math.min(to.block, n);
+  const blocked = through ? 0 : Math.min(to.block, n), first = !f.lost;
   to.block -= blocked;
   to.hp = Math.max(0, to.hp - (n - blocked));
   if (who === 'you' && n > blocked) { f.tally.hurt = true; f.lost += n - blocked; }
   if (who !== 'you') f.blow = Math.max(f.blow, n);
   f.events.push({ t: 'hit', who, n: n - blocked, blocked, hp: to.hp, block: to.block });
-  if (to.hp > 0) return;
+  if (to.hp > 0) { if (who === 'you' && n > blocked && first && using(f, 'puff')) shield(f, 'you', 10); return; }
   if (who === 'you' && f.wind) { f.wind--; to.hp = Math.max(1, Math.round(to.maxHp / 5)); f.events.push({ t: 'wind', hp: to.hp }); return; }
   f.events.push({ t: 'die', who });
   if (who === 'you') { f.over = 'lost'; return; }
   for (const id of ENEMIES[f.foes[who].id].leaves ?? []) { join(f, id as EnemyId); f.events.push({ t: 'join', who: f.foes.length - 1 }); }
   if (!alive(f).length && !f.over) f.over = 'won';
+  if (!f.over && using(f, 'half')) { f.energy++; f.events.push({ t: 'energy', n: 1 }); }
 }
 function shield(f: Fight, who: Who, n: number): void {
   const to = who === 'you' ? f.you : f.foes[who];
@@ -244,7 +247,7 @@ function beginTurn(f: Fight): void {
   if (plate) shield(f, 'you', plate);
   if (!f.tally.hurt && using(f, 'aegis')) shield(f, 'you', 4);
   f.tally.hurt = false;
-  drawCards(f, HEROES[f.hero].hand + f.perks.rope + (f.turn === 1 && using(f, 'rayline') ? 2 : 0) + (f.tally.empty && using(f, 'bobbin') ? 2 : 0));
+  drawCards(f, HEROES[f.hero].hand + f.perks.rope + (f.tools.includes('eye') ? 1 : 0) + (f.turn === 1 && using(f, 'rayline') ? 2 : 0) + (f.tally.empty && using(f, 'bobbin') ? 2 : 0));
   if ((f.scramble || f.smudge || f.pin) && using(f, 'dish')) f.scramble = f.smudge = f.pin = 0;
   // (Somebody else's doing: it doesn't count as you turning them over)
   for (const c of shuffled(f.dice, f.hand).slice(0, f.scramble)) { c.over = !c.over; f.events.push({ t: 'flip', uid: c.uid }); }
@@ -285,6 +288,7 @@ export function play(f: Fight, uid: number, at?: number): boolean {
   // (The double jump)
   if (++f.tally.played === 1 && !side.erase && !f.over && f.hand.length < HAND_MOST && using(f, 'boots')) { f.hand.push(c); f.events.push({ t: 'draw', uid: c.uid }); }
   else (side.erase ? f.erased : f.discard).push(c);
+  if (f.tally.played === 5 && !f.over && using(f, 'arrow')) for (const t of alive(f)) hurt(f, t, 10);
   if (!f.over) for (const i of alive(f)) {
     const e = f.foes[i], d = ENEMIES[e.id];
     if (d.traces) { e.move = d.traces(side, e.hp / e.maxHp, f.turn >= PATIENCE); e.drawn = side.art; f.events.push({ t: 'trace', who: i, art: side.art }); }
@@ -317,6 +321,7 @@ function effect(f: Fight, fx: Fx, cost: number, rear: boolean, at?: number): voi
     case 'perk': f.perks[fx.what] += fx.n; f.events.push({ t: 'perk', what: fx.what }); break;
     case 'flipHand': for (const c of [...f.hand]) turnOver(f, c); break;
     case 'flip': f.choosing = Math.min(fx.n, f.hand.length); break;
+    case 'spend': if (f.energy) { f.energy = 0; f.events.push({ t: 'energy', n: 0 }); } break;
     case 'cutHand': for (const c of [...f.hand]) if (!f.over) cut(f, c); break;
     case 'cut': f.choosing = Math.min(fx.n, f.hand.length); if (f.choosing) f.cutting = true; break;
   }
@@ -342,8 +347,10 @@ export function endTurn(f: Fight): boolean {
   if (f.over) return true;
   f.tally.empty = !f.hand.length;
   for (const c of f.hand) delete c.pin;
-  f.discard.push(...f.hand.filter((c) => !facing(c).keep));
-  f.hand = f.hand.filter((c) => facing(c).keep);
+  const mark = f.hand.find((c) => !facing(c).keep && c.id !== 'glitch'), stays = (c: Held) => !!facing(c).keep || (c === mark && using(f, 'index'));
+  const kept = f.hand.filter(stays);
+  f.discard.push(...f.hand.filter((c) => !kept.includes(c)));
+  f.hand = kept;
   shoot(f);
   if (f.over) return true;
   if (f.you.dazed) f.you.dazed--;

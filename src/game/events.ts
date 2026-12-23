@@ -145,6 +145,65 @@ const E = {
       { label: 'TAKE THE KEY', note: 'A tool. And a GLITCH in your deck.', go: (r) => { const t = aTool(r); add(r, 'glitch'); return `${t}. You don’t feel good about it.`; } },
     ],
   },
+  bridge: {
+    name: 'A PAPER BRIDGE', art: 'crane', text: 'Folded, by somebody who was good at it. It goes all the way over. It moves when you breathe.',
+    choices: [
+      { label: 'GO OVER', note: 'Lose 6 life. An uncommon back, on a card of yours.', can: hardy(6), card: (c) => canDraw(c, 'jab'), go: (r, c) => { lose(r, 6); const b = aBack(r, 'uncommon'); draw(r, c, b); return `It holds, until it doesn’t. You land with ${BACKS[b].side.name}, on the back of ${named(c)}.`; } },
+      { label: 'UNFOLD IT', note: '30 bolts.', go: (r) => { r.bolts += 30; return 'It’s somebody’s homework. It was pinned at both ends.'; } },
+    ],
+  },
+  queue: {
+    name: 'A QUEUE', art: 'warden', text: 'Nobody in it knows what it’s for. They’re all sure it’ll be worth it.',
+    choices: [
+      { label: 'JOIN IT', note: 'Heal 16.', go: (r) => `Heals ${heal(r, 16)}. It wasn’t for anything. It was a nice sit down.` },
+      { label: 'PUSH IN', note: 'Lose 6 life. An uncommon card.', can: hardy(6), go: (r) => { lose(r, 6); return `They let you know what they think. At the front, there’s ${add(r, aCard(r, 'uncommon'))}.`; } },
+    ],
+  },
+  copier: {
+    name: 'THE COPIER', art: 'mesh', text: 'It’s warm. It says it’s got paper. It’s never had paper.',
+    choices: [
+      { label: 'COPY ONE', note: 'Two more of a card, with nothing on their backs.', card: real, go: (r, c) => { add(r, c.id); add(r, c.id); return `${named(c)}, ${named(c)}, ${named(c)}. It only does the one side.`; } },
+      { label: 'CLEAR THE JAM', note: 'Lose 4 life. A card’s gone from your deck.', can: (r) => hardy(4)(r) && spare(r), card: () => true, go: (r, c) => { lose(r, 4); remove(r, c); return `It was ${named(c)}, all along. It was all through the rollers.`; } },
+      { label: 'LEAVE IT', note: 'Nothing happens.', go: () => 'It says it’s got paper.' },
+    ],
+  },
+  lost: {
+    name: 'LOST PROPERTY', art: 'hauler', text: 'Shelves and shelves of it. One glove. A door. Somebody’s left a whole weather.',
+    choices: [
+      { label: 'HAND ONE IN', note: 'A card’s gone from your deck. 35 bolts.', can: spare, card: () => true, go: (r, c) => { remove(r, c); r.bolts += 35; return `They write ${named(c)} on a label, and give you a reward for being honest.`; } },
+      { label: 'SAY IT’S YOURS', note: 'A tool. 7 less life, for good.', can: (r) => r.maxHp > 20, go: (r) => { r.maxHp -= 7; r.hp = Math.min(r.hp, r.maxHp); return `They make you sign for it, at some length. ${aTool(r)}.`; } },
+      { label: 'JUST LOOKING', note: 'Nothing happens.', go: () => 'You think you see your own shadow in there. Best not to ask.' },
+    ],
+  },
+  eraser: {
+    name: 'AN ERASER', art: 'snips', text: 'Pink one end, blue the other, and tied to some scissors so that nobody walks off with it. Everybody’s been told that the blue end does ink. It doesn’t. It does something else.',
+    choices: [
+      { label: 'THE PINK END', note: 'Rub out the back of a card. A rare one goes there instead.', card: (c) => c.back !== null && canDraw({ ...c, back: null }, 'jab'), go: (r, c) => { const was = backOf(c).name, b = aBack(r, 'rare'); draw(r, c, b); return `${was} comes off. There was ${BACKS[b].side.name} under it.`; } },
+      { label: 'THE BLUE END', note: 'Lose 8 life. Every BLANK back you’ve got now gives 2 more SHIELD.', can: hardy(8), go: (r) => { lose(r, 8); for (const c of r.deck) if (c.back === null) c.pad = (c.pad ?? 0) + 2; return 'It doesn’t rub out. It rubs in.'; } },
+      { label: 'PUT IT DOWN', note: 'Nothing happens.', go: () => 'It bounces, once, the wrong way.' },
+    ],
+  },
+  bench: {
+    name: 'A BENCH', art: 'dot', text: 'It’s got a little brass plate on it. IN MEMORY OF SOMEBODY WHO WASN’T FINISHED. It’s a good view, from the front.',
+    choices: [
+      { label: 'SIT DOWN', note: 'Heal 9. And look again at what’s on offer, once more.', go: (r) => { heal(r, 9); r.looks++; return 'You think about what you’d have done differently.'; } },
+      { label: 'LOOK UNDER IT', note: 'Half the time, a rare card. Half the time, a GLITCH.', go: (r) => (roll(r.dice) < 0.5 ? `${add(r, aCard(r, 'rare'))}. Stuck there, with gum.` : `Gum. No: ${add(r, 'glitch')}.`) },
+    ],
+  },
+  cups: {
+    name: 'THREE CUPS', art: 'jack', text: 'He moves them about so fast that there might only be the one. “Round and round! Which one’s it under? Which one’s it on the BACK of?”',
+    choices: [
+      { label: 'PICK ONE', note: '30 bolts. One time in three, a tool. If it isn’t, a common card.', can: (r) => r.bolts >= 30, go: (r) => { r.bolts -= 30; return roll(r.dice) < 1 / 3 ? `There it is: ${aTool(r)}. He’s as surprised as you are.` : `Not that one. That one’s got ${add(r, aCard(r, 'common'))} under it.`; } },
+      { label: 'WATCH HIS HANDS', note: '15 bolts.', go: (r) => { r.bolts += 15; return 'He’s got three. He pays you not to say so.'; } },
+    ],
+  },
+  jar: {
+    name: 'LIGHTS IN A JAR', art: 'lure', text: 'Every one of them’s a bit of something that got DELETED. They’re quite cheerful about it.',
+    choices: [
+      { label: 'LET THEM OUT', note: 'Any GLITCHES in your deck go. Heal 10.', go: (r) => { const n = r.deck.filter((c) => !real(c)).length; r.deck = r.deck.filter(real); heal(r, 10); return n ? 'Off they go, and yours goes with them.' : 'Off they go. One of them sits on your shoulder for a bit.'; } },
+      { label: 'KEEP THE JAR', note: '5 more life, for good. 10 bolts.', go: (r) => { r.maxHp += 5; r.hp += 5; r.bolts += 10; return 'It’s a good jar.'; } },
+    ],
+  },
 } satisfies Record<string, Happening>;
 export type EventId = keyof typeof E;
 export const EVENTS: Record<EventId, Happening> = E;

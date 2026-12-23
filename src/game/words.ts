@@ -8,7 +8,7 @@ const times = (n?: number) => (n && n > 1 ? ` ${n} times` : '');
 const cards = (n: number) => (n === 1 ? 'a card' : `${n} cards`);
 
 /** How many of what. */
-const EACH: Record<Per, string> = { backs: 'card in hand showing its back', flips: 'card turned over this turn', turrets: 'TURRET', hand: 'other card in your hand', cut: 'card DELETED this fight' };
+const EACH: Record<Per, string> = { backs: 'card in hand showing its back', flips: 'card turned over this turn', turrets: 'TURRET', hand: 'other card in your hand', cut: 'card DELETED this fight', energy: 'energy you’ve left' };
 const each = (fx: { per?: Per; more?: number }) => (fx.per ? ` ${fx.more} more for each ${EACH[fx.per]}.` : '');
 export interface Words { fight?: Fight; uid?: number; at?: number; /** It's the back that's being read. */ rear?: boolean }
 function number(fx: Extract<Fx, { k: 'dmg' }>, w: Words, cost: number): string {
@@ -20,7 +20,7 @@ function line(fx: Fx, w: Words, cost: number): string {
   switch (fx.k) {
     case 'dmg': return `Deal ${number(fx, w, cost)} damage${times(fx.times)}${fx.all ? ' to everyone' : ''}.${each(fx)}`;
     case 'block': {
-      const n = w.fight ? baseShield(w.fight, fx, w.uid) : fx.n;
+      const n = w.fight ? baseShield(w.fight, fx, w.uid, cost) : fx.n;
       return `Gain ${n === fx.n ? n : `{+${n}}`} SHIELD.${each(fx)}`;
     }
     case 'draw': return `Draw ${cards(fx.n)}.`;
@@ -34,6 +34,7 @@ function line(fx: Fx, w: Words, cost: number): string {
     case 'spark': return `Gain ${fx.n} SPARK.`;
     case 'perk': return { turret: '', scrap: `Whenever a card’s DELETED, gain ${fx.n} SHIELD.`, lens: `Whenever a card’s DELETED, deal ${fx.n} damage to everyone.`, encore: 'The first card you play each turn happens twice.', form: `Every turn starts with ${fx.n} more POWER.`, oil: `TURRETS do ${fx.n} more damage.`, line: `Every turn starts with ${fx.n === 1 ? 'another TURRET' : `${fx.n} more TURRETS`}.`, plate: `Every turn starts with ${fx.n} SHIELD for each TURRET.`, dynamo: `Every turn starts with ${fx.n} SPARK.`, cling: `Whenever you turn a card over, gain ${fx.n} SPARK.`, hum: 'Attacks only use up half your SPARK.',
       aegis: `Every turn starts with ${fx.n} SHIELD.`, spring: `Whenever you turn a card over, gain ${fx.n} SHIELD.`, sketch: `BLANKS also deal ${fx.n} damage to somebody.`, rope: `Draw ${fx.n === 1 ? 'a card' : `${fx.n} cards`} more every turn.` }[fx.what];
+    case 'spend': return 'Uses it all up.';
     case 'cutHand': return 'DELETE the rest of your hand.';
     case 'cut': return `DELETE ${fx.n === 1 ? 'a card' : `${fx.n} cards`} in your hand.`;
     case 'flipHand': return 'Turn your whole hand over.';

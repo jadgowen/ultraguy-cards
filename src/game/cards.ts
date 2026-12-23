@@ -25,6 +25,8 @@ export type Fx =
   /** Lasts all fight (Perks in fight.ts). */
   | { k: 'perk'; what: Perk; n: number }
   | { k: 'flipHand' }
+  /** All the energy you've left goes into it. (After whatever counted it) */
+  | { k: 'spend' }
   /** DELETES all of it, for the fight. */
   | { k: 'cutHand' }
   /** DELETES cards you choose. Always last, like `flip`. */
@@ -32,8 +34,8 @@ export type Fx =
   /** Turn over cards you choose. Always a side's last effect: the fight waits for you to choose. */
   | { k: 'flip'; n: number };
 
-/** Cards in your hand showing their backs / turned over this turn / TURRETS up / other cards in your hand / DELETED this fight. */
-export type Per = 'backs' | 'flips' | 'turrets' | 'hand' | 'cut';
+/** Cards in your hand showing their backs / turned over this turn / TURRETS up / other cards in your hand / DELETED this fight / energy left once it's paid for. */
+export type Per = 'backs' | 'flips' | 'turrets' | 'hand' | 'cut' | 'energy';
 export const PERKS = ['aegis', 'spring', 'sketch', 'rope', 'turret', 'oil', 'line', 'plate', 'dynamo', 'cling', 'hum', 'encore', 'form', 'scrap', 'lens'] as const;
 export type Perk = (typeof PERKS)[number];
 export type Kind = 'attack' | 'skill' | 'power' | 'blank';
@@ -114,6 +116,11 @@ const FRONTS = {
   doubletake: only('ultraguy', card('uncommon', 'DOUBLE TAKE', 1, 'attack', 'combo', [{ k: 'dmg', n: 8 }, { k: 'flip', n: 1 }])),
   standfast: only('ultraguy', card('uncommon', 'STAND FAST', 2, 'skill', 'cover', [{ k: 'block', n: 14 }, { k: 'draw', n: 1 }])),
   form: only('ultraguy', card('rare', 'ULTRA FORM', 2, 'power', 'overdrive', [{ k: 'perk', what: 'form', n: 1 }], true)),
+  // (He pours it all into one)
+  walljump: only('ultraguy', card('common', 'WALL JUMP', 1, 'skill', 'boot', [{ k: 'block', n: 6, per: 'flips', more: 2 }])),
+  fullcharge: only('ultraguy', card('uncommon', 'FULL CHARGE', 1, 'attack', 'charge', [{ k: 'dmg', n: 8, per: 'energy', more: 8 }, { k: 'spend' }])),
+  brace: only('ultraguy', card('uncommon', 'BRACE', 0, 'skill', 'guard', [{ k: 'block', n: 4, per: 'energy', more: 7 }, { k: 'spend' }])),
+  everything: only('ultraguy', card('rare', 'THE LOT', 0, 'attack', 'blast', [{ k: 'dmg', n: 5, all: true, per: 'energy', more: 9 }, { k: 'spend' }])),
   // --- RIVET'S: put things up, and let them get on with it ---
   spanner: only('rivet', card('starter', 'SPANNER', 1, 'attack', 'spanner', [{ k: 'dmg', n: 6 }])),
   turret: only('rivet', card('starter', 'TURRET', 1, 'skill', 'turret', [{ k: 'build', n: 1 }])),
@@ -205,6 +212,9 @@ const BACKS_DRAWN = {
   blurb: back('uncommon', 'BLURB', 0, 'skill', 'bwee', [{ k: 'open', n: 1 }, { k: 'dazed', n: 1 }]),
   spine: plusBack(back('uncommon', 'SPINE', 1, 'skill', 'bookmark', [{ k: 'block', n: 8 }]), { turned: [{ k: 'draw', n: 1 }] }),
   twist: plusBack(back('rare', 'THE TWIST', 1, 'attack', 'blot', [{ k: 'dmg', n: 9, all: true }]), { turned: [{ k: 'dmg', n: 4, all: true }] }),
+  followup: only('ultraguy', back('common', 'FOLLOW-UP', 1, 'attack', 'rapid', [{ k: 'dmg', n: 6 }, { k: 'draw', n: 1 }])),
+  reserves: only('ultraguy', back('uncommon', 'RESERVES', 0, 'attack', 'charge', [{ k: 'dmg', n: 5, per: 'energy', more: 6 }, { k: 'spend' }])),
+  backflip: only('ultraguy', back('uncommon', 'BACKFLIP', 0, 'skill', 'spring', [{ k: 'block', n: 5 }, { k: 'flip', n: 1 }])),
   underside: only('rivet', back('common', 'UNDERSIDE', 1, 'skill', 'bolted', [{ k: 'block', n: 7, per: 'turrets', more: 1 }])),
   popup: only('rivet', back('uncommon', 'POP-UP', 1, 'skill', 'flatpack', [{ k: 'build', n: 1 }, { k: 'block', n: 6 }])),
   misfire: only('rivet', back('uncommon', 'MISFIRE', 0, 'skill', 'turret', [{ k: 'fire' }])),

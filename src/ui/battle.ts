@@ -438,7 +438,7 @@ export class Battle {
       case 'shot': this.you.marks.querySelector('.m-turret')?.animate([{ scale: '1' }, { scale: '1.4' }, { scale: '1' }], { duration: 140 }); sfx('shoot', 0.35, 1.3); return 30;
       case 'wind': this.setLife('you', e.hp, 0); this.pop(this.you, 'SECOND WIND', 'p-heal'); this.you.sprite.animate([{ filter: 'brightness(4)' }, { filter: 'none' }], { duration: 700 }); sfx('ready', 1); return 700;
       case 'trace': this.trace(e.who, e.art); return 40;
-      case 'energy': this.energy.innerHTML = `<b>${this.f.energy}</b>`; this.energy.animate([{ scale: '1' }, { scale: '1.4' }, { scale: '1' }], { duration: 300 }); sfx('checkpoint', 0.4); return 120;
+      case 'energy': this.energy.innerHTML = `<b>${this.f.energy}</b>`; this.energy.animate([{ scale: '1' }, { scale: '1.4' }, { scale: '1' }], { duration: 300 }); sfx(e.n ? 'checkpoint' : 'chargeShot', 0.4); return e.n ? 120 : 60;
       case 'die': {
         const b = this.at(e.who);
         b.root.classList.add('dead');

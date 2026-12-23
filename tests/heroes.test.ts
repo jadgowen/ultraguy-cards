@@ -5,6 +5,7 @@ import { HEROES, HERO_IDS, type HeroId } from '../src/game/heroes';
 import { bareKit } from '../src/game/kit';
 import { cardPool, newRun, offerBacks, offerCards } from '../src/game/run';
 import { describe as print } from '../src/game/words';
+import type { ToolId } from '../src/game/tools';
 
 const fight = (hero: HeroId, ...ids: CardId[]): Fight => {
   const f = startFight(ids.map((id, i): Card => ({ uid: i + 1, id, back: null })), 60, 60, ['heavy'], { seed: 3 }, [], undefined, hero);
@@ -101,5 +102,44 @@ describe('CULL', () => {
     f.foes[0].hp = 3;
     go(f, 'trim'); choose(f, held(f, 'offcut'));
     expect([f.over, f.choosing]).toEqual(['won', 0]);
+  });
+});
+
+describe('ULTRAGUY, all in', () => {
+  test('FULL CHARGE takes whatever’s left, and says so beforehand', () => {
+    const f = fight('ultraguy', 'fullcharge', 'guard');
+    expect(print(CARDS.fullcharge.front, { fight: f, uid: f.hand.find((c) => c.id === 'fullcharge')!.uid })).toContain(String(8 + 8 * (f.energy - 1)));
+    const left = f.energy - 1;
+    play(f, f.hand.find((c) => c.id === 'fullcharge')!.uid, 0); // (`go` would fill the energy up)
+    expect([500 - f.foes[0].hp, f.energy]).toEqual([8 + 8 * left, 0]);
+  });
+  test('BRACE, with nothing left, is still something', () => {
+    const f = fight('ultraguy', 'brace', 'guard');
+    f.energy = 0;
+    expect(play(f, f.hand.find((c) => c.id === 'brace')!.uid)).toBe(true);
+    expect(f.you.block).toBe(4);
+  });
+});
+describe('six more tools', () => {
+  const with_ = (tool: ToolId, ...ids: CardId[]) => { const f = fight('ultraguy', ...ids); f.tools.push(tool); return f; };
+  test('AN INDEX CARD keeps the first', () => {
+    const f = with_('index', 'guard', 'shot', 'charge'), first = f.hand[0].uid;
+    endTurn(f);
+    expect(f.hand[0].uid).toBe(first);
+    expect(new Set(f.hand.map((c) => c.uid)).size).toBe(f.hand.length);
+  });
+  test('A DEEP BREATH, once', () => {
+    const f = with_('puff', 'guard');
+    f.you.hp = f.you.maxHp = 400; f.foes[0].power = 5;
+    for (let n = 0; n < 6; n++) endTurn(f);
+    expect(f.lost).toBeGreaterThan(0);
+    expect(f.events.filter((e) => e.t === 'tool' && e.id === 'puff').length).toBe(1);
+  });
+  test('CURSOR’S ARROW, on the fifth', () => {
+    const f = with_('arrow', 'brace', 'brace', 'brace', 'brace', 'brace');
+    for (let n = 0; n < 4; n++) go(f, 'brace');
+    expect(f.foes[0].hp).toBe(500);
+    go(f, 'brace');
+    expect(f.foes[0].hp).toBe(490);
   });
 });

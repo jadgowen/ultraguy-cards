@@ -54,7 +54,7 @@ export function botTurn(f: Fight): void {
   if (!f.over) { (globalThis as { LOOK?: (f: Fight) => void }).LOOK?.(f); endTurn(f); }
 }
 
-const GOOD: Partial<Record<CardId, number>> = { overdrive: 9, crystal: 7, spring: 6, blade: 5, walker: 6, aegis: 5, rayline: 5, stomp: 5, blast: 5, pip: 4, assembly: 9, riveted: 6, bigone: 6, turret: 5, flatpack: 6, pair: 6, cling: 8, storm: 7, dynamo: 6, charged: 5, pounce: 4, encore: 7, form: 9, table: 6, lastword: 6, flick: 5, ambush: 5, popbook: 3, redlight: 8, closeup: 6, onetake: 7, wrap: 5, waste: 6, blooper: 5, splice: 6 };
+const GOOD: Partial<Record<CardId, number>> = { overdrive: 9, crystal: 7, spring: 6, blade: 5, walker: 6, aegis: 5, rayline: 5, stomp: 5, blast: 5, pip: 4, assembly: 9, riveted: 6, bigone: 6, turret: 5, flatpack: 6, pair: 6, cling: 8, storm: 7, dynamo: 6, charged: 5, pounce: 4, encore: 7, form: 9, table: 6, lastword: 6, flick: 5, ambush: 5, popbook: 3, redlight: 8, closeup: 6, onetake: 7, wrap: 5, waste: 6, blooper: 5, splice: 6, fullcharge: 6, everything: 7, brace: 4 };
 const rank = (r: string) => ({ common: 1, uncommon: 2, rare: 3 })[r] ?? 0;
 
 export interface Bout { act: number; stop: string; foes: string; turns: number; cost: number; won: boolean }

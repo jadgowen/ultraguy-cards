@@ -85,5 +85,9 @@ blank, and a run is you deciding what goes on them.
    - Random play (30,000 steps, 43 endings, everybody, three sizes) turned up two faults, now fixed: a fight took keys before it was on
      the screen, and every opening hand was dealt twice over itself.
 
+15. **More of the thin parts.** ULTRAGUY has something only he does: pours whatever energy's left into one card (FULL CHARGE, BRACE,
+   THE LOT), and three backs of his own, like the others. Six more tools (31), eight more things that happen on the way (24).
+
 ## Next, roughly in order
-15. Whatever playtesting turns up.
+16. Playing it with no signal, and from a phone's home screen.
+17. Whatever playtesting turns up.
