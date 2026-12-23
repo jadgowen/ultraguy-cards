@@ -140,5 +140,9 @@ blank, and a run is you deciding what goes on them.
 31. **FOUR MORE THINGS THAT HAPPEN** (29): SWAPS (a sticker for a back that helps its front), A WISHING WELL (all your bolts, for life), A PICNIC and RECYCLING (two BLANKS in, a
     rare out). All of them looked at on three sizes of phone; the pictures are smaller on short ones, so the choices fit.
 
+32. **ITS OWN MUSIC, AND MORE MOVEMENT.** One theme, written as code (`scripts/music.mjs`). DOWNTOWN's fights have two sides playing in step: the back has the front's tune
+    upside down, and the music turns over as your hand does. New ones for the title, the map and losing too. And: fronts fire bolts and backs throw paper darts, hits knock scraps
+    off, whoever's beaten turns over and falls, winning gets confetti, screens turn like pages, and cards drift down behind the title.
+
 ## Next, roughly in order
-32. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+33. Whatever playtesting turns up (`docs/playtest.md` has what to look for).

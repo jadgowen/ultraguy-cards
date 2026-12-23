@@ -30,7 +30,7 @@ const P = {
     name: 'DOWNTOWN', line: 'VERTEX is on the water tower. Pick a way up.', act: 0, rows: 9, mini: 4, shop: 5, rest: 2,
     easy: [['drone', 'drone'], ['hopper'], ['jack'], ['mine', 'drone'], ['collector']],
     hard: [['sentry', 'drone'], ['hopper', 'drone'], ['jack', 'mine'], ['drone', 'drone', 'mine'], ['collector', 'sentry'], ['hopper', 'collector']],
-    minis: ['wrecker'], boss: 'vertex', tune: 'chase', bossTune: 'boss_vertex', dot: 'That’s VERTEX up there. Sit down a minute first.', down: 'VERTEX CAME DOWN', after: 'Went up. Came down. Took it badly.',
+    minis: ['wrecker'], boss: 'vertex', tune: 'flip', bossTune: 'boss_vertex', dot: 'That’s VERTEX up there. Sit down a minute first.', down: 'VERTEX CAME DOWN', after: 'Went up. Came down. Took it badly.',
   },
   marsh: {
     name: 'THE MARSH', line: 'There’s a FOG on it. The fog’s got a name.', act: 0, rows: 9, mini: 4, shop: 5, rest: 2,

@@ -4,7 +4,8 @@ import { dayOf, kitFor, seedOf } from './game/daily';
 import type { EnemyId } from './game/enemies';
 import { startFight } from './game/fight';
 import { PLACES, type PlaceId } from './game/places';
-import { type Run, newRun, nodeAt, settle, travel } from './game/run';
+import { arrive } from './ui/fx';
+import { type Run, newRun, nodeAt, seenOff, settle, travel } from './game/run';
 import { career, dropRun, loadRun, saveCareer, saveRun } from './save';
 import { Battle } from './ui/battle';
 import { board, book, ending, heroPicker, inkOf, layerPicker, ownRules, starLines, today } from './ui/career';
@@ -28,12 +29,15 @@ function put(screen: string, e: HTMLElement, at = 0): void {
   e.dataset.is = screen;
   app.append(e);
   e.scrollTop = at;
+  if (screen !== last) arrive(e);
+  last = screen;
 }
+let last = '';
 function home(): void {
   const at = clear('title');
   app.dataset.place = '';
   run = null;
-  tune('title');
+  tune('cover');
   const again = () => { saveCareer(); home(); };
   put('title', title(loadRun(), { start: () => begin(), resume: () => { start(); run = loadRun(); show(); }, board: toBoard, book: toBook, today: career.runs ? () => { const k = kitFor(dayOf(new Date())); today(career, k, !!loadRun(), () => begin(k)); } : null, odd: career.runs >= 3 ? () => ownRules(career, !!loadRun(), (twists) => begin({ ...kitOf(career), twists, own: true })) : null }, inkOf(career.ink), affordable(career), finished(career),
     [...(career.runs ? [heroPicker(career, again)] : []), ...(career.open ? [layerPicker(career, again)] : [])], kitOf(career).hero), at);
@@ -70,7 +74,7 @@ function show(): void {
     dropRun();
     saveCareer();
     clear();
-    tune(st.k !== 'won' ? 'title' : r.place === 'desk' ? 'ending' : 'jingle_victory');
+    tune(st.k !== 'won' ? (seenOff(r) ? 'cover' : 'turned') : r.place === 'desk' ? 'ending' : 'jingle_victory');
     run = null;
     put('ending', ending(r, career, got, learnt, () => begin(r.kit.day ? r.kit : r.kit.own ? { ...kitOf(career), twists: r.kit.twists, own: true } : undefined), toBoard, home));
     return;
@@ -94,7 +98,7 @@ function show(): void {
     app.append(battle.root);
     return;
   }
-  tune('shop');
+  tune(st.k === 'shop' || st.k === 'rest' ? 'shop' : 'way');
   put(st.k, st.k === 'start' ? toolbox(r, show) : st.k === 'map' ? map(r, show) : st.k === 'where' ? where(r, show) : st.k === 'event' ? event(r, show) : st.k === 'reward' ? reward(r, show, starLines(learnt)) : st.k === 'shop' ? shop(r, show) : rest(r, show), at);
 }
 

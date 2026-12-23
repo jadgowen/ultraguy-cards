@@ -13,7 +13,8 @@ import { HEROES } from '../game/heroes';
 import { art, icon, portrait } from './art';
 import { type CardEl, cardEl, marked, meanings, paint } from './cardView';
 import { button, el, wait as pause } from './dom';
-import { lastStand, sfx } from './sound';
+import { Fx } from './fx';
+import { lastStand, sfx, turnTo } from './sound';
 
 const wait = (ms: number): Promise<void> => pause(kept.quick ? ms * 0.45 : ms);
 const TIPS = [
@@ -56,6 +57,7 @@ export class Battle {
   private readonly hand = el('div', 'hand');
   private readonly bubble = el('div', 'bubble');
   private readonly tip = el('div', 'tip');
+  private readonly fx = new Fx();
   private readonly energy = el('div', 'energy');
   private readonly stuck = el('div', 'stuck');
   private readonly dare = el('div', 'dare');
@@ -86,7 +88,7 @@ export class Battle {
     this.end = button('END TURN', 'end', () => void this.endTurn());
     bar.append(this.energy, this.drawPile, this.discardPile, this.stuck, this.end);
     if (f.dare) this.root.append(this.dare);
-    this.root.append(el('div', 'city'), arena, this.tip, bar, this.hand, this.bubble);
+    this.root.append(el('div', 'city'), arena, this.tip, bar, this.hand, this.bubble, this.fx.layer);
     this.root.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('.arena, .city') && !e.target.closest('.foe')) { this.held = null; this.pick(null); } });
     const on = { signal: this.listeners.signal };
     addEventListener('resize', () => this.layout(), on);
@@ -132,6 +134,7 @@ export class Battle {
   /** Everything as it really is. (But for the hand, if it's still to be dealt) */
   private refresh(undealt = false): void {
     const f = this.f;
+    turnTo(f.hand.length ? (f.hand.filter((c) => c.over).length / f.hand.length) * 1.5 : 0);
     for (const who of ['you', ...f.foes.map((_, i) => i)] as Who[]) {
       const x = who === 'you' ? f.you : f.foes[who], b = this.at(who);
       this.setLife(who, x.hp, x.block);
@@ -404,9 +407,12 @@ export class Battle {
     setTimeout(() => (side.erase ? e.classList.add('erased') : this.toDiscard(e)), 620);
     if (side.erase) setTimeout(() => e.remove(), 1100);
     if (side.kind === 'attack') {
-      this.you.sprite.animate([{ translate: '0' }, { translate: '14px -3px' }, { translate: '0' }], { duration: 240 });
+      this.you.sprite.animate([{ translate: '0' }, { translate: '-8px 0', offset: 0.25 }, { translate: '20px -4px', offset: 0.55 }, { translate: '0' }], { duration: 300, easing: 'ease-out' });
       sfx(side.cost > 1 ? 'chargeShot' : 'shoot', 0.7);
-    } else if (side.kind === 'power') sfx('ready', 0.6);
+      const hit = [...new Set(this.f.events.flatMap((x) => ((x.t === 'hit' || x.t === 'miss') && x.who !== 'you' && this.foes[x.who] ? [x.who] : [])))];
+      if (hit.length) { this.fx.shoot(this.you.sprite, hit.map((i) => this.foes[i].sprite), was, side.cost > 1); await wait(170); if (this.gone) return; }
+    } else if (side.kind === 'power') { sfx('ready', 0.6); this.fx.ring(this.you.sprite, '#ffd23f', 3); }
+    else this.you.sprite.animate([{ scale: '1' }, { scale: '1.05 0.94' }, { scale: '0.97 1.05' }, { scale: '1' }], { duration: 320 });
     if (kept.tips === 0) this.nextTip(1);
     else if (kept.tips === 2 && side.kind === 'blank') this.nextTip(3);
     this.told();
@@ -462,6 +468,7 @@ export class Battle {
     this.refresh();
     if (!this.f.over) return;
     this.busy = true;
+    if (this.f.over === 'won') { this.fx.confetti(); this.you.sprite.animate([{ translate: '0' }, { translate: '0 -26px' }, { translate: '0' }, { translate: '0 -14px' }, { translate: '0' }], { duration: 640, easing: 'ease-in-out' }); }
     await wait(this.f.over === 'won' ? 700 : 1300);
     if (!this.gone) this.hooks.done();
   }
@@ -473,6 +480,7 @@ export class Battle {
         if (e.n) this.pop(b, String(e.n), 'p-hit'); else this.pop(b, 'BLOCKED', 'p-block');
         sfx(e.n ? (e.who === 'you' ? 'hurt' : 'hit') : 'punchBlock', 0.7);
         if (e.n) {
+          this.fx.scraps(b.sprite, Math.min(16, 4 + Math.round(e.n / 2)), e.who === 'you' ? '#ff8a2a' : ENEMIES[this.f.foes[e.who].id].colour);
           b.sprite.animate([{ translate: '0', filter: 'brightness(3)' }, { translate: `${e.who === 'you' ? -10 : 10}px 0` }, { translate: '0' }], { duration: 220 });
           if (e.who === 'you' && e.n >= 10) this.root.animate([{ translate: '0' }, { translate: '-8px 4px' }, { translate: '7px -4px' }, { translate: '0' }], { duration: 260 });
         }
@@ -483,20 +491,23 @@ export class Battle {
         const x = e.who === 'you' ? this.f.you : this.f.foes[e.who], life = this.at(e.who).life.textContent!.split('/')[0];
         this.setLife(e.who, Number(life) || x.hp, e.block);
         this.pop(this.at(e.who), `+${e.n}`, 'p-block');
+        this.fx.ring(this.at(e.who).sprite, '#59a6ff');
         sfx('land', 0.4);
         return 130;
       }
-      case 'heal': this.setLife('you', e.hp, this.f.you.block); this.pop(this.you, `+${e.n}`, 'p-heal'); sfx('pickup', 0.7); return 180;
+      case 'heal': this.fx.rise(this.you.sprite, '#7df0a0', 6); this.setLife('you', e.hp, this.f.you.block); this.pop(this.you, `+${e.n}`, 'p-heal'); sfx('pickup', 0.7); return 180;
       case 'status': this.pop(this.at(e.who), `${e.what.toUpperCase()} ${e.what === 'power' && e.n > 0 ? '+' : ''}${e.n}`, `p-${e.what}`); sfx(e.what === 'power' ? 'ready' : 'zap', 0.4); return 200;
       case 'perk': this.pop(this.you, LASTING[e.what].name, 'p-power'); return 200;
       case 'build': this.pop(this.you, e.n === 1 ? 'TURRET UP' : `${e.n} TURRETS UP`, 'p-tool'); sfx('land', 0.5, 1.2); return 170;
-      case 'spark': this.pop(this.you, `SPARK +${e.n}`, 'p-power'); sfx('zap', 0.4, 1.4); return 90;
+      case 'spark': this.fx.rise(this.you.sprite, '#ffe36e', Math.min(8, 2 + e.n)); this.pop(this.you, `SPARK +${e.n}`, 'p-power'); sfx('zap', 0.4, 1.4); return 90;
       case 'shot': this.you.marks.querySelector('.m-turret')?.animate([{ scale: '1' }, { scale: '1.4' }, { scale: '1' }], { duration: 140 }); sfx('shoot', 0.35, 1.3); return 30;
       case 'wind': this.setLife('you', e.hp, 0); this.pop(this.you, 'SECOND WIND', 'p-heal'); this.you.sprite.animate([{ filter: 'brightness(4)' }, { filter: 'none' }], { duration: 700 }); sfx('ready', 1); return 700;
       case 'trace': this.trace(e.who, e.art); return 40;
       case 'energy': this.energy.innerHTML = `<b>${this.f.energy}</b>`; this.energy.animate([{ scale: '1' }, { scale: '1.4' }, { scale: '1' }], { duration: 300 }); sfx(e.n ? 'checkpoint' : 'chargeShot', 0.4); return e.n ? 120 : 60;
       case 'die': {
         const b = this.at(e.who);
+        this.fx.scraps(b.sprite, 22, e.who === 'you' ? '#ff8a2a' : ENEMIES[this.f.foes[e.who].id].colour, 1.6);
+        this.fx.keel(b.sprite, e.who === 'you');
         b.root.classList.add('dead');
         sfx(e.who === 'you' ? 'die' : this.f.over === 'won' ? 'explode' : 'enemyDie', 0.8);
         return 260;
@@ -505,6 +516,7 @@ export class Battle {
         const b = this.foes[e.who], hits = ENEMIES[this.f.foes[e.who].id].moves[e.move];
         this.pop(b, hits.name, 'p-name');
         const by = getComputedStyle(this.root).getPropertyValue('--lunge').trim() || '-34px 0';
+        if (!hits.acts.some((a) => a.k === 'hit')) b.sprite.animate([{ translate: '0', scale: '1' }, { translate: '0 0', scale: '1.08 0.88' }, { translate: '0 -14px', scale: '0.95 1.08' }, { translate: '0', scale: '1' }], { duration: 380, easing: 'ease-in-out' });
         if (hits.acts.some((a) => a.k === 'hit')) b.sprite.animate([{ translate: '0' }, { translate: '10px 0', offset: 0.3 }, { translate: by, offset: 0.6 }, { translate: '0' }], { duration: 420, easing: 'ease-in-out' });
         return 330;
       }

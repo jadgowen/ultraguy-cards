@@ -10,6 +10,7 @@ import { POCKETS, STICKERS, type StickerId } from '../game/stickers';
 import { TOOLS, type ToolId } from '../game/tools';
 import { keep, kept } from '../save';
 import { art, icon, portrait } from './art';
+import { drift } from './fx';
 import { cardEl, faceHtml, marked, meanings, sideEl } from './cardView';
 import { button, el } from './dom';
 import { sfx, toggle } from './sound';
@@ -123,7 +124,7 @@ export function title(saved: Run | null, go: Doors, ink: string, can: number, do
   list.append(two, button('HOW TO PLAY', 'plain', help));
   sounds(pair);
   list.append(pair);
-  s.append(standing(hero), logo, list);
+  s.append(drift(), standing(hero), logo, list);
   return s;
 }
 

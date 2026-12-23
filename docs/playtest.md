@@ -19,4 +19,8 @@ much an answer would change:
 14. **Your phone.** Add it to the home screen, then try it in aeroplane mode. It's been tried in a desktop browser with the network cut, but
     not on a real phone. Is anything too small to tap? Is the sound all right?
 
+15. **The new music** (title, map, DOWNTOWN's fights, losing). It's been measured, but nobody's heard it. Is it any good? Do you notice a fight's music turning over as
+    your cards do? If so, the other places could have two sides as well.
+16. **The movement.** Is there too much of it by the tenth fight? Does it slow you down, or your phone?
+
 To see late things early, copy your game first: THE BOOK, MOVE YOUR GAME.
