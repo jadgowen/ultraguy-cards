@@ -162,9 +162,12 @@ blank, and a run is you deciding what goes on them.
     have coming (`forecast.ts`: tried on a copy with the dice thrown four ways, and whatever's down to luck isn't counted). Tap while they're having their turn, and it goes by in half the time or less.
     A match says its name the first time you play it in a fight. On a sideways phone, DECK and MENU were over the top of what's said about a card.
 
+38. **ROOM TO STAND.** On a wide window, the title, DOT'S, the events and the end of a run are scenes: whoever it is stands on the ground on the left, and
+    what there is to say and do is on the right. After a fight and at RIVET'S, everything's in panels that line up. THE BOOK has a tab for each part.
+
 ## Next, roughly in order
-38. Two-sided music for the other places, if DOWNTOWN's goes down well.
-39. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+39. Two-sided music for the other places, if DOWNTOWN's goes down well.
+40. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
 
 ## You, in a fight (`public/heroes.webp`)
 

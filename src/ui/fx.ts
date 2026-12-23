@@ -87,7 +87,7 @@ export class Fx {
 export function arrive(s: HTMLElement): void {
   if (calm()) return;
   s.animate([{ opacity: 0, transform: 'perspective(1200px) rotateY(-16deg) translateX(5%)', transformOrigin: 'left' }, { opacity: 1, transform: 'none', transformOrigin: 'left' }], { duration: 260, easing: 'ease-out' });
-  [...s.querySelectorAll<HTMLElement>('.offer .pickable, .shelf > .ware, .event .list button, .rest .list button')].slice(0, 14).forEach((e, i) => e.animate([{ opacity: 0, transform: 'perspective(600px) rotateY(-80deg)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 90 + i * 55, easing: 'ease-out', fill: 'backwards' }));
+  [...s.querySelectorAll<HTMLElement>('.offer .pickable, .shelf > .ware, .event .list button, .rest .list button')].slice(0, 14).forEach((e, i) => e.animate([{ opacity: 0, transform: 'perspective(600px) rotateY(-80deg)' }, { transform: 'none' }], { duration: 300, delay: 90 + i * 55, easing: 'ease-out', fill: 'backwards' }));
 }
 /** Cards, coming down behind the title, turning over as they go. */
 export function drift(): HTMLElement {

@@ -347,10 +347,26 @@ button.note-page { width: 100%; border: 0; color: var(--ink); text-align: left; 
 /* After a fight, and at the shop: a row to itself is a row to itself, however wide the window is, and the two halves match */
 .halves { width: 100%; max-width: 1100px; } .halves section { min-width: 0; } .halves section:not(.wide) { flex: 1 1 440px; }
 .halves .meanings { width: fit-content; margin-inline: auto; } .shelf .ware .tool { height: 100%; }
-.got { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .got > * { margin: 0; width: auto; min-height: 40px; display: flex; align-items: center; gap: 7px; padding: 5px 14px; border-radius: 20px; background: #10132a99; font-size: 14px; }
-.got .tool h4 { font-size: 13px; } .got .sticker { width: 30px; padding: 4px; margin-left: -8px; }
+.reward > .got { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .reward > .got > * { margin: 0; width: auto; min-height: 40px; display: flex; align-items: center; gap: 7px; padding: 5px 14px; border-radius: 20px; background: #10132a99; font-size: 14px; }
+.reward > .got .tool h4 { font-size: 13px; } .reward > .got .sticker { width: 30px; padding: 4px; margin-left: -8px; }
 @media (min-width: 960px) and (min-height: 481px) {
-  .reward { gap: 10px; padding-block: 4px 12px; } .reward .halves { gap: 12px; } .reward .halves section { padding: 10px 18px 12px; border-radius: 18px; background: #10132a66; } .reward .halves section:not(.wide) { max-width: none; }
-  .reward .halves section > p { margin-bottom: 8px; } .reward .halves .shelf:has(> :nth-child(4)) .tool { width: 248px; gap: 9px; font-size: 13px; } .reward .halves .shelf:has(> :nth-child(4)) .disc { width: 50px; }
+  :is(.reward, .shop) { gap: 10px; padding-block: 4px 12px; } :is(.reward, .shop) .halves { gap: 12px; } :is(.reward, .shop) .halves section { padding: 10px 18px 12px; border-radius: 18px; background: #10132a66; } :is(.reward, .shop) .halves section:not(.wide) { max-width: none; }
+  :is(.reward, .shop) .halves section > p { margin-bottom: 8px; } :is(.reward, .shop) .halves .shelf:has(> :nth-child(4)) .tool { width: 248px; gap: 9px; font-size: 13px; } :is(.reward, .shop) .halves .shelf:has(> :nth-child(4)) .disc { width: 50px; }
 }
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) { .reward .head { align-self: flex-start; text-align: left; max-width: calc(100% - 215px); } .reward .head h2 { font-size: 22px; } .reward .shelf .tool { width: min(330px, calc(50vw - 26px)); } }
+/* The shop: a sticker goes beside the tools, if there's room */
+@media (min-width: 1120px) and (min-height: 481px) { .shop .halves section.goods { flex: 3 1 760px; } .shop .halves section.pocket { flex: 1 1 280px; } .shop .halves section.goods:has(.ware:nth-child(4)) { flex-basis: 100%; } }
+@media (min-width: 960px) and (min-height: 481px) { .shop .shelf:has(> :nth-child(3)) .tool, .shop .pocket .tool { width: 238px; gap: 9px; font-size: 13px; } .shop .goods .disc { width: 50px; } .shop .head p.have { display: none; } .shop .meanings { margin-top: 7px; } .shop { padding-bottom: 8px; } }
+/* Doors, and what's gone on: whoever it is stands on the ground, on the left, and what there is to say and do is on the right */
+.stand { flex: none; } .title .stand .hero { margin-inline: auto; }
+.story p, .rest .head p, .logo p { text-shadow: 0 1px 3px #000a, 0 0 8px #0a0e2088; }
+@media (min-width: 960px) and (min-height: 560px) and (min-aspect-ratio: 5/4) {
+  .rest, .event, .ending { padding-left: calc(50% - 20px); align-items: flex-start; } .rest .head, .event .head, .ending .head { text-align: left; max-width: 500px; } .rest .list, .event .list, .ending .list, .ending .receipt { width: min(440px, 100%); }
+  .rest .hero, .event .hero, .ending .hero { position: absolute; right: calc(50% + 50px); bottom: 24%; width: min(52vh, 38vw, 480px); } .rest .hero, .event .hero, .ending.won .hero { filter: none; } .ending .figure.hero { bottom: calc(24% - 12px); } .ending .notebook { justify-content: flex-start; } .event .meanings { max-width: 440px; }
+  .title { display: grid; grid-template: auto 1fr / minmax(0, 600px) 380px; justify-content: center; align-content: stretch; column-gap: 5vw; row-gap: 0; padding-block: 24px 0; }
+  .title .logo { grid-area: 1 / 1; } .title .stand { grid-area: 2 / 1; align-self: end; margin-bottom: calc(24vh - 12px); } .title .stand .hero { width: min(48vh, 440px); filter: none; } .title .list { grid-area: 1 / 2 / 3 / 3; align-self: safe center; padding-bottom: 24px; }
+}
+/* The book: one page at a time */
+.tabs { position: sticky; top: -12px; z-index: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 10px; border-radius: 0 0 16px 16px; background: #1b2356; } #app .tabs button { padding: 7px 12px; min-height: 36px; font-size: 13px; } #app .tabs button[aria-pressed=true] { background: var(--gold); color: var(--ink); } .board section[hidden] { display: none; } .note-page { align-content: start; }
+@media (max-width: 700px) { .tabs { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; width: auto; align-self: stretch; margin-inline: -14px; border-radius: 0; scrollbar-width: none; flex: none; } .tabs button { flex: none; } }
+@media (min-width: 1200px) and (min-height: 560px) and (min-aspect-ratio: 5/4) { .ending .hardest { --cw: 112px; position: absolute; left: calc(50% + 450px); bottom: 26%; } .ending .last { display: contents; } }

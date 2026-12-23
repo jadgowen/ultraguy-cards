@@ -14,7 +14,7 @@ import { EVERYBODY, PLACES } from '../game/places';
 import { matchWords, moveWords } from '../game/words';
 import { type Run, best, nodeAt, rowOf, seenOff } from '../game/run';
 import { TOOLS, TOOL_IDS } from '../game/tools';
-import { icon, portrait } from './art';
+import { figure, icon, portrait } from './art';
 import { marked, meanings, sideEl } from './cardView';
 import { button, el } from './dom';
 import { bothSides, overlay, showCards, standing, stopName, toolEl } from './screens';
@@ -105,6 +105,8 @@ function about(id: EnemyId, times: number): void {
     box.append(standing(e.art), el('p', 'note', `${e.hp[0] === e.hp[1] ? e.hp[0] : `${e.hp[0]} to ${e.hp[1]}`} life, or a bit more. Beaten ${times === 1 ? 'once' : `${times} times`}.`), el('div', 'help', [...always, ...says].map((t) => `<p>${marked(t)}</p>`).join('')));
   });
 }
+/** Where the book was left open. */
+let page = 'NOTES';
 export function book(c: Career, leave: () => void): HTMLElement {
   const s = el('div', 'screen board'), done = finished(c);
   s.append(el('div', 'head', `<h2>THE BOOK</h2><p>${done >= 1 ? 'Finished. Every page, front and back.' : `${Math.floor(done * 100)}% finished.`}</p><div class="progress"><i style="width:${done * 100}%"></i></div><p class="note">${c.runs} ${c.runs === 1 ? 'run' : 'runs'}, ${c.wins} won.${Object.keys(c.days).length ? ` Runs of the day: ${Object.keys(c.days).length}.` : ''} Furthest: stop ${c.best}.${c.deepest > 0 ? ` Deepest win: layer ${c.deepest}.` : ''}</p>`));
@@ -136,19 +138,31 @@ export function book(c: Career, leave: () => void): HTMLElement {
     d.append(cardOf(id, stars === STARS.length), el('p', '', known(c, id) ? `${starry(stars)}<br>${next ? `${plays} of ${next.plays} plays` : 'By heart'}` : CARDS[id].from ? `${FOLK[CARDS[id].from!].name} isn’t home yet` : `Only for ${HEROES[CARDS[id].hero!].name}`));
     cards.append(d);
   }
-  const section = (name: string, note: string, inside: HTMLElement) => { const x = el('section', '', `<h3>${name}</h3><p>${note}</p>`); x.append(inside); return x; };
-  s.append(section(`NOTES: ${c.notes.length} OF ${NOTE_IDS.length}`, 'Things to try. Each pays once.', notes),
-    section(`THE NOTEBOOK: ${c.pages} OF ${PAGES.length}`, `Somebody drew all this. You find a page of theirs with every lieutenant you beat.${c.pages >= PAGES.length ? ' That’s all of them: next time you beat CULL, look behind it.' : ''}`, pageList(0, c.pages, true)),
-    section('LAYERS', 'Win on the deepest you’ve got, and the next one opens. Each adds to all the ones above it, and pays 15% more ink.', layers),
-    section(`MATCHES: ${all.filter((m) => c.matches.includes(m)).length} OF ${all.length}`, `Fronts and backs that go together. The first time you make one, there’s ${MATCH_INK} ink in it. Tap one to see both sides.`, pairs),
-    section(`THINGS THAT HAVE HAPPENED: ${c.seen.length} OF ${EVENT_IDS.length}`, 'It’s marked with a ? on the way.', sights),
-    section(`EVERYBODY: ${beaten.length} OF ${EVERYBODY.length}`, 'Beat them once, and you can tap one to see all they do.', folk),
-    section('CARDS', 'Play a card, either side up, and you get to know it. Three stars, and its front’s a little better for good.', cards));
+  // One page of it at a time
+  const tabs = el('div', 'tabs'), pages: HTMLElement[] = [];
+  const turnTo = (name: string) => { page = name; for (const [i, x] of pages.entries()) { x.hidden = x.dataset.name !== name; tabs.children[i].setAttribute('aria-pressed', String(!x.hidden)); if (!x.hidden) requestAnimationFrame(() => tabs.children[i]?.scrollIntoView({ block: 'nearest', inline: 'center' })); } };
+  const section = (tab: string, name: string, note: string, inside: HTMLElement) => {
+    const x = el('section', '', `<h3>${name}</h3><p>${note}</p>`);
+    x.append(inside);
+    x.dataset.name = tab;
+    pages.push(x);
+    tabs.append(button(tab, 'plain', () => { turnTo(tab); s.scrollTop = 0; sfx('select', 0.4); }));
+    return x;
+  };
+  s.append(tabs);
+  s.append(section('NOTES', `NOTES: ${c.notes.length} OF ${NOTE_IDS.length}`, 'Things to try. Each pays once.', notes),
+    section('NOTEBOOK', `THE NOTEBOOK: ${c.pages} OF ${PAGES.length}`, `Somebody drew all this. You find a page of theirs with every lieutenant you beat.${c.pages >= PAGES.length ? ' That’s all of them: next time you beat CULL, look behind it.' : ''}`, pageList(0, c.pages, true)),
+    section('LAYERS', 'LAYERS', 'Win on the deepest you’ve got, and the next one opens. Each adds to all the ones above it, and pays 15% more ink.', layers),
+    section('MATCHES', `MATCHES: ${all.filter((m) => c.matches.includes(m)).length} OF ${all.length}`, `Fronts and backs that go together. The first time you make one, there’s ${MATCH_INK} ink in it. Tap one to see both sides.`, pairs),
+    section('EVENTS', `THINGS THAT HAVE HAPPENED: ${c.seen.length} OF ${EVENT_IDS.length}`, 'It’s marked with a ? on the way.', sights),
+    section('EVERYBODY', `EVERYBODY: ${beaten.length} OF ${EVERYBODY.length}`, 'Beat them once, and you can tap one to see all they do.', folk),
+    section('CARDS', 'CARDS', 'Play a card, either side up, and you get to know it. Three stars, and its front’s a little better for good.', cards));
   if (c.log.length) {
     const past = el('div', 'log');
     for (const p of c.log) past.append(el('div', `past ${p.end}`, `<span class="disc">${portrait(p.hero)}</span><span><b>${p.end === 'desk' ? 'Finished the last page' : p.end === 'won' ? 'Beat CULL' : p.end === 'quit' ? 'Put it down' : p.foe ? `${ENEMIES[p.foe].name} got you` : 'Lost'}</b><br>${PLACES[p.place].name}, stop ${p.stop} of ${p.of}. ${p.day ? 'A run of the day.' : p.own ? 'Odd rules.' : p.layer ? `Layer ${p.layer}.` : 'The top layer.'}</span>`));
-    s.append(section('THE LAST FEW RUNS', 'Newest first.', past));
+    s.append(section('RUNS', 'THE LAST FEW RUNS', 'Newest first.', past));
   }
+  turnTo(pages.some((x) => x.dataset.name === page) ? page : 'NOTES');
   s.append(button('MOVE YOUR GAME', 'plain', move), button('DONE', 'main', leave));
   return s;
 }
@@ -230,7 +244,7 @@ export function ending(r: Run, c: Career, got: Receipt, stars: readonly NewStar[
     });
     list.append(b);
   }
-  const top = best(r), left = r.tally.left, who = standing(!won && !quit && at?.foes[0] ? ENEMIES[at.foes[0]].art : r.kit.hero), last = el('div', 'last');
+  const top = best(r), left = r.tally.left, them = !won && !quit && at?.foes[0], who = them ? standing(ENEMIES[them].art) : (el('div', '', figure(r.kit.hero, 'hero')).firstElementChild as HTMLElement), last = el('div', 'last');
   last.append(who);
   if (top) {
     const b = button('', 'hardest', () => bothSides(top.card));

@@ -10,7 +10,7 @@ import { GLOSSARY, describe, matchWords } from '../game/words';
 import { POCKETS, STICKERS, type StickerId } from '../game/stickers';
 import { TOOLS, type ToolId } from '../game/tools';
 import { career, keep, kept } from '../save';
-import { art, icon, portrait } from './art';
+import { art, icon, figure, portrait } from './art';
 import { calm, drift } from './fx';
 import { cardEl, clasp, faceHtml, marked, meanings, sideEl } from './cardView';
 import { button, el } from './dom';
@@ -196,7 +196,8 @@ export function title(saved: Run | null, go: Doors, ink: string, can: number, do
   list.append(two, button('HOW TO PLAY', 'plain', help));
   sounds(pair);
   list.append(pair);
-  s.append(drift(), standing(hero), logo, list);
+  const you = el('div', 'stand', figure(hero, 'hero'));
+  s.append(drift(), you, logo, list);
   return s;
 }
 
@@ -392,13 +393,13 @@ export function shop(r: Run, changed: () => void): HTMLElement {
   };
   const halves = el('div', 'halves');
   halves.append(
-    shelf('wide', 'TOOLS', 'Yours for the rest of the run.', st.tools.map((t) => ware(toolEl(t), toolPrice(r, t), () => { buyTool(r, t); sfx('ready'); changed(); }))),
+    shelf('wide goods', 'TOOLS', 'Yours for the rest of the run.', st.tools.map((t) => ware(toolEl(t), toolPrice(r, t), () => { buyTool(r, t); sfx('ready'); changed(); }))),
     shelf('', 'CARDS', 'Straight into your deck.', st.cards.map((c) => ware(onOffer(r, c), cardPrice(r, c), () => { buyCard(r, c); sfx('pickup'); changed(); })), meanings(...st.cards.map((c) => CARDS[c].front))),
     shelf('', 'BACKS', 'You pay once you’ve picked what it goes on.', st.backs.map((b) => ware(backEl(b, r), backPrice(r, b), () => drawOn(r, b, changed))), meanings(...st.backs.map((b) => backSide(b)))),
   );
-  if (st.sticker) {
+  if (st.sticker) { // (next to the tools, if there's room)
     const id = st.sticker, buy = (drop?: number) => { if (buySticker(r, drop)) { sfx('pickup'); changed(); } };
-    halves.append(shelf('wide', 'A STICKER', `Works once, in a fight. You’ve got ${r.stickers.length} of ${POCKETS}.`, [ware(stickerEl(id), stickerPrice(r), () => { if (r.stickers.length < POCKETS) buy(); else swapFor(r, id, buy); })]));
+    halves.firstElementChild!.after(shelf('wide pocket', 'A STICKER', `Works once. You’ve got ${r.stickers.length} of ${POCKETS}.`, [ware(stickerEl(id), stickerPrice(r), () => { if (r.stickers.length < POCKETS) buy(); else swapFor(r, id, buy); })]));
   }
   const rub = button(st.rub ? `RUB A CARD OUT ${bolts(rubPrice(r))}` : 'RUBBED OUT', 'plain', () => rubWhich(r, changed));
   rub.disabled = !st.rub || r.bolts < rubPrice(r) || r.deck.length <= 5;
