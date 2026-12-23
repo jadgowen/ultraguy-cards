@@ -158,6 +158,10 @@ blank, and a run is you deciding what goes on them.
     make one with something of yours says so (and says what with, once you've made it before). Each pays 4 ink the first time. THE BOOK shows one half of the ones you've not found. Two notes,
     and an event (30 now), ODD SOCKS. Everyone in your way has 20% more life, not 11%, to make up for it. For the bot, with nothing bought: ULTRAGUY about 12%, the others about 20%.
 
+37. **WHAT IT'D DO.** Get hold of a card (or a sticker), and everybody's life bar shows what'd come off it, whoever it'd finish has their next move crossed out, and the red number shows what you'd still
+    have coming (`forecast.ts`: tried on a copy with the dice thrown four ways, and whatever's down to luck isn't counted). Tap while they're having their turn, and it goes by in half the time or less.
+    A match says its name the first time you play it in a fight. On a sideways phone, DECK and MENU were over the top of what's said about a card.
+
 ## Next, roughly in order
-37. Two-sided music for the other places, if DOWNTOWN's goes down well.
-38. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+38. Two-sided music for the other places, if DOWNTOWN's goes down well.
+39. Whatever playtesting turns up (`docs/playtest.md` has what to look for).

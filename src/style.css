@@ -331,3 +331,11 @@ button.note-page { width: 100%; border: 0; color: var(--ink); text-align: left; 
 .offer:has(.goes) { margin-bottom: 32px; } .ware:has(.goes) .price { margin-top: 26px; }
 @media (max-width: 350px) { .goes { font-size: 8.5px; padding-inline: 5px; } }
 @media (max-height: 480px), (max-width: 350px) { .match-made { padding: 5px 12px 7px; margin-top: -8px; } .match-made .icon { display: none; } }
+/* ---- What it'd do ---- */
+.ghost { position: absolute; top: 0; bottom: 0; width: 0; background: repeating-linear-gradient(-55deg, #fff 0 4px, #ffd0c8 4px 8px); animation: ghost 0.55s ease-in-out infinite alternate; } @keyframes ghost { to { opacity: 0.35; } }
+.foe.doomed .intent { opacity: 0.35; text-decoration: line-through; } .foe.doomed .sprite { opacity: 0.6; }
+.coming s { opacity: 0.55; font-size: 0.8em; } .coming.better:not(.dire) { color: #9df0b4; }
+.p-match { color: #ffa6da; font-size: 18px; top: 2%; }
+@media (prefers-reduced-motion: reduce) { .ghost { animation: none; opacity: 0.75; } }
+.after { margin-top: 3px; color: #9df0b4; } .after.worse { color: #ff9a8a; } @media (min-width: 861px) { .after { display: none; } }
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) { #app .top { transition: opacity 0.12s; } #app:has(.battle.saying) .top { opacity: 0; pointer-events: none; } .after { display: none; } }

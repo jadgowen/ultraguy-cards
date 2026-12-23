@@ -29,4 +29,6 @@ much an answer would change:
 
 19. **Matches** (a pink link on a card). Did you put a back somewhere you wouldn't have, to make one? Is it too obvious where a back should go now?
 
+20. **What it'd do** (the bars, and the red number, when you've got hold of a card). Does it save you sums, or take the thinking out of it?
+
 To see late things early, copy your game first: THE BOOK, MOVE YOUR GAME.

@@ -124,6 +124,7 @@ export function help(): void {
       <p><b>The backs start out BLANK</b>, and a blank hardly does anything. Win fights, and draw something better on them.</p>
       <p><b>Some fronts and backs go together.</b> Put the right back on the right card and it's a match: both sides are better for it. A back that'd make one with something of yours says so. THE BOOK keeps the ones you've found.</p>
       <p>You've 3 energy a turn. A card's cost is in its corner. What they're about to do is over their heads: tap one to read it. The red number by your life is what it'd cost you to end your turn as things stand.</p>
+      <p>Get hold of a card, and everybody's life shows what'd be left of it, and the red number what you'd still have coming. (If some of it's down to luck, that's not counted.) Tap while they're having their turn, and they'll get on with it.</p>
       <p>Tap a card, then who it's for; or tap it again; or drag it there. The strip along the bottom of a card says what's on its other side.</p>
       <p>Fights pay in bolts. RIVET takes bolts for cards, backs, and <b>tools</b>: rules that last the whole run. Your tools are along the top: tap them to see what they do.</p>
       <p><b>Stickers</b> work once. You find them after fights, and can carry three. In a fight, tap one to see what it does, and again to peel it off. It costs no energy.</p>

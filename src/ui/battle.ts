@@ -4,6 +4,8 @@
 import { type Held, PERKS, type Perk, aimed, facing, otherSide } from '../game/cards';
 import { ENEMIES } from '../game/enemies';
 import { type Fight, type FightEvent, type Who, alive, canPeel, canPlay, choose, endTurn, peel, play } from '../game/fight';
+import { type Forecast, forecast } from '../game/forecast';
+import { MATCHES, type MatchId, matchOf } from '../game/matches';
 import { STICKERS } from '../game/stickers';
 import { DARES } from '../game/dares';
 import { TOOLS } from '../game/tools';
@@ -17,7 +19,6 @@ import type { PlaceId } from '../game/places';
 import { Fx, calm, weather } from './fx';
 import { lastStand, sfx, turnTo } from './sound';
 
-const wait = (ms: number): Promise<void> => pause(kept.quick ? ms * 0.45 : ms);
 const TIPS = [
   'Tap a card, then who it’s for. (Or drag it there.)',
   'It turned over! Its back’s BLANK: that’s the side you’ll draw next time.',
@@ -28,7 +29,7 @@ const TIPS = [
 /** The first time you've got one. */
 const NEWS = { sticker: 'Stickers: they’re free, and work once. Tap one.', dare: 'A DARE: do it, and win, and it pays. Or don’t.' };
 
-interface Body { root: HTMLElement; sprite: HTMLElement; bar: HTMLElement; life: HTMLElement; shield: HTMLElement; marks: HTMLElement; intent?: HTMLElement; coming: HTMLElement }
+interface Body { root: HTMLElement; sprite: HTMLElement; bar: HTMLElement; life: HTMLElement; /** What'd come off, if you did what you're thinking of. */ ghost: HTMLElement; shield: HTMLElement; marks: HTMLElement; intent?: HTMLElement; coming: HTMLElement }
 export interface Hooks { changed(): void; done(): void; pile(title: string, cards: readonly Held[]): void; place: PlaceId }
 
 /** What lasts all fight: what it's called, what the badge says, and what that means. */
@@ -75,6 +76,10 @@ export class Battle {
   /** Nothing to be touched: it's acting something out (or it's not been drawn yet) */
   private busy = true;
   private gone = false;
+  /** They've tapped while it's acting something out: get on with it. */
+  private hurry = false;
+  /** Matches that have had their name up already, this fight. */
+  private readonly named = new Set<MatchId>();
   private drag: { uid: number; id: number; x: number; y: number; moved: boolean; was: boolean } | null = null;
   private readonly listeners = new AbortController();
 
@@ -93,6 +98,7 @@ export class Battle {
     city.append(weather(hooks.place));
     this.root.append(city, arena, this.tip, bar, this.hand, this.bubble, this.fx.layer);
     this.root.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('.arena, .city') && !e.target.closest('.foe')) { this.held = null; this.pick(null); } });
+    this.root.addEventListener('pointerdown', () => { if (this.busy) this.hurry = true; }, true);
     const on = { signal: this.listeners.signal };
     addEventListener('resize', () => this.layout(), on);
     addEventListener('keydown', (e) => this.key(e), on);
@@ -114,16 +120,17 @@ export class Battle {
       this.busy = true;
       this.fx.banner(d.name, d.colour, kept.quick ? 700 : 1500);
       this.fx.drop(this.foes[i].sprite, kept.quick ? 260 : 480);
-      await wait(480);
+      await this.wait(480);
       if (this.gone) return;
       sfx('explode', 0.5, 0.7);
       this.shake();
       this.fx.ring(this.foes[i].sprite, d.colour, 2);
-      await wait(700);
+      await this.wait(700);
       if (this.gone) return;
     }
     await this.act();
   }
+  private wait(ms: number): Promise<void> { return pause(ms * (this.hurry ? 0.2 : kept.quick ? 0.45 : 1)); }
   private halfway(i: number, hp: number): boolean { const x = this.f.foes[i]; return !!ENEMIES[x.id].big && hp > 0 && hp <= x.maxHp / 2; }
   private shake(): void { if (!calm()) this.root.animate([{ translate: '0' }, { translate: '-8px 4px' }, { translate: '7px -4px' }, { translate: '0' }], { duration: 260 }); }
   destroy(): void { this.gone = true; this.listeners.abort(); this.root.remove(); }
@@ -132,19 +139,19 @@ export class Battle {
     const d = ENEMIES[this.f.foes[i].id], b = this.body('foe', d.name, d.art, !!d.big);
     b.root.style.setProperty('--glow', d.colour);
     b.root.addEventListener('click', () => this.tapFoe(i));
-    b.root.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse' && !this.drag) { this.aim = i; this.look(); if (this.picked === null && this.held === null) this.say(this.about(i)); } });
+    b.root.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse' && !this.drag && !this.busy) { this.aim = i; this.look(); if (this.picked === null && this.held === null) this.say(this.about(i)); } });
     b.root.addEventListener('pointerleave', () => { if (this.picked === null && this.held === null) this.say(''); });
     return b;
   }
   private body(cls: string, name: string, art: string, big: boolean): Body {
     const root = el('div', `body ${cls}${big ? ' big' : ''}`);
     const intent = cls === 'foe' ? el('div', 'intent') : undefined;
-    const sprite = el('div', 'sprite', portrait(art)), under = el('div', 'under'), bar = el('div', 'bar'), life = el('span', 'life'), shield = el('div', 'shield'), marks = el('div', 'marks'), coming = el('div', 'coming');
-    bar.append(el('i'), life);
+    const sprite = el('div', 'sprite', portrait(art)), under = el('div', 'under'), bar = el('div', 'bar'), life = el('span', 'life'), ghost = el('div', 'ghost'), shield = el('div', 'shield'), marks = el('div', 'marks'), coming = el('div', 'coming');
+    bar.append(el('i'), ghost, life);
     under.append(shield, bar, coming);
     if (intent) root.append(intent);
     root.append(sprite, el('div', 'who', name), under, marks);
-    return { root, sprite, bar, life, shield, marks, intent, coming };
+    return { root, sprite, bar, life, ghost, shield, marks, intent, coming };
   }
   private at(who: Who): Body { return who === 'you' ? this.you : this.foes[who]; }
   private setLife(who: Who, hp: number, block: number): void {
@@ -172,6 +179,7 @@ export class Battle {
       if (who === 'you') {
         if (f.spark) m.push(`<span class="mark m-spark" title="SPARK: ${GLOSSARY.SPARK}">${icon('spark')}${f.spark}</span>`);
         if (f.perks.turret) m.push(`<span class="mark m-turret" title="TURRETS: ${GLOSSARY.TURRETS}">${icon('turret')}${f.perks.turret}</span>`);
+        if (f.flips > 2 || (f.flips && (f.tools.includes('viewport') || f.hand.some((c) => facing(c).fx.some((x) => 'per' in x && x.per === 'flips'))))) m.push(`<span class="mark" title="Cards turned over this turn">↻ ${f.flips}</span>`);
         if (f.hero === 'cull' && f.erased.length) m.push(`<span class="mark" title="DELETED this fight">${icon('cull')}${f.erased.length}</span>`);
         for (const k of PERKS) if (f.perks[k] && LASTING[k].mark) m.push(`<span class="mark" title="${LASTING[k].title}">${LASTING[k].mark} ${f.perks[k]}</span>`);
       }
@@ -180,10 +188,7 @@ export class Battle {
       b.root.classList.toggle('dead', x.hp <= 0);
       if (b.intent && who !== 'you') b.intent.innerHTML = x.hp > 0 && !f.over ? intents(f, f.foes[who]).map((i) => `<span class="n-${i.icon}">${icon(i.icon)}${i.label}</span>`).join('') : '';
     }
-    const hit = f.over ? 0 : coming(f);
-    this.you.coming.textContent = hit ? `−${hit}` : '';
     this.you.coming.title = 'What you’d lose if you ended your turn now';
-    this.you.coming.classList.toggle('dire', hit >= f.you.hp);
     this.energy.innerHTML = `<b>${f.energy}</b>`;
     this.energy.classList.toggle('none', f.energy === 0);
     this.drawPile.innerHTML = `<b>${f.draw.length}</b> TO DRAW`;
@@ -242,7 +247,8 @@ export class Battle {
       return b;
     }));
     if (!s) return;
-    this.foes.forEach((b, i) => b.root.classList.toggle('target', aimed(s) && f.foes[i].hp > 0));
+    const at = f.foes[this.aim]?.hp > 0 ? this.aim : alive(f)[0];
+    this.foes.forEach((b, i) => { b.root.classList.toggle('target', aimed(s) && f.foes[i].hp > 0); b.root.classList.toggle('aimed', aimed(s) && i === at); });
     this.say(`<h4>${s.name}</h4><p>${marked(describe(s))}</p>${meanings(s)}<p class="how">${aimed(s) && alive(f).length > 1 ? 'Now tap who it’s for.' : 'Tap it again to peel it off.'} You only get to once.</p>`);
   }
   private tapSticker(i: number): void {
@@ -282,7 +288,41 @@ export class Battle {
     } else this.say('');
     if (c || f.choosing) this.held = null;
     this.stickers();
+    this.foretell();
     this.layout();
+  }
+  /** What the card you've got hold of would do (or the sticker, or the one you're pointing at), on everybody's life; and what'd be coming after. */
+  private foretell(): void {
+    const f = this.f;
+    this.untell();
+    if (this.busy) return;
+    const uid = this.picked ?? this.drag?.uid ?? this.over, c = f.hand.find((h) => h.uid === uid), live = alive(f), aim = f.foes[this.aim]?.hp > 0 ? this.aim : live[0];
+    let told: Forecast | null = null;
+    if (this.held !== null) { const s = STICKERS[f.stickers[this.held]], i = this.held; if (s) told = forecast(f, (g) => peel(g, i, aimed(s) ? aim : undefined)); }
+    else if (c && !f.choosing && canPlay(f, c.uid)) {
+      const at = aimed(facing(c));
+      if (!at || live.length === 1 || c.uid !== this.over || this.picked !== null) told = forecast(f, (g) => play(g, c.uid, at ? aim : undefined));
+    }
+    const now = f.over ? 0 : coming(f), then = told ? told.coming : now;
+    this.you.coming.innerHTML = then !== now ? `<s>−${now}</s> ${then ? `−${then}` : '0'}` : now ? `−${now}` : '';
+    this.you.coming.classList.toggle('dire', then >= f.you.hp);
+    this.you.coming.classList.toggle('better', then < now);
+    // (On a phone, what's said about the card's over the top of that)
+    if (then !== now && this.bubble.classList.contains('on')) this.bubble.append(el('p', `after${then < now ? '' : ' worse'}`, `COMING AT YOU: ${now} → <b>${then}</b>`));
+    told?.foes.forEach((hp, i) => {
+      const e = f.foes[i], b = this.foes[i];
+      if (e.hp <= 0 || hp >= e.hp) return;
+      b.life.textContent = `${e.hp} → ${hp}`;
+      Object.assign(b.ghost.style, { left: `${(100 * hp) / e.maxHp}%`, width: `${(100 * (e.hp - hp)) / e.maxHp}%` });
+      b.root.classList.toggle('doomed', !hp);
+    });
+  }
+  private untell(): void {
+    for (const b of this.foes) {
+      if (b.life.textContent!.includes('→')) b.life.textContent = `${b.life.textContent!.split(' ')[0]}/${this.f.foes[this.foes.indexOf(b)].maxHp}`;
+      b.ghost.style.width = '0';
+      b.root.classList.remove('doomed');
+    }
   }
   private say(html: string): void {
     this.bubble.innerHTML = html;
@@ -388,6 +428,7 @@ export class Battle {
     this.look();
   }
   private key(e: KeyboardEvent): void {
+    if (this.busy && !e.repeat && (e.key === ' ' || e.key === 'Enter')) this.hurry = true;
     if (this.busy || e.repeat || e.metaKey || e.ctrlKey || document.querySelector('.overlay:not(.going)')) return;
     const n = '1234567890'.indexOf(e.key), f = this.f, live = alive(f);
     if (n >= 0 && this.shown[n] !== undefined) {
@@ -427,6 +468,8 @@ export class Battle {
     e.classList.remove('can', 'picked');
     e.style.transform = `translate(${W / 2 - e.offsetWidth / 2}px, ${-e.offsetHeight * 0.75}px) scale(1.05)`;
     sfx('whoosh', 0.5);
+    const m = matchOf(c.id, c.back);
+    if (m && !this.named.has(m)) { this.named.add(m); this.pop(this.you, MATCHES[m].name, 'p-match'); }
     if (!stays) setTimeout(() => e.classList.toggle('over', !was), 170);
     setTimeout(() => (side.erase ? e.classList.add('erased') : this.toDiscard(e)), 620);
     if (side.erase) setTimeout(() => e.remove(), 1100);
@@ -434,7 +477,7 @@ export class Battle {
       this.you.sprite.animate([{ translate: '0' }, { translate: '-8px 0', offset: 0.25 }, { translate: '20px -4px', offset: 0.55 }, { translate: '0' }], { duration: 300, easing: 'ease-out' });
       sfx(side.cost > 1 ? 'chargeShot' : 'shoot', 0.7);
       const hit = [...new Set(this.f.events.flatMap((x) => ((x.t === 'hit' || x.t === 'miss') && x.who !== 'you' && this.foes[x.who] ? [x.who] : [])))];
-      if (hit.length) { this.fx.shoot(this.you.sprite, hit.map((i) => this.foes[i].sprite), was, side.cost > 1); await wait(170); if (this.gone) return; }
+      if (hit.length) { this.fx.shoot(this.you.sprite, hit.map((i) => this.foes[i].sprite), was, side.cost > 1); await this.wait(170); if (this.gone) return; }
     } else if (side.kind === 'power') { sfx('ready', 0.6); this.fx.ring(this.you.sprite, '#ffd23f', 3); }
     else this.you.sprite.animate([{ scale: '1' }, { scale: '1.05 0.94' }, { scale: '0.97 1.05' }, { scale: '1' }], { duration: 320 });
     if (kept.tips === 0) this.nextTip(1);
@@ -477,23 +520,24 @@ export class Battle {
     this.held = null;
     this.end.disabled = true;
     this.you.coming.textContent = '';
+    this.untell();
     this.say('');
     const turning = new Map<number, number>();
     for (const e of events) if (e.t === 'flip') turning.set(e.uid, (turning.get(e.uid) ?? 0) + 1);
     // (Mostly the next thing waits; a hand's dealt, and turned over, in a ripple)
     for (const e of events) {
       const ms = this.show(e, turning);
-      if (ms) await wait(ms);
+      if (ms) await this.wait(ms);
       if (this.gone) return;
     }
-    await wait(60);
+    await this.wait(60);
     if (this.gone) return;
-    this.busy = false;
+    this.busy = this.hurry = false;
     this.refresh();
     if (!this.f.over) return;
     this.busy = true;
     if (this.f.over === 'won') { this.fx.confetti(); this.you.sprite.animate([{ translate: '0' }, { translate: '0 -26px' }, { translate: '0' }, { translate: '0 -14px' }, { translate: '0' }], { duration: 640, easing: 'ease-in-out' }); }
-    await wait(this.f.over === 'won' ? 700 : 1300);
+    await this.wait(this.f.over === 'won' ? 700 : 1300);
     if (!this.gone) this.hooks.done();
   }
   private show(e: FightEvent, turning: Map<number, number>): number {
