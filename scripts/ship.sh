@@ -49,7 +49,7 @@ npm run deploy
 export GH_TOKEN="$(gh auth token --user jadgowen)"
 if ! gh api repos/jadgowen/ultraguy-cards/pages >/dev/null 2>&1; then
   echo "== Turning on GitHub Pages"
-  gh api -X POST repos/jadgowen/ultraguy-cards/pages -f 'source[branch]=gh-pages' -f 'source[path]=/' >/dev/null
+  gh api -X POST repos/jadgowen/ultraguy-cards/pages -f 'source[branch]=gh-pages' -f 'source[path]=/' >/dev/null 2>&1 || true # (it may have turned itself on)
 fi
 
 # The build just deployed (if the code didn't change, it's the same file as before, and live at once)
