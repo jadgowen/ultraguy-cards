@@ -1,3 +1,4 @@
+import { PAGES } from '../src/game/pages';
 import { describe, expect, test } from 'vitest';
 import { CARDS, CARD_IDS, backOf, frontOf } from '../src/game/cards';
 import { type Career, NOTE_IDS, affordable, bringHome, canBe, drawUp, endRun, finished, folkCost, fromBefore, kitOf, learn, newCareer, rankCost, swapDeck, upgrade } from '../src/game/career';
@@ -87,7 +88,7 @@ describe('the end of a run', () => {
   test('giving up at the door gets you nothing', () => {
     const c = newCareer(), r = newRun(1);
     r.stage = { k: 'lost', quit: true };
-    expect(endRun(c, r)).toEqual({ lines: [], notes: [], heroes: [], opened: null, total: 0 });
+    expect(endRun(c, r)).toEqual({ lines: [], notes: [], heroes: [], pages: [0, 0], opened: null, total: 0 });
   });
   test('the bottom is the bottom', () => {
     const c = newCareer();
@@ -141,7 +142,7 @@ test('the book can be finished', () => {
   const c = newCareer();
   expect(finished(c)).toBe(0);
   for (const b of BOARD_IDS) while (rankCost(c, b) !== null) { c.ink = 999; upgrade(c, b); }
-  c.folk = [...FOLK_IDS]; c.notes = [...NOTE_IDS]; c.deepest = LAYERS.length; c.seconds = [...HERO_IDS];
+  c.folk = [...FOLK_IDS]; c.notes = [...NOTE_IDS]; c.deepest = LAYERS.length; c.seconds = [...HERO_IDS]; c.pages = PAGES.length;
   for (const id of CARD_IDS) c.plays[id] = 60;
   expect(finished(c)).toBe(1);
 });

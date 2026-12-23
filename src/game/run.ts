@@ -67,6 +67,7 @@ export const VERSION = 9;
 
 /** Somebody big in one lane; RIVET'S, whichever way you go; DOT'S in one lane early, and in all of them before the end. */
 function buildMap(d: Dice, at: PlaceId): Node[][] {
+  if (at === 'desk') return [{ stop: 'shop', foes: [] }, { stop: 'rest', foes: [] }, { stop: 'boss', foes: [PLACES.desk.boss] }].map((n, i): Node[] => [{ ...n, stop: n.stop as Stop, lane: 1, to: i < 2 ? [0] : [] }]);
   const p = PLACES[at], map: Node[][] = [], easy = shuffled(d, p.easy), hard = shuffled(d, p.hard);
   const miniLane = below(d, LANES), restLane = (miniLane + 1 + below(d, LANES - 1)) % LANES, mini = pick(d, p.minis);
   let e = 0, h = 0;
@@ -263,7 +264,7 @@ export function settle(r: Run): void {
   t.flips = Math.max(t.flips, f.most);
   if (f.over === 'won') { if (stop === 'miniboss') t.minis++; else if (stop === 'fight') t.fights++; else t.bosses.push({ boss: PLACES[r.place].boss, hp: r.hp, deck: r.deck.length, tools: r.tools.length, drawn: r.deck.filter((c) => c.back !== null).length, bought: t.bought }); if (!f.lost) t.clean++; }
   if (f.over === 'lost') r.stage = { k: 'lost' };
-  else if (stop === 'boss' && PLACES[r.place].act === ACTS - 1) r.stage = { k: 'won' };
+  else if (stop === 'boss' && PLACES[r.place].act >= ACTS - (r.kit.desk ? 0 : 1)) r.stage = { k: 'won' };
   else {
     const from = stop === 'fight' ? 'fight' : 'miniboss';
     if (r.tools.includes('sky')) r.hp = Math.min(r.maxHp, r.hp + 4);
@@ -302,7 +303,15 @@ export function moveOn(r: Run): void {
   if (nodeAt(r)?.stop !== 'boss') { r.stage = { k: 'map' }; return; }
   const there = shuffled(r.dice, placesIn(PLACES[r.place].act + 1)).slice(0, 2);
   r.stage = { k: 'where', places: there };
-  if (there.length === 1) travel(r, there[0]);
+  if (there.length === 1 && there[0] !== 'desk') travel(r, there[0]);
+}
+/** You've beaten CULL, however it goes from here. */
+export const seenOff = (r: Run): boolean => r.stage.k === 'won' || r.tally.bosses.some((b) => b.boss === 'cull');
+/** Leaves the door behind CULL shut. */
+export function goHome(r: Run): boolean {
+  if (r.stage.k !== 'where' || !r.stage.places.includes('desk')) return false;
+  r.stage = { k: 'won' };
+  return true;
 }
 export const orange = (r: Run): number => Math.min(r.maxHp - r.hp, Math.round(r.maxHp * (REST + r.kit.board.orchard * 0.08 - hard(r.kit.layer).orange) * (odd(r.kit, 'rich') ? 0.5 : 1) + 1e-9));
 /** STAY A WHILE: a third of one, on the way out. */

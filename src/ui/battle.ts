@@ -8,7 +8,7 @@ import { TOOLS } from '../game/tools';
 import { GLOSSARY, describe, intentWords, intents } from '../game/words';
 import { keep, kept } from '../save';
 import { HEROES } from '../game/heroes';
-import { icon, portrait } from './art';
+import { art, icon, portrait } from './art';
 import { type CardEl, cardEl, marked, meanings, paint } from './cardView';
 import { button, el, wait } from './dom';
 import { lastStand, sfx } from './sound';
@@ -134,6 +134,7 @@ export class Battle {
         for (const k of PERKS) if (f.perks[k] && LASTING[k].mark) m.push(`<span class="mark" title="${LASTING[k].title}">${LASTING[k].mark} ${f.perks[k]}</span>`);
       }
       b.marks.innerHTML = m.join('');
+      if (who !== 'you' && f.foes[who].drawn) this.trace(who, f.foes[who].drawn!);
       b.root.classList.toggle('dead', x.hp <= 0);
       if (b.intent && who !== 'you') b.intent.innerHTML = x.hp > 0 && !f.over ? intents(f, f.foes[who]).map((i) => `<span class="n-${i.icon}">${icon(i.icon)}${i.label}</span>`).join('') : '';
     }
@@ -208,8 +209,9 @@ export class Battle {
     const m = (['power', 'open', 'dazed'] as const).filter((k) => e[k] > 0).map((k) => `<p><em>${k.toUpperCase()} ${e[k]}</em> ${GLOSSARY[k.toUpperCase()]}</p>`).join('');
     const said = intentWords(this.f, e), means = ['PINNED', 'GLITCH', 'GLITCHES'].filter((w) => new RegExp(`\\b${w}\\b`).test(said)).map((w) => `<p><em>${w}</em> ${GLOSSARY[w]}</p>`).join('');
     const always = (e.guard ? `<p><em>${e.guard === 'front' ? 'FRONTS' : 'BACKS'} GLANCE OFF</em> ${GLOSSARY[e.guard === 'front' ? 'FRONTS' : 'BACKS']}</p>` : '') + (e.spikes ? `<p><em>SPIKES ${e.spikes}</em> ${GLOSSARY.SPIKES}</p>` : '');
+    const copies = ENEMIES[e.id].traces ? '<p>It copies whatever you played last. An attack, it draws back at you; the dearer it was, the harder. Give it a BLANK, and nothing comes to it.</p>' : '';
     const left = ENEMIES[e.id].leaves ? `<p>Comes apart into ${ENEMIES[e.id].leaves!.length}.</p>` : '';
-    return `<h4>${ENEMIES[e.id].name}</h4><p>${marked(said)}</p>${means}${always}${m}${left}`;
+    return `<h4>${ENEMIES[e.id].name}</h4><p>${marked(said)}</p>${copies}${means}${always}${m}${left}`;
   }
   private layout(): void {
     const W = this.hand.clientWidth, H = this.root.clientHeight, n = this.shown.length;
@@ -366,6 +368,14 @@ export class Battle {
     await this.act();
   }
 
+  /** What it's copied, on the page. */
+  private trace(who: number, what: string): void {
+    const t = this.foes[who].sprite.querySelector<HTMLElement>('.traced');
+    if (!t || t.dataset.art === what) return;
+    t.dataset.art = what;
+    t.innerHTML = art(what);
+    t.animate([{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0 0 0)' }], { duration: 420, easing: 'steps(7)' });
+  }
   /** Acts out what's just happened. */
   private async act(): Promise<void> {
     const events = this.f.events.splice(0);
@@ -417,6 +427,7 @@ export class Battle {
       case 'spark': this.pop(this.you, `SPARK +${e.n}`, 'p-power'); sfx('zap', 0.4, 1.4); return 90;
       case 'shot': this.you.marks.querySelector('.m-turret')?.animate([{ scale: '1' }, { scale: '1.4' }, { scale: '1' }], { duration: 140 }); sfx('shoot', 0.35, 1.3); return 30;
       case 'wind': this.setLife('you', e.hp, 0); this.pop(this.you, 'SECOND WIND', 'p-heal'); this.you.sprite.animate([{ filter: 'brightness(4)' }, { filter: 'none' }], { duration: 700 }); sfx('ready', 1); return 700;
+      case 'trace': this.trace(e.who, e.art); return 40;
       case 'energy': this.energy.innerHTML = `<b>${this.f.energy}</b>`; this.energy.animate([{ scale: '1' }, { scale: '1.4' }, { scale: '1' }], { duration: 300 }); sfx('checkpoint', 0.4); return 120;
       case 'die': {
         const b = this.at(e.who);

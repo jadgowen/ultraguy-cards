@@ -57,7 +57,7 @@ describe('two sides', () => {
     play(f, 1, 0);
     expect(f.foes[0].hp).toBe(hp - 11);
     play(f, 4, 0); // one turned over so far: BACKHAND
-    expect(f.foes[0].hp).toBe(hp - 18);
+    expect(f.foes[0].hp).toBe(hp - 20);
   });
   test('VERTEX BOOTS and ROUGH SKETCH', () => {
     const f = fight(['spring', 'sketch', 'shot']), hp = f.foes[0].hp;
@@ -185,10 +185,10 @@ describe('tools', () => {
   });
   test('SCALE\'S HANDLES, and what is printed agrees', () => {
     const f = fight(['blade', 'shot'], W, 70, ['handles']);
-    expect(print(CARDS.blade.front, { fight: f, at: 0 })).toBe('Deal {+19} damage.');
+    expect(print(CARDS.blade.front, { fight: f, at: 0 })).toBe('Deal {+22} damage.');
     expect(print(CARDS.shot.front, { fight: f, at: 0 })).toBe('Deal 6 damage.');
     play(f, 1, 0);
-    expect(f.foes[0].hp).toBe(78 - 19);
+    expect(f.foes[0].hp).toBe(78 - 22);
   });
   test('SPLINE\'S RAIL keeps energy; GRAVITY BOOTS find some', () => {
     const f = fight(['shot'], W, 70, ['rail']);

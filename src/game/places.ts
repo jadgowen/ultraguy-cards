@@ -80,9 +80,15 @@ const P = {
     hard: [['heavy', 'moon'], ['bulwark', 'thumper'], ['strider', 'moon'], ['rammer', 'hollow'], ['hatch', 'eye'], ['bulwark', 'strider']],
     minis: ['cursor', 'zfight', 'tessellate', 'mesh', 'skybox', 'vantage'], boss: 'cull', tune: 'mission9', bossTune: 'finalboss', dot: 'It deletes whatever nobody’s looking at. So don’t leave anything lying about in your hand.', down: 'CULL WAS SEEN', after: 'Nobody had ever looked back at it before.',
   },
+  // Only with every page of the notebook (pages.ts), and only if you want to
+  desk: {
+    name: 'THE DESK', line: 'There’s a lamp on. There’s nobody in.', act: 3, rows: 3, mini: -1, shop: 0, rest: 1,
+    easy: [], hard: [], minis: [], boss: 'page', tune: 'memories', bossTune: 'boss_page', dot: 'It’ll copy whatever you did last. So mind what you do last.', down: 'THE LAST PAGE WAS FINISHED', after: 'Both sides.',
+  },
 } satisfies Record<string, Place>;
 export type PlaceId = keyof typeof P;
 export const PLACES: Record<PlaceId, Place> = P;
 export const PLACE_IDS = Object.keys(P) as PlaceId[];
-export const ACTS = Math.max(...PLACE_IDS.map((p) => PLACES[p].act)) + 1;
+/** (Not counting THE DESK: you've won by then) */
+export const ACTS = PLACES.desk.act;
 export const placesIn = (act: number): PlaceId[] => PLACE_IDS.filter((p) => PLACES[p].act === act);

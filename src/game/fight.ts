@@ -12,7 +12,7 @@ export const PATIENCE = 15;
 
 export interface Fighter { hp: number; maxHp: number; block: number; open: number; dazed: number; power: number }
 /** `guard`: which side of a card half glances off it. `spikes`: what it does back to every attack. */
-export interface Foe extends Fighter { id: EnemyId; turn: number; move: string; guard: 'front' | 'back' | null; spikes: number; /** Hits that'll do nothing. */ mist: number }
+export interface Foe extends Fighter { id: EnemyId; turn: number; move: string; guard: 'front' | 'back' | null; spikes: number; /** Hits that'll do nothing. */ mist: number; /** What it's copied off you. */ drawn?: string }
 export type Who = 'you' | number;
 /** `hp` and `block` are what's left after it, so the screen can count down as it goes. */
 export type FightEvent =
@@ -37,6 +37,7 @@ export type FightEvent =
   | { t: 'spikes'; who: number; n: number }
   | { t: 'join'; who: number }
   | { t: 'mist' | 'miss' | 'mend'; who: number; n: number; hp: number }
+  | { t: 'trace'; who: number; art: string }
   | { t: 'tool'; id: ToolId }
   | { t: 'turn' };
 
@@ -268,6 +269,10 @@ export function play(f: Fight, uid: number, at?: number): boolean {
   // (The double jump)
   if (++f.tally.played === 1 && !side.erase && !f.over && f.hand.length < HAND_MOST && using(f, 'boots')) { f.hand.push(c); f.events.push({ t: 'draw', uid: c.uid }); }
   else (side.erase ? f.erased : f.discard).push(c);
+  if (!f.over) for (const i of alive(f)) {
+    const e = f.foes[i], d = ENEMIES[e.id];
+    if (d.traces) { e.move = d.traces(side, e.hp / e.maxHp); e.drawn = side.art; f.events.push({ t: 'trace', who: i, art: side.art }); }
+  }
   return true;
 }
 

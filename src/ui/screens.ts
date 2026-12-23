@@ -3,7 +3,7 @@ import { BACKS, type BackId, CARDS, type Card, type Held, type CardId, type Side
 import { type Choice, EVENTS, canChoose, cardsFor, decide } from '../game/events';
 import type { HeroId } from '../game/heroes';
 import { ENEMIES } from '../game/enemies';
-import { type Node, type Run, canDraw, drawBack, eat, go, moveOn, nodeAt, orange, rowOf, rubOut,  takeCard, takeTool, travel, ways, backPrice, lookAgain, rubPrice, buyCard, buyTool, cardPrice, toolPrice } from '../game/run';
+import { type Node, type Run, canDraw, drawBack, eat, go, goHome, moveOn, nodeAt, orange, rowOf, rubOut, takeCard, takeTool, travel, ways, backPrice, lookAgain, rubPrice, buyCard, buyTool, cardPrice, toolPrice } from '../game/run';
 import { ACTS, PLACES } from '../game/places';
 import { GLOSSARY } from '../game/words';
 import { TOOLS, type ToolId } from '../game/tools';
@@ -104,8 +104,8 @@ export function title(saved: Run | null, go: Doors, ink: string, can: number, do
     go.start();
   });
   list.append(begin);
-  if (go.today) list.append(button('THE RUN OF THE DAY', 'plain', go.today));
   list.append(...pickers);
+  if (go.today) list.append(button('THE RUN OF THE DAY', 'plain', go.today));
   const two = el('div', 'pair'), pair = el('div', 'pair');
   two.append(button(`DRAWING BOARD <small>${ink}${can ? ` <b class="can-buy">${can} to draw</b>` : ''}</small>`, 'plain', go.board), button(`THE BOOK <small>${Math.floor(done * 100)}% finished</small>`, 'plain', go.book));
   list.append(two, button('HOW TO PLAY', 'plain', help));
@@ -163,6 +163,10 @@ export function map(r: Run, went: () => void): HTMLElement {
 export function where(r: Run, went: () => void): HTMLElement {
   const s = el('div', 'screen where'), st = r.stage;
   if (st.k !== 'where') return s;
+  if (st.places.includes('desk')) {
+    s.append(el('div', 'head', '<h2>THERE’S A DOOR</h2><p>CULL was stood in front of it, all this time.</p><p class="note">You’ve won, whatever’s through there. But you’ve got all twelve pages, and the last one says to mind the desk.</p>'), button(`${portrait(ENEMIES.page.art)}<h3>GO THROUGH IT</h3><p>${PLACES.desk.line}</p>`, 'ware place', () => { if (travel(r, 'desk')) { sfx('door'); went(); } }), button('SHUT IT, AND GO HOME', 'plain', () => { if (goHome(r)) went(); }));
+    return s;
+  }
   const row = el('div', 'shelf');
   for (const id of st.places) {
     const p = PLACES[id];

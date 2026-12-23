@@ -52,9 +52,27 @@ export interface EnemyDef {
   /** What's left when it goes. */
   leaves?: readonly string[];
   moves: Record<string, Move>;
+  /** Does whatever this comes to, every time you play a card. */
+  traces?(side: { kind: string; cost: number }, hurt: number): string;
   /** What it does on its `turn`th turn (from 0). `hurt`: how much of its life's left, 0..1. */
   next(turn: number, hurt: number, d: Dice, last: string | null): string;
 }
+
+/** THE LAST PAGE: what it makes of what you last played. It's bolder about it as it goes (1 to 3). */
+const traced = (b: 1 | 2 | 3): Record<string, Move> => {
+  const rub: Act[] = b > 1 ? [{ k: 'smudge', n: b - 1 }] : [];
+  return {
+    [`wait${b}`]: { name: 'WAITS FOR YOU', acts: [{ k: 'hit', n: 16 + b * 6 }] },
+    [`blank${b}`]: { name: 'CAN’T THINK OF ANYTHING', acts: [{ k: 'stuck', n: 1 }, { k: 'power', n: b + 1 }] },
+    [`shade${b}`]: { name: 'SHADES IT IN', acts: [{ k: 'block', n: 10 + b * 8 }, { k: 'hit', n: 10 + b * 5 }] },
+    [`under${b}`]: { name: 'UNDERLINES IT', acts: [{ k: 'power', n: 2 + b }, { k: 'hit', n: 10 + b * 4 }] },
+    [`doodle${b}`]: { name: 'DOODLES IT', acts: [{ k: 'hit', n: 4 + b * 2, times: 3 }, ...rub] },
+    [`pencil${b}`]: { name: 'DOES IT IN PENCIL', acts: [{ k: 'hit', n: 7 + b * 4, times: 2 }, ...rub] },
+    [`ink${b}`]: { name: 'DOES IT IN INK', acts: [{ k: 'hit', n: 11 + b * 4, times: 2 }, ...rub] },
+    [`margins${b}`]: { name: 'GOES OVER THE EDGES', acts: [{ k: 'hit', n: 10 + b * 4, times: 3 }, ...rub] },
+  };
+};
+const bold = (hurt: number): 1 | 2 | 3 => (hurt > 2 / 3 ? 1 : hurt > 1 / 3 ? 2 : 3);
 
 const DEFS = {
   drone: {
@@ -590,7 +608,7 @@ const DEFS = {
   },
   // It was a camera, all along. What you leave unseen in your hand, it deletes
   cull: {
-    name: 'CULL', hp: [390, 390], art: 'cull', colour: '#ff2a6a', big: true,
+    name: 'CULL', hp: [420, 420], art: 'cull', colour: '#ff2a6a', big: true,
     moves: {
       frame: { name: 'FRAMES YOU', acts: [{ k: 'pin', n: 2 }, { k: 'hit', n: 15 }] },
       cull: { name: 'CULLS', acts: [{ k: 'cull', n: 2 }, { k: 'hit', n: 7 }, { k: 'block', n: 14 }] },
@@ -611,6 +629,13 @@ const DEFS = {
       if (h <= 2 / 3) return ['strike', 'track', 'zoom', 'reverse'].includes(last ?? '') ? round('track', 'zoom', 'reverse') : 'strike';
       return (['take', 'frame', 'cull'] as const)[t % 3];
     },
+  },
+  // On the desk. It draws what you do: the last thing you play's what it'll do back
+  page: {
+    name: 'THE LAST PAGE', hp: [560, 560], art: 'lastpage', colour: '#fff3c4', big: true,
+    moves: { ...traced(1), ...traced(2), ...traced(3) },
+    traces: (s, h) => `${s.kind === 'attack' ? ['doodle', 'pencil', 'ink', 'margins'][Math.min(3, s.cost)] : { skill: 'shade', power: 'under' }[s.kind] ?? 'blank'}${bold(h)}`,
+    next: (_t, h) => `wait${bold(h)}`,
   },
 } satisfies Record<string, EnemyDef>;
 export type EnemyId = keyof typeof DEFS;

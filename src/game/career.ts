@@ -5,7 +5,8 @@ import type { Fight } from './fight';
 import { score } from './daily';
 import { HERO_IDS, SECOND_COST, type HeroId } from './heroes';
 import { BOARD, BOARD_IDS, type BoardId, FOLK_COSTS, FOLK_IDS, type FolkId, type Kit, LAYERS, bareKit } from './kit';
-import { type Beaten, type Run, stops } from './run';
+import { PAGES } from './pages';
+import { type Beaten, type Run, seenOff, stops } from './run';
 import { EVENT_IDS, type EventId } from './events';
 import { ENEMIES } from './enemies';
 
@@ -31,13 +32,16 @@ export interface Career {
   deepest: number;
   /** Your best at each run of the day you've had a go at. */
   days: Record<string, number>;
+  /** Pages of the notebook you've found; and the deepest layer you've finished the last one on (-1: never). */
+  pages: number;
+  desk: number;
   runs: number;
   wins: number;
   /** The furthest stop you've got to. */
   best: number;
 }
 export function newCareer(): Career {
-  return { version: 1, ink: 0, inkEver: 0, board: bareKit().board, folk: [], plays: {}, notes: [], seen: [], hero: 'ultraguy', seconds: [], second: [], open: 0, layer: 0, deepest: -1, days: {}, runs: 0, wins: 0, best: 0 };
+  return { version: 1, ink: 0, inkEver: 0, board: bareKit().board, folk: [], plays: {}, notes: [], seen: [], hero: 'ultraguy', seconds: [], second: [], open: 0, layer: 0, deepest: -1, days: {}, pages: 0, desk: -1, runs: 0, wins: 0, best: 0 };
 }
 /** Whoever was playing before there was a book hasn't been playing for nothing. */
 export function fromBefore(runs: number, wins: number, best: number): Career {
@@ -105,11 +109,13 @@ export function learn(c: Career, f: Fight): NewStar[] {
 }
 
 export const heroOf = (c: Career): HeroId => (canBe(c, c.hero) ? c.hero : 'ultraguy');
-export const kitOf = (c: Career): Kit => ({ hero: heroOf(c), ...(c.second.includes(heroOf(c)) && { second: true as const }), ...(c.notes.includes('vertex') && { roam: true as const }), layer: c.layer, board: { ...c.board }, folk: [...c.folk], fine: CARD_IDS.filter((id) => starsOf(c, id) === STARS.length) });
+export const kitOf = (c: Career): Kit => ({ hero: heroOf(c), ...(c.second.includes(heroOf(c)) && { second: true as const }), ...(c.notes.includes('vertex') && { roam: true as const }), ...(c.pages >= PAGES.length && { desk: true as const }), layer: c.layer, board: { ...c.board }, folk: [...c.folk], fine: CARD_IDS.filter((id) => starsOf(c, id) === STARS.length) });
 
 // --- Notes: things to try ---
 export interface Note { name: string; text: string; ink: number; done(r: Run, c: Career): boolean }
-const won = (r: Run) => r.stage.k === 'won';
+const won = seenOff;
+/** And what was behind it. */
+const desk = (r: Run) => r.stage.k === 'won' && r.place === 'desk';
 /** Beat one of the lieutenants, like so. */
 const beat = (r: Run, how: (b: Beaten) => boolean = () => true) => r.tally.bosses.some(how);
 const N = {
@@ -140,6 +146,8 @@ const N = {
   folk: { name: 'FULL HOUSE', text: 'Bring everybody home.', ink: 30, done: (_r, c) => c.folk.length === FOLK_IDS.length },
   stars: { name: 'BY HEART', text: 'Ten cards with three stars.', ink: 30, done: (_r, c) => CARD_IDS.filter((id) => starsOf(c, id) === STARS.length).length >= 10 },
   events: { name: 'IT TAKES ALL SORTS', text: 'See everything that can happen on the way.', ink: 60, done: (_r, c) => c.seen.length === EVENT_IDS.length },
+  pages: { name: 'ALL TWELVE', text: 'Find every page of the notebook. There’s one for every lieutenant you beat.', ink: 40, done: (_r, c) => c.pages >= PAGES.length },
+  desk: { name: 'FRONT AND BACK', text: 'Finish THE LAST PAGE, on THE DESK.', ink: 150, done: desk },
   day: { name: 'ONE OF THOSE DAYS', text: 'Beat a lieutenant in a run of the day.', ink: 20, done: (r) => !!r.kit.day && beat(r) },
   week: { name: 'REGULAR', text: 'Have a go at seven different runs of the day.', ink: 60, done: (_r, c) => Object.keys(c.days).length >= 7 },
   five: { name: 'HALFWAY DOWN', text: 'Win on layer 5.', ink: 40, done: (r) => won(r) && r.kit.layer >= 5 },
@@ -151,8 +159,8 @@ export const NOTES: Record<NoteId, Note> = N;
 export const NOTE_IDS = Object.keys(N) as NoteId[];
 
 // --- The end of a run ---
-export const INK = { fight: 5, mini: 12, boss: [30, 45, 80] as readonly number[], back: 1, layer: 0.15 };
-export interface Receipt { lines: { label: string; ink: number }[]; notes: NoteId[]; /** A layer that's just opened. */ opened: number | null; /** And anybody new you can be. */ heroes: HeroId[]; total: number }
+export const INK = { fight: 5, mini: 12, boss: [30, 45, 80, 120] as readonly number[], back: 1, layer: 0.15 };
+export interface Receipt { lines: { label: string; ink: number }[]; notes: NoteId[]; /** A layer that's just opened. */ opened: number | null; /** And anybody new you can be. */ heroes: HeroId[]; /** Pages you've found: from here, this many. */ pages: [number, number]; total: number }
 export function endRun(c: Career, r: Run): Receipt {
   const lines: Receipt['lines'] = [], t = r.tally, line = (label: string, ink: number) => { if (ink) lines.push({ label, ink }); };
   line(`${t.fights} ${t.fights === 1 ? 'fight' : 'fights'} won`, t.fights * INK.fight);
@@ -163,11 +171,11 @@ export function endRun(c: Career, r: Run): Receipt {
   for (const e of r.seen) if (!c.seen.includes(e)) c.seen.push(e);
   c.best = Math.max(c.best, stops(r));
   let opened: number | null = null;
-  const { day } = r.kit;
+  const { day } = r.kit, had = c.pages;
+  c.pages = Math.min(PAGES.length, had + t.bosses.filter((b) => b.boss !== 'page').length);
+  if (desk(r)) c.desk = Math.max(c.desk, r.kit.layer);
   if (day && t.fights) c.days[day] = Math.max(c.days[day] ?? 0, score(r));
-  if (won(r)) {
-    c.wins++;
-  }
+  if (won(r)) c.wins++;
   if (won(r) && !day) {
     c.deepest = Math.max(c.deepest, r.kit.layer);
     if (r.kit.layer === c.open && c.open < LAYERS.length) opened = ++c.open;
@@ -179,12 +187,12 @@ export function endRun(c: Career, r: Run): Receipt {
   const heroes = HERO_IDS.filter((h) => canBe(c, h) && !was.includes(h));
   const total = [...lines, ...notes.map((n) => NOTES[n])].reduce((n, l) => n + l.ink, 0);
   earn(c, total);
-  return { lines, notes, opened, heroes, total };
+  return { lines, notes, opened, heroes, pages: [had, c.pages - had], total };
 }
 
 /** How much of the book's finished, 0 to 1. It does get there. */
 export function finished(c: Career): number {
   const ranks = BOARD_IDS.reduce((n, b) => n + BOARD[b].costs.length, 0), has = BOARD_IDS.reduce((n, b) => n + c.board[b], 0);
-  const parts = [[has + c.seconds.length, ranks + HERO_IDS.length], [c.folk.length, FOLK_IDS.length], [c.notes.length, NOTE_IDS.length], [c.deepest + 1, LAYERS.length + 1], [CARD_IDS.reduce((n, id) => n + starsOf(c, id), 0), CARD_IDS.length * STARS.length]];
+  const parts = [[has + c.seconds.length, ranks + HERO_IDS.length], [c.folk.length, FOLK_IDS.length], [c.notes.length, NOTE_IDS.length], [c.pages, PAGES.length], [c.deepest + 1, LAYERS.length + 1], [CARD_IDS.reduce((n, id) => n + starsOf(c, id), 0), CARD_IDS.length * STARS.length]];
   return parts.reduce((n, [a, b]) => n + a / b, 0) / parts.length;
 }

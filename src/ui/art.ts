@@ -4,7 +4,10 @@
 /** In the order they are in the picture: eleven across, six down. */
 const WHO = ('collector hopper drone mine jack tank sentry moth wisp hollow eye puffer splitter burrower bomber crane stutter ripsaw needle rammer warden hatch thumper heavy moon strider bulwark wrecker snips index windup stamp hauler '
   + 'ringer zfight tessellate bobbin cursor lure walker vertex edge face normal fog whale depth ray spline scale clip vantage mesh skybox dot coral wick miles reed plum mayor percy pip rivet cull ultraguy').split(' ');
+/** THE LAST PAGE isn't out of Ultraguy 3D. `.traced`: where it draws what it's copied. */
+const LAST_PAGE = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M20 8 L76 5 L88 18 L85 95 L17 92 Z" fill="#f6efdc" stroke="#10132a" stroke-width="3" stroke-linejoin="round"/><path d="M76 5 L75 19 L88 18 Z" fill="#d9ceb0" stroke="#10132a" stroke-width="2.5" stroke-linejoin="round"/><path d="M25 74 L80 76 M25 81 L79 83 M25 88 L60 89" stroke="#b9c4dc" stroke-width="1.6" fill="none"/><circle cx="41" cy="24" r="3.4" fill="#4a4858"/><circle cx="61" cy="24" r="3.4" fill="#4a4858"/><path d="M45 32 Q51 35 58 31" stroke="#4a4858" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg><div class="traced rear"></div>';
 export function portrait(who: string, cls = ''): string {
+  if (who === 'lastpage') return `<div class="portrait drawn ${cls}" role="img" aria-label="${who}">${LAST_PAGE}</div>`;
   const i = WHO.indexOf(who);
   return `<div class="portrait ${cls}" role="img" aria-label="${who}" style="background-position:${(i % 11) * 10}% ${Math.floor(i / 11) * 20}%"></div>`;
 }

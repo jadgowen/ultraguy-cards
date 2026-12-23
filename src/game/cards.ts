@@ -71,7 +71,7 @@ const FRONTS = {
   rapid: only('ultraguy', card('common', 'RAPID FIRE', 1, 'attack', 'rapid', [{ k: 'dmg', n: 3, times: 3 }])),
   slide: only('ultraguy', card('common', 'SLIDE KICK', 1, 'attack', 'slide', [{ k: 'dmg', n: 5 }, { k: 'block', n: 4 }])),
   spread: only('ultraguy', card('common', 'SPREAD SHOT', 1, 'attack', 'spread', [{ k: 'dmg', n: 6, all: true }])),
-  blade: card('common', 'BIG SWING', 2, 'attack', 'blade', [{ k: 'dmg', n: 15 }]),
+  blade: card('common', 'BIG SWING', 2, 'attack', 'blade', [{ k: 'dmg', n: 18 }]),
   stomp: only('ultraguy', card('common', 'BOOT STOMP', 1, 'attack', 'boot', [{ k: 'dmg', n: 7 }, { k: 'open', n: 1 }])),
   papercut: card('common', 'PAPER CUT', 0, 'attack', 'paper', [{ k: 'dmg', n: 4 }]),
   cover: card('common', 'TAKE COVER', 1, 'skill', 'cover', [{ k: 'block', n: 8 }]),
@@ -80,7 +80,7 @@ const FRONTS = {
   // --- Uncommon ---
   blast: only('ultraguy', card('uncommon', 'ULTRA BLAST', 2, 'attack', 'blast', [{ k: 'dmg', n: 12, all: true }])),
   backhand: card('uncommon', 'BACKHAND', 1, 'attack', 'hand', [{ k: 'dmg', n: 5, per: 'backs', more: 3 }]),
-  combo: card('uncommon', 'COMBO', 1, 'attack', 'combo', [{ k: 'dmg', n: 5, per: 'flips', more: 2 }]),
+  combo: card('uncommon', 'COMBO', 1, 'attack', 'combo', [{ k: 'dmg', n: 6, per: 'flips', more: 3 }]),
   page: card('uncommon', 'TURN THE PAGE', 1, 'skill', 'page', [{ k: 'draw', n: 2 }, { k: 'flipHand' }]),
   aegis: card('uncommon', 'FORCE FIELD', 1, 'power', 'aegis', [{ k: 'perk', what: 'aegis', n: 4 }], true),
   pip: card('uncommon', 'PIP', 1, 'skill', '@pip', [{ k: 'draw', n: 3 }]),
@@ -89,7 +89,7 @@ const FRONTS = {
   wick: card('uncommon', 'WICK', 1, 'skill', '@wick', [{ k: 'open', n: 2, all: true }, { k: 'draw', n: 1 }]),
   // --- Rare ---
   overdrive: only('ultraguy', card('rare', 'OVERDRIVE', 2, 'power', 'overdrive', [{ k: 'power', n: 3 }], true)),
-  walker: card('rare', 'THE WALKER', 3, 'attack', '@walker', [{ k: 'dmg', n: 10, times: 3 }], true),
+  walker: card('rare', 'THE WALKER', 3, 'attack', '@walker', [{ k: 'dmg', n: 14, times: 3 }], true),
   crystal: card('rare', 'FOCUS CRYSTAL', 0, 'skill', 'crystal', [{ k: 'energy', n: 2 }, { k: 'draw', n: 1 }], true),
   spring: only('ultraguy', card('rare', 'SPRING HEELS', 1, 'power', 'spring', [{ k: 'perk', what: 'spring', n: 1 }], true)),
   sketch: card('rare', 'ROUGH SKETCH', 1, 'power', 'pencil', [{ k: 'perk', what: 'sketch', n: 4 }], true),
@@ -145,7 +145,7 @@ const FRONTS = {
   miles: { ...card('rare', 'MILES', 1, 'skill', '@miles', [{ k: 'draw', n: 2 }, { k: 'energy', n: 1 }]), from: 'miles' },
   reed: { ...card('uncommon', 'REED', 1, 'skill', '@reed', [{ k: 'block', n: 6 }, { k: 'dazed', n: 2 }]), from: 'reed' },
   mayor: { ...card('uncommon', 'THE MAYOR', 1, 'skill', '@mayor', [{ k: 'open', n: 1, all: true }, { k: 'dazed', n: 1, all: true }, { k: 'block', n: 3 }]), from: 'mayor' },
-  plum: { ...card('rare', 'PLUM', 2, 'power', '@plum', [{ k: 'perk', what: 'rope', n: 1 }], true), from: 'plum' },
+  plum: { ...card('rare', 'PLUM', 1, 'power', '@plum', [{ k: 'perk', what: 'rope', n: 1 }], true), from: 'plum' },
 } satisfies Record<string, CardDef>;
 export type CardId = keyof typeof FRONTS;
 export const CARDS: Record<CardId, CardDef> = FRONTS;
@@ -169,7 +169,7 @@ const BACKS_DRAWN = {
   bunker: back('uncommon', 'BUNKER', 2, 'skill', 'aegis', [{ k: 'block', n: 17 }]),
   overleaf: back('uncommon', 'OVERLEAF', 0, 'skill', 'page', [{ k: 'draw', n: 1 }, { k: 'flip', n: 1 }]),
   hook: back('uncommon', 'HOOK', 1, 'skill', 'rayline', [{ k: 'block', n: 4 }, { k: 'draw', n: 2 }]),
-  spare: back('rare', 'SPARE CELL', 0, 'skill', 'crystal', [{ k: 'energy', n: 1 }]),
+  spare: back('rare', 'SPARE CELL', 0, 'skill', 'crystal', [{ k: 'energy', n: 1 }, { k: 'draw', n: 1 }]),
   rush: back('rare', 'RUSH', 1, 'power', 'overdrive', [{ k: 'power', n: 1 }, { k: 'block', n: 5 }]),
   patch: back('rare', 'PATCH UP', 0, 'skill', 'heart', [{ k: 'heal', n: 5 }], true),
   portrait: { ...back('uncommon', 'SELF PORTRAIT', 1, 'skill', 'pencil', [{ k: 'block', n: 7 }, { k: 'flip', n: 2 }]), from: 'percy' },

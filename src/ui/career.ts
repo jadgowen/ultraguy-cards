@@ -8,8 +8,9 @@ import { TWISTS } from '../game/twists';
 import { HEROES, HERO_IDS, type HeroId, SECOND_COST } from '../game/heroes';
 import { ENEMIES } from '../game/enemies';
 import { BOARD, BOARD_IDS, FOLK, FOLK_IDS, type FolkId, LAYERS } from '../game/kit';
+import { PAGES } from '../game/pages';
 import { PLACES } from '../game/places';
-import { type Run, nodeAt, rowOf } from '../game/run';
+import { type Run, nodeAt, rowOf, seenOff } from '../game/run';
 import { TOOLS, TOOL_IDS } from '../game/tools';
 import { icon, portrait } from './art';
 import { marked, meanings, sideEl } from './cardView';
@@ -74,6 +75,12 @@ function visit(c: Career, f: FolkId, changed: () => void): void {
   });
 }
 
+/** Pages of the notebook, from one to another. (And how many there are still to find) */
+function pageList(from: number, to: number, rest = false): HTMLElement {
+  const d = el('div', 'notebook');
+  PAGES.forEach((p, i) => { if (i >= from && i < to) d.append(el('div', 'leaf', `<b>${i + 1}. ${p.name}</b><p>${p.text}</p>`)); else if (rest && i >= to) d.append(el('div', 'leaf torn', `<b>${i + 1}.</b>`)); });
+  return d;
+}
 export function book(c: Career, leave: () => void): HTMLElement {
   const s = el('div', 'screen board'), done = finished(c);
   s.append(el('div', 'head', `<h2>THE BOOK</h2><p>${done >= 1 ? 'Finished. Every page, front and back.' : `${Math.floor(done * 100)}% finished.`}</p><div class="progress"><i style="width:${done * 100}%"></i></div><p class="note">${c.runs} ${c.runs === 1 ? 'run' : 'runs'}, ${c.wins} won.${Object.keys(c.days).length ? ` Runs of the day: ${Object.keys(c.days).length}.` : ''} Furthest: stop ${c.best}.${c.deepest > 0 ? ` Deepest win: layer ${c.deepest}.` : ''}</p>`));
@@ -91,6 +98,7 @@ export function book(c: Career, leave: () => void): HTMLElement {
   }
   const section = (name: string, note: string, inside: HTMLElement) => { const x = el('section', '', `<h3>${name}</h3><p>${note}</p>`); x.append(inside); return x; };
   s.append(section(`NOTES: ${c.notes.length} OF ${NOTE_IDS.length}`, 'Things to try. Each pays once.', notes),
+    section(`THE NOTEBOOK: ${c.pages} OF ${PAGES.length}`, `Somebody drew all this. You find a page of theirs with every lieutenant you beat.${c.pages >= PAGES.length ? ' That’s all of them: next time you beat CULL, look behind it.' : ''}`, pageList(0, c.pages, true)),
     section('LAYERS', 'Win on the deepest you’ve got, and the next one opens. Each adds to all the ones above it, and pays 15% more ink.', layers),
     section(`THINGS THAT HAVE HAPPENED: ${c.seen.length} OF ${EVENT_IDS.length}`, 'It’s marked with a ? on the way.', sights),
     section('CARDS', 'Play a card, either side up, and you get to know it. Three stars, and its front’s a little better for good.', cards), button('DONE', 'main', leave));
@@ -140,7 +148,7 @@ export function layerPicker(c: Career, changed: () => void): HTMLElement {
 export const starLines = (stars: readonly NewStar[]): string => stars.map((x) => `<p class="learnt">${CARDS[x.id].front.name} ${starry(x.stars)} ${inkOf(x.ink)}${x.stars === STARS.length ? ' You know it by heart: it’s better from your next run.' : ''}</p>`).join('');
 
 export function ending(r: Run, c: Career, got: Receipt, stars: readonly NewStar[], again: () => void, toBoard: () => void, home: () => void): HTMLElement {
-  const st = r.stage, won = st.k === 'won', quit = st.k === 'lost' && st.quit, s = el('div', `screen ending ${won ? 'won' : 'lost'}`), at = nodeAt(r), can = affordable(c);
+  const st = r.stage, won = st.k === 'won', desk = r.place === 'desk', quit = st.k === 'lost' && st.quit, s = el('div', `screen ending ${seenOff(r) ? 'won' : 'lost'}`), at = nodeAt(r), can = affordable(c);
   const drawn = r.deck.filter((x) => x.back !== null).length, list = el('div', 'list');
   if (can) list.append(button(`THE DRAWING BOARD <small>${can} ${can === 1 ? 'thing' : 'things'} you could draw</small>`, 'main', toBoard));
   list.append(button('GO AGAIN', can ? 'plain' : 'main', again), button('SEE YOUR DECK', 'plain', () => showCards('YOUR DECK', r.deck)), button('TITLE', 'plain', home));
@@ -153,7 +161,7 @@ export function ending(r: Run, c: Career, got: Receipt, stars: readonly NewStar[
   }
   const paid = el('div', 'receipt', `${got.lines.map((l, i) => `<div style="--i:${i}"><span>${l.label}</span>${inkOf(l.ink)}</div>`).join('')}`
     + `${got.notes.map((n, i) => `<div class="noted" style="--i:${got.lines.length + i}"><span>✓ ${NOTES[n].name}</span>${inkOf(NOTES[n].ink)}</div>`).join('')}<div class="sum"><span>INK</span>${inkOf(got.total)}</div>`);
-  s.append(el('div', 'city'), standing(!won && !quit && at?.foes[0] ? ENEMIES[at.foes[0]].art : r.kit.hero), el('div', 'head', `<h2>${won ? PLACES[r.place].down : quit ? 'ANOTHER TIME' : 'TURNED OVER'}</h2><p>${won ? 'It was a camera, all along. Nobody had ever looked back at it before. Then everybody went home, and finished the backs of things.' : quit ? 'You put it down for now. What you did still counts.' : `${stopName(at!)} got you, at stop ${rowOf(r) + 1} of ${r.map.length}, ${PLACES[r.place].name}.`}</p>`
-    + `${day ? `<p class="opened">SCORE ${score(r)}${score(r) >= (c.days[day] ?? 0) ? ': YOUR BEST TODAY' : `. Your best today’s ${c.days[day]}`}</p>` : ''}<p class="note">${r.kit.layer ? `Layer ${r.kit.layer}. ` : ''}${r.deck.length} cards, ${drawn} ${drawn === 1 ? 'back' : 'backs'} drawn, ${r.tools.length} ${r.tools.length === 1 ? 'tool' : 'tools'}.</p>${got.opened ? `<p class="opened">LAYER ${got.opened} IS OPEN: ${LAYERS[got.opened - 1]}</p>` : ''}${got.heroes.map((h) => `<p class="opened">${HEROES[h].name} CAN GO INSTEAD NOW: pick who on the title. ${HEROES[h].gift}</p>`).join('')}${starLines(stars)}`), paid, list);
+  s.append(el('div', 'city'), standing(!won && !quit && at?.foes[0] ? ENEMIES[at.foes[0]].art : r.kit.hero), el('div', 'head', `<h2>${won ? PLACES[r.place].down : desk ? PLACES.behind.down : quit ? 'ANOTHER TIME' : 'TURNED OVER'}</h2><p>${won && desk ? 'You turned it over, and there was a back on it, and it was yours. So that’s all of it, front and back. The lamp’s still on. You’ve left it on, in case.' : desk ? 'That was a win before you went through the door, and it still is. The page isn’t finished yet, that’s all.' : won ? 'It was a camera, all along. Nobody had ever looked back at it before. Then everybody went home, and finished the backs of things.' : quit ? 'You put it down for now. What you did still counts.' : `${stopName(at!)} got you, at stop ${rowOf(r) + 1} of ${r.map.length}, ${PLACES[r.place].name}.`}</p>`
+    + `${day ? `<p class="opened">SCORE ${score(r)}${score(r) >= (c.days[day] ?? 0) ? ': YOUR BEST TODAY' : `. Your best today’s ${c.days[day]}`}</p>` : ''}<p class="note">${r.kit.layer ? `Layer ${r.kit.layer}. ` : ''}${r.deck.length} cards, ${drawn} ${drawn === 1 ? 'back' : 'backs'} drawn, ${r.tools.length} ${r.tools.length === 1 ? 'tool' : 'tools'}.</p>${c.pages >= PAGES.length && got.pages[1] ? '<p class="opened">THAT’S EVERY PAGE. Next time you beat CULL, look behind it.</p>' : ''}${got.opened ? `<p class="opened">LAYER ${got.opened} IS OPEN: ${LAYERS[got.opened - 1]}</p>` : ''}${got.heroes.map((h) => `<p class="opened">${HEROES[h].name} CAN GO INSTEAD NOW: pick who on the title. ${HEROES[h].gift}</p>`).join('')}${starLines(stars)}`), ...(got.pages[1] ? [el('p', 'note found', got.pages[1] === 1 ? 'You found a page of somebody’s notebook:' : 'You found some pages of somebody’s notebook:'), pageList(got.pages[0], got.pages[0] + got.pages[1])] : []), paid, list);
   return s;
 }

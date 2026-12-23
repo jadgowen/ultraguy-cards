@@ -65,5 +65,12 @@ blank, and a run is you deciding what goes on them.
    same for everybody, with half the board and everybody home. It keeps your best score, pays ink, and doesn't count for layers.
    The bot wins about half of them.
 
+12. **The notebook, and THE DESK.** Every lieutenant you beat leaves you a page of the Creator's notebook (`src/game/pages.ts`, twelve,
+   after UG3D's developer notes). With all of them there's a door behind CULL: go through it, or go home; you've won either way.
+   On THE DESK is THE LAST PAGE, which copies whatever you played last: an attack comes back at you (the dearer the harder), a
+   skill it shades in, and a BLANK it can't think of anything for. With everything bought, the bot beats it about six times in ten.
+   - Lifted, after measuring what every card's worth to the bot: THE WALKER, BIG SWING, COMBO, PLUM, SPARE CELL. CULL's 420 life now.
+   - `tests/saves.json`: runs saved by every version there's been. Add two whenever VERSION goes up.
+
 ## Next, roughly in order
-12. Whatever playtesting turns up.
+13. Whatever playtesting turns up.

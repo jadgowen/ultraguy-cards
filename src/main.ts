@@ -70,7 +70,7 @@ function show(): void {
     dropRun();
     saveCareer();
     clear();
-    tune(st.k === 'won' ? 'jingle_victory' : 'title');
+    tune(st.k !== 'won' ? 'title' : r.place === 'desk' ? 'ending' : 'jingle_victory');
     run = null;
     put('ending', ending(r, career, got, learnt, () => begin(r.kit.day ? r.kit : undefined), toBoard, home));
     return;
