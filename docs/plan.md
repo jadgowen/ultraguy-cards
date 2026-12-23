@@ -99,5 +99,8 @@ blank, and a run is you deciding what goes on them.
 18. **ODD RULES**, on the title after three runs: turn on any of the fourteen (six of them new, and in the run of the day too) and set out
     as yourself. Pays the same, opens no layers. The bot wins between 19% (SLOW NEWS) and 73% (BOTH HANDS FULL) of them, half bought.
 
+19. **Every screen measured on four phone sizes.** The way out of RIVET'S was off the edge of an ordinary phone. Sideways, your tools covered what
+    they were about to do, and the map's labels ran together. END TURN ran off the very smallest.
+
 ## Next, roughly in order
-19. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+20. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
