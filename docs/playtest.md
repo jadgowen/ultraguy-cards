@@ -15,7 +15,8 @@ much an answer would change:
 10. **Stickers.** Do you use them, or save them up and die with three?
 11. **Dares.** Did one ever change how you played a fight? Are any never worth it?
 12. **Backs that help their front** (BLEED, PAPERCLIP, CUT-OUT and three more). Do you stop and think about which card to put one on?
-13. **Your phone.** Add it to the home screen, then try it in aeroplane mode. It's been tried in a desktop browser with the network cut, but
+13. **When you lose**, does the card that did the most, and how much life they'd left, make you want another go?
+14. **Your phone.** Add it to the home screen, then try it in aeroplane mode. It's been tried in a desktop browser with the network cut, but
     not on a real phone. Is anything too small to tap? Is the sound all right?
 
 To see late things early, copy your game first: THE BOOK, MOVE YOUR GAME.

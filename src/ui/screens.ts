@@ -31,7 +31,7 @@ export function overlay(title: string, fill: (box: HTMLElement, shut: () => void
 }
 
 /** Both sides of a card, side by side. */
-function bothSides(c: Card): void {
+export function bothSides(c: Card): void {
   const f = frontOf(c), b = backOf(c);
   overlay('BOTH SIDES', (box) => {
     const row = el('div', 'both');

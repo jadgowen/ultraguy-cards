@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { type Run, buyCard, buyTool, cardPrice, drawBack, eat, go, moveOn, newRun, nodeAt, rubOut, settle, takeCard, takeTool, toolPrice, travel, upToDate, VERSION, ways } from '../src/game/run';
+import { type Run, best, buyCard, buyTool, cardPrice, drawBack, eat, go, moveOn, newRun, nodeAt, rubOut, settle, takeCard, takeTool, toolPrice, travel, upToDate, VERSION, ways } from '../src/game/run';
 import { bareKit } from '../src/game/kit';
 import { play, endTurn } from '../src/game/fight';
 import { botRun, botTurn } from './bot';
@@ -158,4 +158,23 @@ test('starting somewhere else', () => {
   expect(travel(r, p)).toBe(true);
   expect([r.place, r.hp, r.before, r.stage.k as string]).toEqual([p, hp, 0, 'map']);
   expect(go(r, 0)).toBe(true);
+});
+test('a run remembers which card did the most, and how close it was', () => {
+  const r = newRun(3);
+  r.stage = { k: 'where', places: ['downtown'] };
+  travel(r, 'downtown');
+  go(r, ways(r)[0]);
+  const f = r.fight!, hp = () => f.foes.reduce((n, e) => n + e.hp + e.block, 0), was = hp();
+  const c = f.hand.find((h) => h.id === 'shot') ?? f.draw.find((h) => h.id === 'shot')!;
+  if (!f.hand.includes(c)) { f.draw = f.draw.filter((x) => x !== c); f.hand.push(c); }
+  play(f, c.uid, 0);
+  expect(f.did).toEqual({ [c.uid]: was - hp() });
+  expect(f.by).toBeUndefined();
+  f.you.hp = 1;
+  for (let n = 0; n < 30 && !f.over; n++) endTurn(f);
+  const left = f.foes.reduce((n, e) => n + e.hp, 0);
+  settle(r);
+  expect(best(r)).toEqual({ card: r.deck.find((x) => x.uid === c.uid), n: 6 });
+  expect(r.tally.left).toEqual([left, f.foes.length]);
+  expect(best(newRun(4))).toBeNull();
 });

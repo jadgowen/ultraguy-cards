@@ -131,5 +131,8 @@ blank, and a run is you deciding what goes on them.
 28. **TRYING TO BREAK IT.** 59,482 runs played at random by the rules, and 5,354 taps and keys on the real screens: nothing broke. A short go at it is a test now
     (`tests/fuzz.test.ts`). BOTH SIDES fits a phone.
 
+29. **HOW A RUN ENDS.** The card that did the most stands next to whoever got you (`did`, in fight.ts: what each card's had off them); tap it for both sides.
+    And it says how much life they'd left.
+
 ## Next, roughly in order
-29. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+30. Whatever playtesting turns up (`docs/playtest.md` has what to look for).

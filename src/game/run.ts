@@ -53,7 +53,7 @@ export interface Run {
   /** Second winds left. */
   wind: number;
   /** For the book. */
-  tally: { fights: number; minis: number; backs: number; bought: number; clean: number; blow: number; flips: number; /** The most stickers in one fight. */ stuck: number; /** Dares done. */ dares?: number; /** Who's been beaten, and how you were when it happened. */ bosses: Beaten[] };
+  tally: { fights: number; minis: number; backs: number; bought: number; clean: number; blow: number; flips: number; /** The most stickers in one fight. */ stuck: number; /** Dares done. */ dares?: number; /** What each card's had off them, by uid. */ did?: Record<number, number>; /** What they'd left between them, if they got you, and how many of them. */ left?: [number, number]; /** Who's been beaten, and how you were when it happened. */ bosses: Beaten[] };
   uid: number;
   /** What's happened to you. */
   seen: EventId[];
@@ -307,8 +307,9 @@ export function settle(r: Run): void {
   t.blow = Math.max(t.blow, f.blow);
   t.flips = Math.max(t.flips, f.most);
   t.stuck = Math.max(t.stuck, f.peeled);
+  for (const [uid, n] of Object.entries(f.did ?? {})) (t.did ??= {})[+uid] = (t.did[+uid] ?? 0) + n;
   if (f.over === 'won') { if (stop === 'miniboss') t.minis++; else if (stop === 'fight') t.fights++; else t.bosses.push({ boss: PLACES[r.place].boss, hp: r.hp, deck: r.deck.length, tools: r.tools.length, drawn: r.deck.filter((c) => c.back !== null).length, bought: t.bought }); if (!f.lost) t.clean++; }
-  if (f.over === 'lost') r.stage = { k: 'lost' };
+  if (f.over === 'lost') { r.stage = { k: 'lost' }; const up = f.foes.filter((e) => e.hp > 0); t.left = [up.reduce((n, e) => n + e.hp, 0), up.length]; }
   else if (stop === 'boss' && PLACES[r.place].act >= ACTS - (r.kit.desk ? 0 : 1)) r.stage = { k: 'won' };
   else {
     const from = stop === 'fight' ? 'fight' : 'miniboss';
@@ -320,6 +321,12 @@ export function settle(r: Run): void {
     if (dare && dare.how(f, true) === 'done') { r.bolts += dare.bolts; t.dares = (t.dares ?? 0) + 1; Object.assign(r.stage, { dared: dare.bolts }); }
     if (stop === 'miniboss' || (stop === 'fight' && (odd(r.kit, 'stuck') || roll(r.dice) < LEFT))) { const s = aSticker(r); Object.assign(r.stage, { sticker: s, ...(!gainSticker(r, s) && { spare: true }) }); }
   }
+}
+
+/** The card that did the most (of those you've still got), and how much. */
+export function best(r: Run): { card: Card; n: number } | null {
+  const did = r.tally.did ?? {}, [card] = [...r.deck].sort((a, b) => (did[b.uid] ?? 0) - (did[a.uid] ?? 0));
+  return card && did[card.uid] ? { card, n: did[card.uid] } : null;
 }
 
 /** Takes one of the cards on offer (null: leaves them). */

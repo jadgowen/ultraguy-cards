@@ -81,6 +81,9 @@ export interface Fight {
   plays: Partial<Record<CardId, number>>;
   most: number;
   blow: number;
+  /** Life (and SHIELD) each card's had off them, by uid; and the one that's at it now. */
+  did?: Record<number, number>;
+  by?: number;
   /** Life lost. */
   lost: number;
   /** What you've been dared to do; and what some of those go by: BLANKS played, and the most cards in a turn. */
@@ -163,11 +166,14 @@ function hurt(f: Fight, who: Who, n: number, through = false): void {
   if (to.hp <= 0) return;
   if (who !== 'you' && n > 0 && f.foes[who].mist) { f.foes[who].mist--; f.events.push({ t: 'miss', who, n: f.foes[who].mist, hp: to.hp }); return; }
   if (who === 'you' && (through || n > to.block) && n > 0 && !f.tally.dashed && using(f, 'clip')) { f.tally.dashed = true; return; }
-  const blocked = through ? 0 : Math.min(to.block, n), first = !f.lost;
+  const blocked = through ? 0 : Math.min(to.block, n), first = !f.lost, had = to.hp + to.block;
   to.block -= blocked;
   to.hp = Math.max(0, to.hp - (n - blocked));
   if (who === 'you' && n > blocked) { f.tally.hurt = true; f.lost += n - blocked; }
-  if (who !== 'you') f.blow = Math.max(f.blow, n);
+  if (who !== 'you') {
+    f.blow = Math.max(f.blow, n);
+    if (f.by !== undefined) (f.did ??= {})[f.by] = (f.did[f.by] ?? 0) + had - to.hp - to.block;
+  }
   f.events.push({ t: 'hit', who, n: n - blocked, blocked, hp: to.hp, block: to.block });
   if (to.hp > 0) { if (who === 'you' && n > blocked && first && using(f, 'puff')) shield(f, 'you', 10); return; }
   if (who === 'you' && f.wind) { f.wind--; to.hp = Math.max(1, Math.round(to.maxHp / 5)); f.events.push({ t: 'wind', hp: to.hp }); return; }
@@ -194,6 +200,13 @@ function spark(f: Fight, n: number): void { f.spark += n; f.events.push({ t: 'sp
 function shoot(f: Fight): void {
   for (let k = f.perks.turret; k > 0 && !f.over; k--) { f.events.push({ t: 'shot' }); hurt(f, pick(f.dice, alive(f)), TURRET + f.perks.oil); }
 }
+/** Whatever `go` does to them is this card's doing. */
+function doneBy(f: Fight, c: Held, go: () => void): void {
+  const was = f.by;
+  f.by = c.uid;
+  go();
+  if (was === undefined) delete f.by; else f.by = was;
+}
 function turnOver(f: Fight, c: Held): void {
   const was = facing(c), rear = c.over;
   c.over = !c.over;
@@ -203,10 +216,12 @@ function turnOver(f: Fight, c: Held): void {
   if (f.perks.spring) shield(f, 'you', f.perks.spring);
   if (f.perks.cling) spark(f, f.perks.cling);
   if (f.flips === 4 && !f.over && using(f, 'viewport')) drawCards(f, 2);
-  for (const fx of was.turned ?? []) {
-    if (f.over) return;
-    if (fx.k === 'dmg') for (const t of alive(f)) hurt(f, t, cardDamage(fx.n, f.you, f.foes[t], rear)); else effect(f, fx, 0, rear);
-  }
+  if (was.turned) doneBy(f, c, () => {
+    for (const fx of was.turned!) {
+      if (f.over) return;
+      if (fx.k === 'dmg') for (const t of alive(f)) hurt(f, t, cardDamage(fx.n, f.you, f.foes[t], rear)); else effect(f, fx, 0, rear);
+    }
+  });
 }
 /** It's DELETED, and whatever comes of that. */
 function cut(f: Fight, c: Held, t: 'cut' | 'cull' = 'cut'): void {
@@ -216,10 +231,12 @@ function cut(f: Fight, c: Held, t: 'cut' | 'cull' = 'cut'): void {
   f.events.push({ t, uid: c.uid });
   if (f.perks.scrap) shield(f, 'you', f.perks.scrap);
   if (f.perks.lens) for (const i of alive(f)) hurt(f, i, f.perks.lens);
-  for (const fx of side.gone ?? []) {
-    if (f.over) break;
-    if (fx.k === 'dmg') for (const i of alive(f)) hurt(f, i, cardDamage(fx.n, f.you, f.foes[i], c.over)); else effect(f, fx, 0, c.over);
-  }
+  if (side.gone) doneBy(f, c, () => {
+    for (const fx of side.gone!) {
+      if (f.over) break;
+      if (fx.k === 'dmg') for (const i of alive(f)) hurt(f, i, cardDamage(fx.n, f.you, f.foes[i], c.over)); else effect(f, fx, 0, c.over);
+    }
+  });
 }
 function drawCards(f: Fight, n: number): void {
   for (let i = 0; i < n && f.hand.length < HAND_MOST; i++) {
@@ -283,10 +300,12 @@ export function play(f: Fight, uid: number, at?: number): boolean {
   const sparked = side.kind === 'attack' ? f.spark : 0, spiky = side.kind !== 'attack' ? 0 : (side.fx.some((x) => x.k === 'dmg' && x.all) ? alive(f) : [at!]).reduce((n, t) => n + (f.foes[t]?.spikes ?? 0), 0);
   f.hand.splice(i, 1);
   const from = f.events.length;
-  for (let k = f.perks.encore && !f.tally.played ? 2 : 1; k > 0; k--) for (const fx of side.fx) {
-    if (f.over) break;
-    effect(f, fx, side.cost, c.over, at);
-  }
+  doneBy(f, c, () => {
+    for (let k = f.perks.encore && !f.tally.played ? 2 : 1; k > 0; k--) for (const fx of side.fx) {
+      if (f.over) break;
+      effect(f, fx, side.cost, c.over, at);
+    }
+  });
   // (If all it did was miss, the SPARK's still there)
   if (f.events.slice(from).some((e) => e.t === 'hit' && e.who !== 'you')) f.spark -= f.perks.hum ? Math.ceil(sparked / 2) : sparked;
   if (spiky && !f.over) hurt(f, 'you', spiky);

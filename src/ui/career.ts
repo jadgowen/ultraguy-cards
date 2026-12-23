@@ -11,12 +11,12 @@ import { BOARD, BOARD_IDS, FOLK, FOLK_IDS, type FolkId, LAYERS } from '../game/k
 import { PAGES } from '../game/pages';
 import { EVERYBODY, PLACES } from '../game/places';
 import { moveWords } from '../game/words';
-import { type Run, nodeAt, rowOf, seenOff } from '../game/run';
+import { type Run, best, nodeAt, rowOf, seenOff } from '../game/run';
 import { TOOLS, TOOL_IDS } from '../game/tools';
 import { icon, portrait } from './art';
 import { marked, meanings, sideEl } from './cardView';
 import { button, el } from './dom';
-import { overlay, showCards, standing, stopName, toolEl } from './screens';
+import { bothSides, overlay, showCards, standing, stopName, toolEl } from './screens';
 import { sfx } from './sound';
 import { carryIn, carryOut } from '../save';
 
@@ -211,7 +211,9 @@ export function ending(r: Run, c: Career, got: Receipt, stars: readonly NewStar[
   const st = r.stage, won = st.k === 'won', desk = r.place === 'desk', quit = st.k === 'lost' && st.quit, s = el('div', `screen ending ${seenOff(r) ? 'won' : 'lost'}`), at = nodeAt(r), can = affordable(c);
   const drawn = r.deck.filter((x) => x.back !== null).length, list = el('div', 'list');
   if (can) list.append(button(`THE DRAWING BOARD <small>${can} ${can === 1 ? 'thing' : 'things'} you could draw</small>`, 'main', toBoard));
-  list.append(button('GO AGAIN', can ? 'plain' : 'main', again), button('SEE YOUR DECK', 'plain', () => showCards('YOUR DECK', r.deck)), button('TITLE', 'plain', home));
+  const two = el('div', 'pair');
+  two.append(button('YOUR DECK', 'plain', () => showCards('YOUR DECK', r.deck)), button('TITLE', 'plain', home));
+  list.append(button('GO AGAIN', can ? 'plain' : 'main', again), two);
   const { day } = r.kit;
   if (day) {
     const b = button('COPY YOUR SCORE', 'plain', () => {
@@ -219,9 +221,17 @@ export function ending(r: Run, c: Career, got: Receipt, stars: readonly NewStar[
     });
     list.append(b);
   }
+  const top = best(r), left = r.tally.left, who = standing(!won && !quit && at?.foes[0] ? ENEMIES[at.foes[0]].art : r.kit.hero), last = el('div', 'last');
+  last.append(who);
+  if (top) {
+    const b = button('', 'hardest', () => bothSides(top.card));
+    b.setAttribute('aria-label', `${frontOf(top.card).name} did the most: ${top.n} damage. See both sides`);
+    b.append(sideEl(frontOf(top.card), `front r-${CARDS[top.card.id].rarity}${top.card.fine ? ' fine' : ''}`), el('p', '', `DID THE MOST<b>${top.n} damage</b>`));
+    last.append(b);
+  }
   const paid = el('div', 'receipt', `${got.lines.map((l, i) => `<div style="--i:${i}"><span>${l.label}</span>${inkOf(l.ink)}</div>`).join('')}`
     + `${got.notes.map((n, i) => `<div class="noted" style="--i:${got.lines.length + i}"><span>✓ ${NOTES[n].name}</span>${inkOf(NOTES[n].ink)}</div>`).join('')}<div class="sum"><span>INK</span>${inkOf(got.total)}</div>`);
-  s.append(el('div', 'city'), standing(!won && !quit && at?.foes[0] ? ENEMIES[at.foes[0]].art : r.kit.hero), el('div', 'head', `<h2>${won ? PLACES[r.place].down : desk ? PLACES.behind.down : quit ? 'ANOTHER TIME' : 'TURNED OVER'}</h2><p>${won && desk ? 'You turned it over, and there was a back on it, and it was yours. So that’s all of it, front and back. The lamp’s still on. You’ve left it on, in case.' : desk ? 'That was a win before you went through the door, and it still is. The page isn’t finished yet, that’s all.' : won && r.kit.hero === 'cull' ? 'It looked at you. You looked at it. Neither of you had ever been seen by somebody who knew what it was like. Then you both went and finished the backs of things.' : won ? 'It was a camera, all along. Nobody had ever looked back at it before. Then everybody went home, and finished the backs of things.' : quit ? 'You put it down for now. What you did still counts.' : `${stopName(at!)} got you, at stop ${rowOf(r) + 1} of ${r.map.length}, ${PLACES[r.place].name}.`}</p>`
+  s.append(el('div', 'city'), last, el('div', 'head', `<h2>${won ? PLACES[r.place].down : desk ? PLACES.behind.down : quit ? 'ANOTHER TIME' : 'TURNED OVER'}</h2><p>${won && desk ? 'You turned it over, and there was a back on it, and it was yours. So that’s all of it, front and back. The lamp’s still on. You’ve left it on, in case.' : desk ? 'That was a win before you went through the door, and it still is. The page isn’t finished yet, that’s all.' : won && r.kit.hero === 'cull' ? 'It looked at you. You looked at it. Neither of you had ever been seen by somebody who knew what it was like. Then you both went and finished the backs of things.' : won ? 'It was a camera, all along. Nobody had ever looked back at it before. Then everybody went home, and finished the backs of things.' : quit ? 'You put it down for now. What you did still counts.' : `${stopName(at!)} got you, at stop ${rowOf(r) + 1} of ${r.map.length}, ${PLACES[r.place].name}.${left ? ` ${left[1] > 1 ? 'They' : 'It'} had ${left[0]} life left${left[1] > 1 ? ' between them' : ''}.` : ''}`}</p>`
     + `${day ? `<p class="opened">SCORE ${score(r)}${score(r) >= (c.days[day] ?? 0) ? ': YOUR BEST TODAY' : `. Your best today’s ${c.days[day]}`}</p>` : ''}<p class="note">${r.kit.layer ? `Layer ${r.kit.layer}. ` : ''}${r.deck.length} cards, ${drawn} ${drawn === 1 ? 'back' : 'backs'} drawn, ${r.tools.length} ${r.tools.length === 1 ? 'tool' : 'tools'}.</p>${c.pages >= PAGES.length && got.pages[1] ? '<p class="opened">THAT’S EVERY PAGE. Next time you beat CULL, look behind it.</p>' : ''}${got.opened ? `<p class="opened">LAYER ${got.opened} IS OPEN: ${LAYERS[got.opened - 1]}</p>` : ''}${got.heroes.map((h) => `<p class="opened">${HEROES[h].name} CAN GO INSTEAD NOW: pick who on the title. ${HEROES[h].gift}</p>`).join('')}${starLines(stars)}`), ...(got.pages[1] ? [el('p', 'note found', got.pages[1] === 1 ? 'You found a page of somebody’s notebook:' : 'You found some pages of somebody’s notebook:'), pageList(got.pages[0], got.pages[0] + got.pages[1])] : []), paid, list);
   return s;
 }
