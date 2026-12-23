@@ -2,6 +2,7 @@
 // notes, layers. All of it can be seen, none of it's luck, and there's an end to it. Pure.
 import { CARDS, CARD_IDS, type CardId } from './cards';
 import type { Fight } from './fight';
+import { score } from './daily';
 import { HERO_IDS, SECOND_COST, type HeroId } from './heroes';
 import { BOARD, BOARD_IDS, type BoardId, FOLK_COSTS, FOLK_IDS, type FolkId, type Kit, LAYERS, bareKit } from './kit';
 import { type Beaten, type Run, stops } from './run';
@@ -28,13 +29,15 @@ export interface Career {
   layer: number;
   /** The deepest you've won at (-1: never). */
   deepest: number;
+  /** Your best at each run of the day you've had a go at. */
+  days: Record<string, number>;
   runs: number;
   wins: number;
   /** The furthest stop you've got to. */
   best: number;
 }
 export function newCareer(): Career {
-  return { version: 1, ink: 0, inkEver: 0, board: bareKit().board, folk: [], plays: {}, notes: [], seen: [], hero: 'ultraguy', seconds: [], second: [], open: 0, layer: 0, deepest: -1, runs: 0, wins: 0, best: 0 };
+  return { version: 1, ink: 0, inkEver: 0, board: bareKit().board, folk: [], plays: {}, notes: [], seen: [], hero: 'ultraguy', seconds: [], second: [], open: 0, layer: 0, deepest: -1, days: {}, runs: 0, wins: 0, best: 0 };
 }
 /** Whoever was playing before there was a book hasn't been playing for nothing. */
 export function fromBefore(runs: number, wins: number, best: number): Career {
@@ -137,6 +140,8 @@ const N = {
   folk: { name: 'FULL HOUSE', text: 'Bring everybody home.', ink: 30, done: (_r, c) => c.folk.length === FOLK_IDS.length },
   stars: { name: 'BY HEART', text: 'Ten cards with three stars.', ink: 30, done: (_r, c) => CARD_IDS.filter((id) => starsOf(c, id) === STARS.length).length >= 10 },
   events: { name: 'IT TAKES ALL SORTS', text: 'See everything that can happen on the way.', ink: 60, done: (_r, c) => c.seen.length === EVENT_IDS.length },
+  day: { name: 'ONE OF THOSE DAYS', text: 'Beat a lieutenant in a run of the day.', ink: 20, done: (r) => !!r.kit.day && beat(r) },
+  week: { name: 'REGULAR', text: 'Have a go at seven different runs of the day.', ink: 60, done: (_r, c) => Object.keys(c.days).length >= 7 },
   five: { name: 'HALFWAY DOWN', text: 'Win on layer 5.', ink: 40, done: (r) => won(r) && r.kit.layer >= 5 },
   ten: { name: 'A LONG WAY DOWN', text: 'Win on layer 10.', ink: 100, done: (r) => won(r) && r.kit.layer >= 10 },
   bottom: { name: 'THE BOTTOM', text: `Win on layer ${LAYERS.length}.`, ink: 200, done: (r) => won(r) && r.kit.layer >= LAYERS.length },
@@ -158,8 +163,12 @@ export function endRun(c: Career, r: Run): Receipt {
   for (const e of r.seen) if (!c.seen.includes(e)) c.seen.push(e);
   c.best = Math.max(c.best, stops(r));
   let opened: number | null = null;
+  const { day } = r.kit;
+  if (day && t.fights) c.days[day] = Math.max(c.days[day] ?? 0, score(r));
   if (won(r)) {
     c.wins++;
+  }
+  if (won(r) && !day) {
     c.deepest = Math.max(c.deepest, r.kit.layer);
     if (r.kit.layer === c.open && c.open < LAYERS.length) opened = ++c.open;
   }

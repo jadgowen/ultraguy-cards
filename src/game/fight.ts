@@ -82,12 +82,12 @@ export interface Fight {
   events: FightEvent[];
 }
 
-export interface Harder { life: number; power: number; bigPower: number; bigLife?: number }
+export interface Harder { life: number; power: number; bigPower: number; bigLife?: number; /** (Odd rules) */ mist?: number; energy?: number }
 const fighter = (hp: number, maxHp: number): Fighter => ({ hp, maxHp, block: 0, open: 0, dazed: 0, power: 0 });
 
 export function startFight(deck: readonly Card[], hp: number, maxHp: number, foes: readonly EnemyId[], dice: Dice, tools: readonly ToolId[] = [], harder: Harder = { life: 1, power: 0, bigPower: 0 }, hero: HeroId = 'ultraguy'): Fight {
   const f: Fight = {
-    dice, hero, spark: 0, wind: 0, you: fighter(hp, maxHp), foes: [], perks: { ...Object.fromEntries(PERKS.map((p) => [p, 0])) as Record<Perk, number>, turret: HEROES[hero].turrets }, energy: 0, turn: 0, flips: 0, scramble: 0, pin: 0, smudge: 0, drain: 0, junk: 0, harder: { life: harder.life, power: harder.power, bigPower: harder.bigPower, bigLife: harder.bigLife },
+    dice, hero, spark: 0, wind: 0, you: fighter(hp, maxHp), foes: [], perks: { ...Object.fromEntries(PERKS.map((p) => [p, 0])) as Record<Perk, number>, turret: HEROES[hero].turrets }, energy: 0, turn: 0, flips: 0, scramble: 0, pin: 0, smudge: 0, drain: 0, junk: 0, harder: { life: harder.life, power: harder.power, bigPower: harder.bigPower, bigLife: harder.bigLife, mist: harder.mist, energy: harder.energy },
     hand: [], draw: shuffled(dice, deck.map((c) => ({ ...c, over: false, ...(tools.includes('stamp') && { pad: (c.pad ?? 0) + 2 }) }))), discard: [], erased: [], choosing: 0, over: null, events: [],
     tools: [...tools], tally: { attacks: 0, played: 0, hurt: false, dashed: false, skills: 0, blanks: 0, empty: false }, plays: {}, most: 0, blow: 0, lost: 0,
   };
@@ -100,7 +100,7 @@ export function startFight(deck: readonly Card[], hp: number, maxHp: number, foe
 }
 function join(f: Fight, id: EnemyId): void {
   const d = ENEMIES[id], [lo, hi] = d.hp, life = Math.round((lo + below(f.dice, hi - lo + 1)) * (f.harder.life + (d.big ? f.harder.bigLife ?? 0 : 0)));
-  f.foes.push({ ...fighter(life, life), power: f.harder.power + (d.big ? f.harder.bigPower : 0), id, turn: 0, move: d.next(0, 1, f.dice, null), guard: d.guard ?? null, spikes: d.spikes ?? 0, mist: 0 });
+  f.foes.push({ ...fighter(life, life), power: f.harder.power + (d.big ? f.harder.bigPower : 0), id, turn: 0, move: d.next(0, 1, f.dice, null), guard: d.guard ?? null, spikes: d.spikes ?? 0, mist: f.harder.mist ?? 0 });
 }
 /** Whether you've got it; and if so, it's doing its thing. */
 function using(f: Fight, id: ToolId): boolean {
@@ -211,7 +211,7 @@ function beginTurn(f: Fight): void {
   f.flips = 0;
   f.tally.played = f.tally.blanks = 0;
   const left = f.energy;
-  f.energy = ENERGY;
+  f.energy = ENERGY + (f.harder.energy ?? 0);
   f.you.block = 0;
   f.events.push({ t: 'turn' });
   if (f.drain) { f.energy = Math.max(1, f.energy - f.drain); f.events.push({ t: 'drain', n: f.drain }); f.drain = 0; }

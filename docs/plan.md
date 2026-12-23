@@ -61,5 +61,9 @@ blank, and a run is you deciding what goes on them.
    Act 2 has THE TURNING FORTRESS (NORMAL) and CONTINUITY (SPLINE) too. You're always offered two. MESH, SKYBOX and VANTAGE turn up
    behind the world. New tricks: MIST (each one's a hit that misses), and things that mend.
 
+11. **The run of the day.** The date decides who you are, where it goes, and two odd rules out of eight (`src/game/twists.ts`). It's the
+   same for everybody, with half the board and everybody home. It keeps your best score, pays ink, and doesn't count for layers.
+   The bot wins about half of them.
+
 ## Next, roughly in order
-11. A run of the day.
+12. Whatever playtesting turns up.

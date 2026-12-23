@@ -91,7 +91,7 @@ export function menu(leave: () => void, abandon: (() => void) | null): void {
   }, 'BACK TO IT');
 }
 
-export interface Doors { start(): void; resume(): void; board(): void; book(): void }
+export interface Doors { start(): void; resume(): void; today: (() => void) | null; board(): void; book(): void }
 /** `picker`: how deep to go, once there's a choice; `ink` and `can`: what you've got, and how much of the board it'd buy. */
 export function title(saved: Run | null, go: Doors, ink: string, can: number, done: number, pickers: HTMLElement[], hero: HeroId): HTMLElement {
   const s = el('div', 'screen title');
@@ -104,6 +104,7 @@ export function title(saved: Run | null, go: Doors, ink: string, can: number, do
     go.start();
   });
   list.append(begin);
+  if (go.today) list.append(button('THE RUN OF THE DAY', 'plain', go.today));
   list.append(...pickers);
   const two = el('div', 'pair'), pair = el('div', 'pair');
   two.append(button(`DRAWING BOARD <small>${ink}${can ? ` <b class="can-buy">${can} to draw</b>` : ''}</small>`, 'plain', go.board), button(`THE BOOK <small>${Math.floor(done * 100)}% finished</small>`, 'plain', go.book));

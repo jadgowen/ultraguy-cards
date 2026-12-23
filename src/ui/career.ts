@@ -2,6 +2,9 @@
 import { BACKS, BACK_IDS, CARDS, CARD_IDS, type CardId, backFrom, frontOf } from '../game/cards';
 import { type Career, NOTES, NOTE_IDS, type NewStar, type Receipt, STARS, affordable, bringHome, canBe, drawUp, heroOf, swapDeck, finished, folkCost, known, rankCost, starsOf, upgrade } from '../game/career';
 import { EVENTS, EVENT_IDS } from '../game/events';
+import { deckOf, score } from '../game/daily';
+import type { Kit } from '../game/kit';
+import { TWISTS } from '../game/twists';
 import { HEROES, HERO_IDS, type HeroId, SECOND_COST } from '../game/heroes';
 import { ENEMIES } from '../game/enemies';
 import { BOARD, BOARD_IDS, FOLK, FOLK_IDS, type FolkId, LAYERS } from '../game/kit';
@@ -73,7 +76,7 @@ function visit(c: Career, f: FolkId, changed: () => void): void {
 
 export function book(c: Career, leave: () => void): HTMLElement {
   const s = el('div', 'screen board'), done = finished(c);
-  s.append(el('div', 'head', `<h2>THE BOOK</h2><p>${done >= 1 ? 'Finished. Every page, front and back.' : `${Math.floor(done * 100)}% finished.`}</p><div class="progress"><i style="width:${done * 100}%"></i></div><p class="note">${c.runs} ${c.runs === 1 ? 'run' : 'runs'}, ${c.wins} won. Furthest: stop ${c.best}.${c.deepest > 0 ? ` Deepest win: layer ${c.deepest}.` : ''}</p>`));
+  s.append(el('div', 'head', `<h2>THE BOOK</h2><p>${done >= 1 ? 'Finished. Every page, front and back.' : `${Math.floor(done * 100)}% finished.`}</p><div class="progress"><i style="width:${done * 100}%"></i></div><p class="note">${c.runs} ${c.runs === 1 ? 'run' : 'runs'}, ${c.wins} won.${Object.keys(c.days).length ? ` Runs of the day: ${Object.keys(c.days).length}.` : ''} Furthest: stop ${c.best}.${c.deepest > 0 ? ` Deepest win: layer ${c.deepest}.` : ''}</p>`));
   const notes = el('div', 'notes');
   for (const n of NOTE_IDS) { const got = c.notes.includes(n); notes.append(el('div', `note-page${got ? ' got' : ''}`, `<b>${got ? '✓ ' : ''}${NOTES[n].name}</b><span>${NOTES[n].text}</span>${got ? '' : inkOf(NOTES[n].ink)}`)); }
   const sights = el('div', 'notes');
@@ -110,6 +113,18 @@ export function heroPicker(c: Career, changed: () => void): HTMLElement {
   if (c.seconds.includes(h)) p.append(button(`${c.second.includes(h) ? HEROES[h].second.name : 'THE FIRST DECK'} <small>tap for ${c.second.includes(h) ? 'the first deck' : HEROES[h].second.name}</small>`, 'plain', () => { swapDeck(c, h); sfx('whoosh', 0.5); changed(); }));
   return p;
 }
+/** `2026-12-23`, as anybody'd say it. */
+export const said = (day: string): string => new Date(`${day}T12:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
+/** What today's is, before you set out on it. */
+export function today(c: Career, k: Kit, saved: boolean, begin: () => void): void {
+  overlay('THE RUN OF THE DAY', (box, shut) => {
+    const best = c.days[k.day!];
+    box.append(el('p', 'note', `${said(k.day!)}. The same for everybody, whatever they’ve got. It doesn’t count for layers, but it pays.`), standing(k.hero), el('p', '', `<b>${HEROES[k.hero].name}</b>, with ${deckOf(k)}`),
+      ...k.twists!.map((t) => el('div', 'tool', `<div><h4>${TWISTS[t].name}</h4><p>${marked(TWISTS[t].text)}</p></div>`)), el('p', 'note', best ? `Your best today: <b>${best}</b>` : 'You’ve not had a go at it yet.'));
+    if (saved) box.append(el('p', 'note', 'You’re in the middle of a run. This’d be instead of it.'));
+    box.append(button(saved ? 'LOSE THAT ONE, AND START' : 'START', 'main', () => { shut(); begin(); }));
+  }, 'BACK');
+}
 /** How deep to go. */
 export function layerPicker(c: Career, changed: () => void): HTMLElement {
   const p = el('div', 'layer'), set = (n: number) => () => { c.layer = n; sfx('select', 0.5); changed(); };
@@ -129,9 +144,16 @@ export function ending(r: Run, c: Career, got: Receipt, stars: readonly NewStar[
   const drawn = r.deck.filter((x) => x.back !== null).length, list = el('div', 'list');
   if (can) list.append(button(`THE DRAWING BOARD <small>${can} ${can === 1 ? 'thing' : 'things'} you could draw</small>`, 'main', toBoard));
   list.append(button('GO AGAIN', can ? 'plain' : 'main', again), button('SEE YOUR DECK', 'plain', () => showCards('YOUR DECK', r.deck)), button('TITLE', 'plain', home));
+  const { day } = r.kit;
+  if (day) {
+    const b = button('COPY YOUR SCORE', 'plain', () => {
+      void navigator.clipboard.writeText(`ULTRAGUY: DOUBLE SIDED, ${said(day)}. ${HEROES[r.kit.hero].name}: ${score(r)}${won ? ', all the way' : `, as far as ${PLACES[r.place].name}`}. ${location.origin}${location.pathname}`).then(() => { b.textContent = 'COPIED'; }, () => { b.textContent = 'COULDN’T COPY IT'; });
+    });
+    list.append(b);
+  }
   const paid = el('div', 'receipt', `${got.lines.map((l, i) => `<div style="--i:${i}"><span>${l.label}</span>${inkOf(l.ink)}</div>`).join('')}`
     + `${got.notes.map((n, i) => `<div class="noted" style="--i:${got.lines.length + i}"><span>✓ ${NOTES[n].name}</span>${inkOf(NOTES[n].ink)}</div>`).join('')}<div class="sum"><span>INK</span>${inkOf(got.total)}</div>`);
   s.append(el('div', 'city'), standing(!won && !quit && at?.foes[0] ? ENEMIES[at.foes[0]].art : r.kit.hero), el('div', 'head', `<h2>${won ? PLACES[r.place].down : quit ? 'ANOTHER TIME' : 'TURNED OVER'}</h2><p>${won ? 'It was a camera, all along. Nobody had ever looked back at it before. Then everybody went home, and finished the backs of things.' : quit ? 'You put it down for now. What you did still counts.' : `${stopName(at!)} got you, at stop ${rowOf(r) + 1} of ${r.map.length}, ${PLACES[r.place].name}.`}</p>`
-    + `<p class="note">${r.kit.layer ? `Layer ${r.kit.layer}. ` : ''}${r.deck.length} cards, ${drawn} backs drawn, ${r.tools.length} ${r.tools.length === 1 ? 'tool' : 'tools'}.</p>${got.opened ? `<p class="opened">LAYER ${got.opened} IS OPEN: ${LAYERS[got.opened - 1]}</p>` : ''}${got.heroes.map((h) => `<p class="opened">${HEROES[h].name} CAN GO INSTEAD NOW: pick who on the title. ${HEROES[h].gift}</p>`).join('')}${starLines(stars)}`), paid, list);
+    + `${day ? `<p class="opened">SCORE ${score(r)}${score(r) >= (c.days[day] ?? 0) ? ': YOUR BEST TODAY' : `. Your best today’s ${c.days[day]}`}</p>` : ''}<p class="note">${r.kit.layer ? `Layer ${r.kit.layer}. ` : ''}${r.deck.length} cards, ${drawn} ${drawn === 1 ? 'back' : 'backs'} drawn, ${r.tools.length} ${r.tools.length === 1 ? 'tool' : 'tools'}.</p>${got.opened ? `<p class="opened">LAYER ${got.opened} IS OPEN: ${LAYERS[got.opened - 1]}</p>` : ''}${got.heroes.map((h) => `<p class="opened">${HEROES[h].name} CAN GO INSTEAD NOW: pick who on the title. ${HEROES[h].gift}</p>`).join('')}${starLines(stars)}`), paid, list);
   return s;
 }

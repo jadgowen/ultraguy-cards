@@ -6,7 +6,8 @@ import { HEROES } from './heroes';
 import { type Kit, bareKit, hard } from './kit';
 import type { EnemyId } from './enemies';
 import { ACTS, PLACES, type PlaceId, placesIn } from './places';
-import { type Fight, startFight } from './fight';
+import { type Fight, type Harder, startFight } from './fight';
+import type { TwistId } from './twists';
 import { type Dice, below, pick, roll, shuffled } from './rng';
 import { TOOLS, TOOL_IDS, type ToolId } from './tools';
 
@@ -106,7 +107,16 @@ export function travel(r: Run, to: PlaceId): boolean {
 /** How many stops you've got to, all told. */
 export const stops = (r: Run): number => r.before + r.path.length;
 
-export const makeCard = (r: Pick<Run, 'kit'>, uid: number, id: CardId): Card => ({ uid, id, back: null, ...(r.kit.fine.includes(id) && { fine: true as const }), ...(r.kit.board.pencil && { pad: r.kit.board.pencil }) });
+const odd = (k: Kit, t: TwistId): boolean => !!k.twists?.includes(t);
+export function makeCard(r: Pick<Run, 'kit'>, uid: number, id: CardId): Card {
+  const pad = r.kit.board.pencil + (odd(r.kit, 'soft') ? 3 : 0);
+  return { uid, id, back: null, ...(r.kit.fine.includes(id) && { fine: true as const }), ...(pad && { pad }) };
+}
+/** How hard everybody is, odd rules and all. */
+function against(k: Kit): Harder {
+  const h = hard(k.layer);
+  return { life: h.life * (odd(k, 'strong') ? 1.33 : 1) * (odd(k, 'glass') ? 0.75 : 1), power: h.power + (odd(k, 'glass') ? 2 : 0), bigPower: h.bigPower, bigLife: h.bigLife, mist: odd(k, 'mist') ? 1 : 0, energy: odd(k, 'strong') ? 1 : 0 };
+}
 const noTally = (): Run['tally'] => ({ fights: 0, minis: 0, backs: 0, bought: 0, clean: 0, blow: 0, flips: 0, bosses: [] });
 /** Not everybody starts DOWNTOWN: two to choose from. */
 const whereFirst = (r: Run): Stage => ({ k: 'where', places: shuffled(r.dice, placesIn(0)).slice(0, 2) });
@@ -116,9 +126,12 @@ export function newRun(seed: number, kit: Kit = bareKit()): Run {
     version: VERSION, dice, hp: life - hard(kit.layer).down, maxHp: life, deck: deck.map((id, i) => makeCard({ kit }, i + 1, id)), uid: deck.length + 1, bolts: b.pocket * 15, tools: [],
     kit, looks: b.look, wind: b.wind, tally: noTally(), place: 'downtown', before: 0, seen: [], map, path: [], stage: { k: 'map' }, fight: null,
   };
+  if (odd(kit, 'rich')) r.bolts = 150;
+  if (odd(kit, 'mixed')) { const some = shuffled(dice, cardPool(r).filter((c) => CARDS[c].rarity === 'common' || CARDS[c].rarity === 'uncommon')); r.deck = [...some.slice(0, 11), 'turn' as const].map((id) => makeCard(r, r.uid++, id)); }
+  if (odd(kit, 'tools')) for (const t of offerTools(r, 3)) gainTool(r, t);
   // The head start: an ordinary back each, on different sorts of card if it can
   const plain = BACK_IDS.filter((x) => backRarity(x) === 'common' && !backFrom(x) && !backHero(x));
-  for (const c of shuffled(dice, r.deck.filter((x) => x.id !== 'turn')).slice(0, b.head)) c.back = pick(dice, plain);
+  for (const c of shuffled(dice, r.deck.filter((x) => x.id !== 'turn')).slice(0, odd(kit, 'backs') ? 99 : b.head)) if (canDraw(c, 'jab')) c.back = pick(dice, plain);
   for (let i = 0; i < hard(kit.layer).glitch; i++) r.deck.push({ uid: r.uid++, id: 'glitch', back: null });
   if (kit.roam) r.stage = whereFirst(r);
   if (b.toolbox) r.stage = { k: 'start', tools: offerTools(r, b.toolbox + 1) };
@@ -143,7 +156,7 @@ export function go(r: Run, i: number): boolean {
   else if (n.stop === 'shop') r.stage = stock(r);
   else {
     r.stage = { k: 'fight' };
-    r.fight = startFight(r.deck, r.hp, r.maxHp, n.foes, r.dice, r.tools, hard(r.kit.layer), r.kit.hero);
+    r.fight = startFight(r.deck, r.hp, r.maxHp, n.foes, r.dice, r.tools, against(r.kit), r.kit.hero);
     r.fight.wind = r.wind;
     r.dice = r.fight.dice;
   }
@@ -291,7 +304,7 @@ export function moveOn(r: Run): void {
   r.stage = { k: 'where', places: there };
   if (there.length === 1) travel(r, there[0]);
 }
-export const orange = (r: Run): number => Math.min(r.maxHp - r.hp, Math.round(r.maxHp * (REST + r.kit.board.orchard * 0.08 - hard(r.kit.layer).orange) + 1e-9));
+export const orange = (r: Run): number => Math.min(r.maxHp - r.hp, Math.round(r.maxHp * (REST + r.kit.board.orchard * 0.08 - hard(r.kit.layer).orange) * (odd(r.kit, 'rich') ? 0.5 : 1) + 1e-9));
 /** STAY A WHILE: a third of one, on the way out. */
 function picnic(r: Run): void { if (r.kit.board.picnic) r.hp += Math.round(orange(r) / 3); }
 export function eat(r: Run): boolean {

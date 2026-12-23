@@ -1,12 +1,13 @@
 import './style.css';
 import { type NewStar, affordable, endRun, finished, kitOf, learn } from './game/career';
+import { dayOf, kitFor, seedOf } from './game/daily';
 import type { EnemyId } from './game/enemies';
 import { startFight } from './game/fight';
 import { PLACES, type PlaceId } from './game/places';
 import { type Run, newRun, nodeAt, settle, travel } from './game/run';
 import { career, dropRun, loadRun, saveCareer, saveRun } from './save';
 import { Battle } from './ui/battle';
-import { board, book, ending, heroPicker, inkOf, layerPicker, starLines } from './ui/career';
+import { board, book, ending, heroPicker, inkOf, layerPicker, starLines, today } from './ui/career';
 import { button, el } from './ui/dom';
 import { bolts, event, map, menu, rest, reward, shop, showCards, title, toolBar, toolbox, where } from './ui/screens';
 import { start, tune } from './ui/sound';
@@ -34,7 +35,7 @@ function home(): void {
   run = null;
   tune('title');
   const again = () => { saveCareer(); home(); };
-  put('title', title(loadRun(), { start: begin, resume: () => { start(); run = loadRun(); show(); }, board: toBoard, book: toBook }, inkOf(career.ink), affordable(career), finished(career),
+  put('title', title(loadRun(), { start: () => begin(), resume: () => { start(); run = loadRun(); show(); }, board: toBoard, book: toBook, today: career.runs ? () => { const k = kitFor(dayOf(new Date())); today(career, k, !!loadRun(), () => begin(k)); } : null }, inkOf(career.ink), affordable(career), finished(career),
     [...(career.runs ? [heroPicker(career, again)] : []), ...(career.open ? [layerPicker(career, again)] : [])], kitOf(career).hero), at);
 }
 function toBoard(): void {
@@ -46,10 +47,10 @@ function toBook(): void {
   clear();
   put('book', book(career, home));
 }
-function begin(): void {
+function begin(kit = kitOf(career)): void {
   start();
   learnt = [];
-  run = newRun((Math.random() * 2 ** 31) | 0, kitOf(career));
+  run = newRun(kit.day ? seedOf(kit.day) : (Math.random() * 2 ** 31) | 0, kit);
   career.runs++;
   saveCareer();
   show();
@@ -71,7 +72,7 @@ function show(): void {
     clear();
     tune(st.k === 'won' ? 'jingle_victory' : 'title');
     run = null;
-    put('ending', ending(r, career, got, learnt, begin, toBoard, home));
+    put('ending', ending(r, career, got, learnt, () => begin(r.kit.day ? r.kit : undefined), toBoard, home));
     return;
   }
   saveRun(r);
