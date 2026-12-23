@@ -19,11 +19,11 @@ function worth(f: Fight): number {
   for (const i of alive(f)) {
     const e = f.foes[i];
     for (const a of moveOf(e).acts) if (a.k === 'hit') coming += damage(a.n, e, f.you) * (a.times ?? 1);
-    foes += e.hp + e.block * 0.5 + 9 + (e.mist ?? 0) * 5 - e.open * 4 + (ENEMIES[e.id].leaves?.length ?? 0) * 24;
+    foes += e.hp + e.block * 0.5 + 9 + (e.mist ?? 0) * 5 - e.open * 4 + (ENEMIES[e.id].leaves?.length ?? 0) * (f.turn < 12 ? 24 : f.turn < 25 ? 70 : 200); // (or it'd put off splitting one in two for ever)
   }
   const through = Math.max(0, coming - f.you.block);
   const left = f.hand.filter((c) => facing(c).kind !== 'blank').length, cull = alive(f).reduce((n, i) => n + moveOf(f.foes[i]).acts.reduce((k, a) => k + (a.k === 'cull' ? a.n : 0), 0), 0);
-  return f.you.hp * 1.3 - Math.min(left, cull) * 3 - through * 1.3 - foes + (through >= f.you.hp ? -500 : 0) + f.you.power * 8 + f.perks.aegis * 5 + f.perks.spring * 9 + f.perks.sketch * 3 + f.perks.rope * 14 + (f.perks.turret * (3 + f.perks.oil) + f.perks.line * 8 + f.perks.plate * f.perks.turret * 1.3 + f.perks.dynamo * 3 + f.perks.cling * 7 + f.perks.hum * 7 + f.perks.encore * 11 + f.perks.form * 20 + f.spark) * 1.1 + f.perks.oil * 3 + f.perks.scrap * 3 + f.perks.lens * 3.5 + (f.hero === 'cull' ? f.erased.length * 1.2 : 0) + f.hand.length * 0.6
+  return f.you.hp * 1.3 - Math.min(left, cull) * 3 - through * 1.3 - foes + (through >= f.you.hp && f.turn < 25 ? -500 : 0) + f.you.power * 8 + f.perks.aegis * 5 + f.perks.spring * 9 + f.perks.sketch * 3 + f.perks.rope * 14 + (f.perks.turret * (3 + f.perks.oil) + f.perks.line * 8 + f.perks.plate * f.perks.turret * 1.3 + f.perks.dynamo * 3 + f.perks.cling * 7 + f.perks.hum * 7 + f.perks.encore * 11 + f.perks.form * 20 + f.spark) * 1.1 + f.perks.oil * 3 + f.perks.scrap * 3 + f.perks.lens * 3.5 + (f.hero === 'cull' ? f.erased.length * 1.2 : 0) + f.hand.length * 0.6
     + f.energy * 0.5 + [...f.hand, ...f.discard].filter((c) => facing(c).kind !== 'blank').length * 0.7;
 }
 

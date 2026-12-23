@@ -28,6 +28,9 @@ const add = (r: Run, id: Card['id'], back: BackId | null = null) => { r.deck.pus
 const remove = (r: Run, c: Card) => { r.deck = r.deck.filter((x) => x !== c); };
 const draw = (r: Run, c: Card, b: BackId) => { c.back = b; r.tally.backs++; };
 const aTool = (r: Run) => { const [t] = offerTools(r, 1); if (!t) { r.bolts += 60; return '60 bolts'; } gainTool(r, t); return TOOLS[t].name; };
+/** The ones that do something for the front. */
+const helpful = (r: Run, on: Card) => backPool(r).filter((b): b is Exclude<BackId, 'trace'> => b !== 'trace' && !!BACKS[b].side.lends && BACKS[b].rarity !== 'rare' && canDraw(on, b));
+const blanks = (r: Run) => r.deck.filter((c) => c.back === null && real(c));
 const spare = (r: Run) => r.deck.length > 5;
 const real = (c: Card) => CARDS[c.id].rarity !== 'junk';
 
@@ -212,6 +215,38 @@ const E = {
     choices: [
       { label: 'LET THEM OUT', note: 'Any GLITCHES in your deck go. Heal 10.', go: (r) => { const n = r.deck.filter((c) => !real(c)).length; r.deck = r.deck.filter(real); heal(r, 10); return n ? 'Off they go, and yours goes with them.' : 'Off they go. One of them sits on your shoulder for a bit.'; } },
       { label: 'KEEP THE JAR', note: '5 more life, for good. 10 bolts.', go: (r) => { r.maxHp += 5; r.hp += 5; r.bolts += 10; return 'It’s a good jar.'; } },
+    ],
+  },
+  swaps: {
+    name: 'SWAPS', art: 'splitter', text: 'Two of them, back to back on the curb, with a tin of stickers between them. “Got. Got. Need. Got.” They’ve both stopped, and they’re both looking at your pockets.',
+    choices: [
+      { label: 'SWAP ONE', note: 'Use up a sticker. A back that helps its front, on a card of yours.', can: (r) => r.stickers.length > 0, card: (c, r) => helpful(r, c).length > 0, go: (r, c) => { const s = r.stickers.pop()!, b = pick(r.dice, helpful(r, c)); draw(r, c, b); return `“NEED!” Off goes ${STICKERS[s].name}. ${named(c)} has ${BACKS[b].side.name} on the back of it.`; } },
+      { label: 'BUY ONE', note: '15 bolts. A sticker.', can: (r) => r.bolts >= 15 && r.stickers.length < POCKETS, go: (r) => { const s = aSticker(r); r.bolts -= 15; gainSticker(r, s); return `${STICKERS[s].name}. They’ve got four of those.`; } },
+      { label: 'LEAVE THEM TO IT', note: 'Nothing happens.', go: () => '“Got. Got. Got.”' },
+    ],
+  },
+  well: {
+    name: 'A WISHING WELL', art: 'hollow', text: 'It’s only the front half of one. You can see round the side to where the bolts land.',
+    choices: [
+      { label: 'THROW THEM ALL IN', note: 'All your bolts. 1 more life for good for every 8, up to 15.', can: (r) => r.bolts >= 8, go: (r) => { const n = Math.min(15, Math.floor(r.bolts / 8)); r.bolts = 0; r.maxHp += n; r.hp += n; return `${n} more life. You can’t say what you wished for, but it was that.`; } },
+      { label: 'GO ROUND THE SIDE', note: '35 bolts. And there’s a GLITCH in your deck.', go: (r) => { r.bolts += 35; add(r, 'glitch'); return 'They’re other people’s wishes. One of them’s come with you.'; } },
+      { label: 'WALK ON', note: 'Heal 5.', go: (r) => { heal(r, 5); return 'It’s nice to have the choice.'; } },
+    ],
+  },
+  picnic: {
+    name: 'A PICNIC', art: 'reed', text: 'A cloth, a cake, two cups. Nobody about. The cake’s been iced on the top, and underneath it says THIS WAY DOWN.',
+    choices: [
+      { label: 'EAT THE LOT', note: 'Heal all of your life. 5 less of it, for good.', can: (r) => r.maxHp > 20 && r.hp < r.maxHp - 5, go: (r) => { r.maxHp -= 5; r.hp = r.maxHp; return 'You’ve had too much cake. You’d do it again.'; } },
+      { label: 'HAVE A SLICE', note: 'Heal 12.', go: (r) => `Heals ${heal(r, 12)}. You leave the piece with the writing on.` },
+      { label: 'TAKE THE CLOTH', note: 'Your BLANKS give 1 more SHIELD, for the rest of the run.', go: (r) => { for (const c of r.deck) c.pad = (c.pad ?? 0) + 1; return 'You do the trick with it. One of the cups makes it.'; } },
+    ],
+  },
+  recycling: {
+    name: 'RECYCLING', art: 'thumper', text: 'It thumps whatever’s put in it until it’s something else. There’s a sign: BLANK ON ONE SIDE ONLY, PLEASE.',
+    choices: [
+      { label: 'TWO IN, ONE OUT', note: 'Two cards with BLANK backs are gone: it picks. Get a rare card.', can: (r) => blanks(r).length > 1 && r.deck.length > 6, go: (r) => { const got = [0, 1].map(() => { const c = pick(r.dice, blanks(r)); remove(r, c); return named(c); }); return `In go ${got.join(' and ')}. Out comes ${add(r, aCard(r, 'rare'))}, still warm.`; } },
+      { label: 'PUT YOUR HAND IN', note: 'Lose 7 life. 45 bolts.', can: hardy(7), go: (r) => { lose(r, 7); r.bolts += 45; return 'You get your hand back. It’s much the same. It’s holding 45 bolts.'; } },
+      { label: 'LEAVE IT', note: 'Nothing happens.', go: () => 'Thump, it says, at nothing.' },
     ],
   },
 } satisfies Record<string, Happening>;

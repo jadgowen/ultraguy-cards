@@ -256,3 +256,4 @@ button small { display: block; font: 700 13px/1.25 ui-rounded, system-ui, sans-s
 .place { max-width: calc(100vw - 32px); }
 /* (After the rules for every phone, or they'd win) */
 @media (max-width: 350px) { .reward, .shop, .reward .offer, .shop .offer { --cw: 88px; } .top { gap: 4px; padding-inline: 6px; } .top .hp { font-size: 10px; } .top .hp b { font-size: 14px; } .top button.plain { padding-inline: 6px; font-size: 11px; } .top .hp .bolts { margin-left: 0; } .tools .disc { width: 24px; } .tools .disc + .disc { margin-left: -14px; } }
+@media (max-height: 700px) and (max-aspect-ratio: 1/1) { .event .hero { width: 17vh; } .event .meanings { font-size: 12px; } }

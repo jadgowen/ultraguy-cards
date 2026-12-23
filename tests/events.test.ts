@@ -7,6 +7,7 @@ describe('things that happen', () => {
     EVENTS[id].choices.forEach((c, i) => {
       const r = newRun(i + 5);
       r.bolts = 50;
+      r.hp -= 20;
       r.deck[0].back = 'jab';
       r.stickers = ['star'];
       r.stage = { k: 'event', id };
