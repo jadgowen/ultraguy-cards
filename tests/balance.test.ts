@@ -29,6 +29,7 @@ test('a careful beginner gets past VERTEX sometimes', () => {
 }, 120000);
 test.runIf(full)('and with more behind them', () => {
   report('half bought', runs(500, kit(0.5)));
+  for (const hero of ['rivet', 'pip'] as const) for (const part of [0, 0.5, 1]) { const all = runs(400, { ...kit(part), hero }); console.log(`${hero} with ${part * 100}% bought: past each act ${[0, 1, 2].map((a) => pc(past(all, a), all.length)).join(', ')}`); }
   const most = runs(500, kit(1));
   report('all bought', most);
   for (const t of TOOL_IDS) { const had = most.filter((o) => o.run.tools.includes(t)); console.log(t.padEnd(10), `finished ${pc(had.filter((o) => o.won).length, had.length)} (${had.length})`); }

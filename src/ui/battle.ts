@@ -1,12 +1,13 @@
 // A fight, on screen. The rules (src/game/fight.ts) have already happened by the time anything moves here: this acts out the
 // events they reported, then shows things as they are. A card's played by tapping it and then who it's for (or tapping it
 // again), by dragging it there, or by its number.
-import { type Held, aimed, facing, otherSide } from '../game/cards';
+import { type Held, PERKS, type Perk, aimed, facing, otherSide } from '../game/cards';
 import { ENEMIES } from '../game/enemies';
 import { type Fight, type FightEvent, type Who, alive, canPlay, choose, endTurn, play } from '../game/fight';
 import { TOOLS } from '../game/tools';
 import { GLOSSARY, describe, intentWords, intents } from '../game/words';
 import { keep, kept } from '../save';
+import { HEROES } from '../game/heroes';
 import { icon, portrait } from './art';
 import { type CardEl, cardEl, marked, meanings, paint } from './cardView';
 import { button, el, wait } from './dom';
@@ -21,6 +22,21 @@ const TIPS = [
 
 interface Body { root: HTMLElement; sprite: HTMLElement; bar: HTMLElement; life: HTMLElement; shield: HTMLElement; marks: HTMLElement; intent?: HTMLElement }
 export interface Hooks { changed(): void; done(): void; pile(title: string, cards: readonly Held[]): void }
+
+/** What lasts all fight: what it's called, what the badge says, and what that means. */
+const LASTING: Record<Perk, { name: string; mark: string; title: string }> = {
+  aegis: { name: 'FORCE FIELD', mark: 'FIELD', title: 'Every turn starts with SHIELD' },
+  spring: { name: 'SPRING HEELS', mark: 'HEELS', title: 'SHIELD for every card you turn over' },
+  sketch: { name: 'ROUGH SKETCH', mark: 'SKETCH', title: 'What BLANKS deal' },
+  rope: { name: 'ROPED ON', mark: 'ROPE', title: 'More cards every turn' },
+  turret: { name: '', mark: '', title: '' }, // (it's got its own)
+  oil: { name: 'OILED', mark: 'OIL', title: 'More damage from every TURRET' },
+  line: { name: 'PRODUCTION LINE', mark: 'LINE', title: 'More TURRETS every turn' },
+  plate: { name: 'RIVETED ON', mark: 'PLATE', title: 'SHIELD for each TURRET, every turn' },
+  dynamo: { name: 'DYNAMO', mark: 'DYNAMO', title: 'SPARK every turn' },
+  cling: { name: 'STATIC CLING', mark: 'CLING', title: 'SPARK for every card you turn over' },
+  hum: { name: 'STILL HUMMING', mark: 'HUM', title: 'Attacks only use up half your SPARK' },
+};
 
 export class Battle {
   readonly root = el('div', 'battle');
@@ -45,7 +61,7 @@ export class Battle {
   private readonly listeners = new AbortController();
 
   constructor(private readonly f: Fight, private readonly hooks: Hooks) {
-    this.you = this.body('you', 'ULTRAGUY', 'ultraguy', false);
+    this.you = this.body('you', HEROES[f.hero].name, f.hero, false);
     this.foes = f.foes.map((_, i) => this.foe(i));
     const arena = el('div', 'arena'), bar = el('div', 'controls');
     this.line.append(...this.foes.map((b) => b.root));
@@ -110,10 +126,9 @@ export class Battle {
         if (e.guard) m.push(`<span class="mark m-guard" title="${GLOSSARY[e.guard === 'front' ? 'FRONTS' : 'BACKS']}">${icon('block')}${e.guard === 'front' ? 'FRONTS' : 'BACKS'}</span>`);
       }
       if (who === 'you') {
-        if (f.perks.aegis) m.push(`<span class="mark" title="Every turn starts with SHIELD">FIELD ${f.perks.aegis}</span>`);
-        if (f.perks.spring) m.push(`<span class="mark" title="SHIELD for every card you turn over">HEELS ${f.perks.spring}</span>`);
-        if (f.perks.sketch) m.push(`<span class="mark" title="What BLANKS deal">SKETCH ${f.perks.sketch}</span>`);
-        if (f.perks.rope) m.push(`<span class="mark" title="More cards every turn">ROPE ${f.perks.rope}</span>`);
+        if (f.spark) m.push(`<span class="mark m-spark" title="SPARK: ${GLOSSARY.SPARK}">${icon('spark')}${f.spark}</span>`);
+        if (f.perks.turret) m.push(`<span class="mark m-turret" title="TURRETS: ${GLOSSARY.TURRETS}">${icon('turret')}${f.perks.turret}</span>`);
+        for (const k of PERKS) if (f.perks[k] && LASTING[k].mark) m.push(`<span class="mark" title="${LASTING[k].title}">${LASTING[k].mark} ${f.perks[k]}</span>`);
       }
       b.marks.innerHTML = m.join('');
       b.root.classList.toggle('dead', x.hp <= 0);
@@ -393,7 +408,10 @@ export class Battle {
       }
       case 'heal': this.setLife('you', e.hp, this.f.you.block); this.pop(this.you, `+${e.n}`, 'p-heal'); sfx('pickup', 0.7); return 180;
       case 'status': this.pop(this.at(e.who), `${e.what.toUpperCase()} ${e.what === 'power' ? '+' : ''}${e.n}`, `p-${e.what}`); sfx(e.what === 'power' ? 'ready' : 'zap', 0.4); return 200;
-      case 'perk': this.pop(this.you, { aegis: 'FORCE FIELD', spring: 'SPRING HEELS', sketch: 'ROUGH SKETCH', rope: 'ROPED ON' }[e.what], 'p-power'); return 200;
+      case 'perk': this.pop(this.you, LASTING[e.what].name, 'p-power'); return 200;
+      case 'build': this.pop(this.you, e.n === 1 ? 'TURRET UP' : `${e.n} TURRETS UP`, 'p-tool'); sfx('land', 0.5, 1.2); return 170;
+      case 'spark': this.pop(this.you, `SPARK +${e.n}`, 'p-power'); sfx('zap', 0.4, 1.4); return 90;
+      case 'shot': this.you.marks.querySelector('.m-turret')?.animate([{ scale: '1' }, { scale: '1.4' }, { scale: '1' }], { duration: 140 }); sfx('shoot', 0.35, 1.3); return 30;
       case 'energy': this.energy.innerHTML = `<b>${this.f.energy}</b>`; this.energy.animate([{ scale: '1' }, { scale: '1.4' }, { scale: '1' }], { duration: 300 }); sfx('checkpoint', 0.4); return 120;
       case 'die': {
         const b = this.at(e.who);

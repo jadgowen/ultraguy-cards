@@ -42,6 +42,11 @@ blank, and a run is you deciding what goes on them.
    Where: `src/game/events.ts`. The book keeps a list of the ones you've seen. For the bot, who chooses at random: 6% with
    nothing bought, 33% with half, 60% with all of it.
 
+7. **RIVET and PIP.** RIVET (62 life, comes once you've beaten VERTEX) puts up TURRETS, which shoot somebody for 2 at the end of
+   every turn. PIP (54 life, comes once you've beaten EDGE, FACE or RAY) draws 6 cards and saves up SPARK, which all goes on the
+   next attack. Each has fourteen cards or so and three backs nobody else is offered; ULTRAGUY kept nine of the old ones to
+   himself. Who's who: `src/game/heroes.ts`. For the bot, with nothing bought, then everything: ULTRAGUY 6% and 60%, RIVET 11%
+   and 66%, PIP 7% and 70%.
+
 ## Next, roughly in order
-7. **Other heroes**: Rivet, Pip, each with their own starting deck, unlocked from the book.
-8. More cards, tools, lieutenants, and things to spend ink on (it runs out at about run 13).
+8. More cards, tools, lieutenants, and things to spend ink on (it runs out at about run 12).

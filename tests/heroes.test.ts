@@ -1,0 +1,65 @@
+import { describe, expect, test } from 'vitest';
+import { CARDS, type Card, type CardId } from '../src/game/cards';
+import { type Fight, endTurn, play, startFight } from '../src/game/fight';
+import { HEROES, HERO_IDS, type HeroId } from '../src/game/heroes';
+import { bareKit } from '../src/game/kit';
+import { cardPool, newRun, offerBacks, offerCards } from '../src/game/run';
+import { describe as print } from '../src/game/words';
+
+const fight = (hero: HeroId, ...ids: CardId[]): Fight => {
+  const f = startFight(ids.map((id, i): Card => ({ uid: i + 1, id, back: null })), 60, 60, ['heavy'], { seed: 3 }, [], undefined, hero);
+  f.foes[0].hp = f.foes[0].maxHp = 500;
+  return f;
+};
+const go = (f: Fight, id: CardId) => { const c = f.hand.find((h) => h.id === id && !h.over)!; f.energy = 9; expect(play(f, c.uid, 0)).toBe(true); };
+
+describe('RIVET', () => {
+  test('TURRETS shoot when your turn ends', () => {
+    const f = fight('rivet', 'turret', 'oilcan', 'spanner', 'spanner', 'spanner');
+    go(f, 'turret');
+    expect(f.perks.turret).toBe(2);
+    endTurn(f);
+    expect(f.foes[0].hp).toBe(496);
+  });
+  test('or when they’re told to, harder with oil in', () => {
+    const f = fight('rivet', 'volley', 'oilcan', 'crossfire', 'spanner', 'spanner');
+    go(f, 'oilcan'); go(f, 'volley');
+    expect(f.foes[0].hp).toBe(497);
+    go(f, 'crossfire');
+    expect(f.foes[0].hp).toBe(490);
+  });
+  test('a TURRET can win it', () => {
+    const f = fight('rivet', 'spanner');
+    f.foes[0].hp = 2; f.foes[0].block = 0;
+    endTurn(f);
+    expect([f.over, f.you.hp]).toEqual(['won', 60]);
+  });
+});
+describe('PIP', () => {
+  test('SPARK goes on every hit of the next attack, and then it’s gone', () => {
+    const f = fight('pip', 'buzz', 'bzzt', 'zap', 'guard', 'guard', 'guard', 'guard');
+    expect(f.hand.length).toBe(6);
+    f.hand = [...f.hand, ...f.draw.splice(0)];
+    go(f, 'buzz'); go(f, 'guard');
+    expect(f.spark).toBe(3);
+    expect(print(CARDS.bzzt.front, { fight: f })).toContain('{+5}');
+    go(f, 'bzzt');
+    expect([f.foes[0].hp, f.spark]).toEqual([485, 0]);
+  });
+  test('or half of it is, humming', () => {
+    const f = fight('pip', 'hum', 'zap', 'cling', 'guard');
+    go(f, 'hum'); go(f, 'zap');
+    expect([f.foes[0].hp, f.spark]).toEqual([491, 2]);
+    go(f, 'cling'); // (turns over, itself)
+    expect(f.spark).toBe(3);
+  });
+});
+test('nobody’s offered anybody else’s, or themselves', () => {
+  for (const hero of HERO_IDS) {
+    const r = newRun(4, { ...bareKit(), hero });
+    expect([r.hp, r.deck.length]).toEqual([HEROES[hero].life, 10]);
+    for (const c of cardPool(r)) expect(CARDS[c].hero ?? hero).toBe(hero);
+    expect((cardPool(r) as string[]).includes(hero)).toBe(false);
+    for (let i = 0; i < 40; i++) { expect(offerCards(r, i % 2 ? 'fight' : 'miniboss').length).toBe(3); expect(offerBacks(r, i % 2 ? 'fight' : 'miniboss').length).toBe(3); }
+  }
+});

@@ -2,6 +2,7 @@
 // notes, layers. All of it can be seen, none of it's luck, and there's an end to it. Pure.
 import { CARDS, CARD_IDS, type CardId } from './cards';
 import type { Fight } from './fight';
+import { HERO_IDS, type HeroId } from './heroes';
 import { BOARD, BOARD_IDS, type BoardId, FOLK_COSTS, FOLK_IDS, type FolkId, type Kit, LAYERS, bareKit } from './kit';
 import { type Beaten, type Run, stops } from './run';
 import { EVENT_IDS, type EventId } from './events';
@@ -18,6 +19,8 @@ export interface Career {
   notes: NoteId[];
   /** Everything that's ever happened to you. */
   seen: EventId[];
+  /** Who you're set to be. */
+  hero: HeroId;
   /** The deepest you can go, and the one you're set to. */
   open: number;
   layer: number;
@@ -29,7 +32,7 @@ export interface Career {
   best: number;
 }
 export function newCareer(): Career {
-  return { version: 1, ink: 0, inkEver: 0, board: bareKit().board, folk: [], plays: {}, notes: [], seen: [], open: 0, layer: 0, deepest: -1, runs: 0, wins: 0, best: 0 };
+  return { version: 1, ink: 0, inkEver: 0, board: bareKit().board, folk: [], plays: {}, notes: [], seen: [], hero: 'ultraguy', open: 0, layer: 0, deepest: -1, runs: 0, wins: 0, best: 0 };
 }
 /** Whoever was playing before there was a book hasn't been playing for nothing. */
 export function fromBefore(runs: number, wins: number, best: number): Career {
@@ -64,12 +67,15 @@ export function bringHome(c: Career, f: FolkId): boolean {
 export const affordable = (c: Career): number =>
   BOARD_IDS.filter((b) => (rankCost(c, b) ?? Infinity) <= c.ink).length + ((folkCost(c) ?? Infinity) <= c.ink ? FOLK_IDS.length - c.folk.length : 0);
 
+// --- Who you can be ---
+export const canBe = (c: Career, h: HeroId): boolean => h === 'ultraguy' || (h === 'rivet' ? ['vertex'] : ['edge', 'face', 'ray']).some((n) => c.notes.includes(n as NoteId));
+
 // --- Knowing a card ---
 export const STARS = [{ plays: 10, ink: 2 }, { plays: 30, ink: 4 }, { plays: 60, ink: 8 }] as const;
 export const starsAt = (plays: number): number => STARS.filter((s) => plays >= s.plays).length;
 export const starsOf = (c: Career, id: CardId): number => starsAt(c.plays[id] ?? 0);
 /** Whether you could be offered it at all. */
-export const known = (c: Career, id: CardId): boolean => !CARDS[id].from || c.folk.includes(CARDS[id].from!);
+export const known = (c: Career, id: CardId): boolean => (!CARDS[id].from || c.folk.includes(CARDS[id].from!)) && (!CARDS[id].hero || canBe(c, CARDS[id].hero!));
 export interface NewStar { id: CardId; stars: number; ink: number }
 /** A fight's over: everything played in it, you know a little better. */
 export function learn(c: Career, f: Fight): NewStar[] {
@@ -83,7 +89,7 @@ export function learn(c: Career, f: Fight): NewStar[] {
   return out;
 }
 
-export const kitOf = (c: Career): Kit => ({ layer: c.layer, board: { ...c.board }, folk: [...c.folk], fine: CARD_IDS.filter((id) => starsOf(c, id) === STARS.length) });
+export const kitOf = (c: Career): Kit => ({ hero: canBe(c, c.hero) ? c.hero : 'ultraguy', layer: c.layer, board: { ...c.board }, folk: [...c.folk], fine: CARD_IDS.filter((id) => starsOf(c, id) === STARS.length) });
 
 // --- Notes: things to try ---
 export interface Note { name: string; text: string; ink: number; done(r: Run, c: Career): boolean }
@@ -100,6 +106,8 @@ const N = {
   ray: { name: 'LIGHTS OUT', text: 'Beat RAY, at THE LIGHTHOUSE.', ink: 25, done: (r) => beat(r, (b) => b.boss === 'ray') },
   cull: { name: 'THE LIGHT WENT OUT', text: 'Beat CULL, BEHIND THE WORLD.', ink: 60, done: won },
   minis: { name: 'BIG GAME', text: 'Beat somebody big in every act of a run.', ink: 40, done: (r) => r.tally.minis >= 3 },
+  rivet: { name: 'A PROPER JOB', text: 'Beat CULL as RIVET.', ink: 60, done: (r) => won(r) && r.kit.hero === 'rivet' },
+  pip: { name: 'BWEE', text: 'Beat CULL as PIP.', ink: 60, done: (r) => won(r) && r.kit.hero === 'pip' },
   clean: { name: 'NOT A SCRATCH', text: 'Win three fights in a run without losing any life in them.', ink: 10, done: (r) => r.tally.clean >= 3 },
   blow: { name: 'THAT’LL DO IT', text: 'Hit something for 40 in one go.', ink: 15, done: (r) => r.tally.blow >= 40 },
   flips: { name: 'PAGE TURNER', text: 'Turn over 12 cards in a turn.', ink: 15, done: (r) => r.tally.flips >= 12 },
@@ -121,7 +129,7 @@ export const NOTE_IDS = Object.keys(N) as NoteId[];
 
 // --- The end of a run ---
 export const INK = { fight: 5, mini: 12, boss: [30, 45, 80] as readonly number[], back: 1, layer: 0.15 };
-export interface Receipt { lines: { label: string; ink: number }[]; notes: NoteId[]; /** A layer that's just opened. */ opened: number | null; total: number }
+export interface Receipt { lines: { label: string; ink: number }[]; notes: NoteId[]; /** A layer that's just opened. */ opened: number | null; /** And anybody new you can be. */ heroes: HeroId[]; total: number }
 export function endRun(c: Career, r: Run): Receipt {
   const lines: Receipt['lines'] = [], t = r.tally, line = (label: string, ink: number) => { if (ink) lines.push({ label, ink }); };
   line(`${t.fights} ${t.fights === 1 ? 'fight' : 'fights'} won`, t.fights * INK.fight);
@@ -139,10 +147,12 @@ export function endRun(c: Career, r: Run): Receipt {
   }
   // (Nothing done's nothing learned: giving up at the door doesn't finish a page)
   const notes = t.fights ? NOTE_IDS.filter((n) => !c.notes.includes(n) && NOTES[n].done(r, c)) : [];
+  const was = HERO_IDS.filter((h) => canBe(c, h));
   c.notes.push(...notes);
+  const heroes = HERO_IDS.filter((h) => canBe(c, h) && !was.includes(h));
   const total = [...lines, ...notes.map((n) => NOTES[n])].reduce((n, l) => n + l.ink, 0);
   earn(c, total);
-  return { lines, notes, opened, total };
+  return { lines, notes, opened, heroes, total };
 }
 
 /** How much of the book's finished, 0 to 1. It does get there. */

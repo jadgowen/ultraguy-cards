@@ -1,8 +1,8 @@
 // Things that happen on the way. Each says what every choice costs and gets you before you make it (what it can't say
 // is which card, or which tool). Pure: a choice changes the run, and says what came of it.
-import { BACK_IDS, BACKS, CARDS, CARD_IDS, type BackId, type Card, type Rarity, backFrom, backOf, backRarity } from './cards';
+import { BACKS, CARDS, type BackId, type Card, type Rarity, backOf, backRarity } from './cards';
 import { below, pick, roll } from './rng';
-import { type Run, canDraw, gainTool, makeCard, offerTools } from './run';
+import { type Run, backPool, canDraw, cardPool, gainTool, makeCard, offerTools } from './run';
 import { TOOLS } from './tools';
 
 export interface Choice {
@@ -20,9 +20,8 @@ const lose = (r: Run, n: number) => { r.hp = Math.max(1, r.hp - n); };
 const heal = (r: Run, n: number) => { const by = Math.min(n, r.maxHp - r.hp); r.hp += by; return by; };
 const hardy = (n: number) => (r: Run) => r.hp > n;
 const named = (c: Card) => CARDS[c.id].front.name;
-const home = (r: Run, who?: string) => !who || (r.kit.folk as string[]).includes(who);
-const aCard = (r: Run, rarity: Rarity, not?: string) => pick(r.dice, CARD_IDS.filter((c) => CARDS[c].rarity === rarity && c !== not && home(r, CARDS[c].from)));
-const aBack = (r: Run, rarity: Rarity) => pick(r.dice, BACK_IDS.filter((b) => b !== 'trace' && backRarity(b) === rarity && home(r, backFrom(b)))) as Exclude<BackId, 'trace'>;
+const aCard = (r: Run, rarity: Rarity, not?: string) => pick(r.dice, cardPool(r).filter((c) => CARDS[c].rarity === rarity && c !== not));
+const aBack = (r: Run, rarity: Rarity) => pick(r.dice, backPool(r).filter((b) => b !== 'trace' && backRarity(b) === rarity)) as Exclude<BackId, 'trace'>;
 const add = (r: Run, id: Card['id'], back: BackId | null = null) => { r.deck.push({ ...makeCard(r, r.uid++, id), back }); return CARDS[id].front.name; };
 const remove = (r: Run, c: Card) => { r.deck = r.deck.filter((x) => x !== c); };
 const draw = (r: Run, c: Card, b: BackId) => { c.back = b; r.tally.backs++; };
@@ -153,7 +152,7 @@ export const EVENT_IDS = Object.keys(E) as EventId[];
 
 /** One that hasn't happened this run. */
 export function happen(r: Run): EventId {
-  const left = EVENT_IDS.filter((e) => !r.seen.includes(e)), id = (left.length ? left : EVENT_IDS)[below(r.dice, (left.length || EVENT_IDS.length))];
+  const left = EVENT_IDS.filter((e) => !r.seen.includes(e) && e !== r.kit.hero), id = (left.length ? left : EVENT_IDS)[below(r.dice, (left.length || EVENT_IDS.length))];
   if (!r.seen.includes(id)) r.seen.push(id);
   return id;
 }

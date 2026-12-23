@@ -1,6 +1,7 @@
 // Everything that isn't a fight: the title, the way there, what you've won, DOT'S, and how it ended.
 import { BACKS, type BackId, CARDS, type Card, type Held, type CardId, type Side, backOf, frontOf } from '../game/cards';
 import { type Choice, EVENTS, canChoose, cardsFor, decide } from '../game/events';
+import type { HeroId } from '../game/heroes';
 import { ENEMIES } from '../game/enemies';
 import { type Node, type Run, canDraw, drawBack, eat, go, moveOn, nodeAt, orange, rowOf, rubOut,  takeCard, takeTool, travel, ways, backPrice, lookAgain, rubPrice, buyCard, buyTool, cardPrice, toolPrice } from '../game/run';
 import { ACTS, PLACES } from '../game/places';
@@ -92,7 +93,7 @@ export function menu(leave: () => void, abandon: (() => void) | null): void {
 
 export interface Doors { start(): void; resume(): void; board(): void; book(): void }
 /** `picker`: how deep to go, once there's a choice; `ink` and `can`: what you've got, and how much of the board it'd buy. */
-export function title(saved: Run | null, go: Doors, ink: string, can: number, done: number, picker: HTMLElement | null): HTMLElement {
+export function title(saved: Run | null, go: Doors, ink: string, can: number, done: number, pickers: HTMLElement[], hero: HeroId): HTMLElement {
   const s = el('div', 'screen title');
   s.append(el('div', 'city'));
   const logo = el('div', 'logo', '<div class="flipper"><h1><span>ULTRAGUY</span></h1></div><h2>DOUBLE SIDED</h2><p>Everything’s got a back now. <br>Most of them are blank.</p>');
@@ -103,13 +104,13 @@ export function title(saved: Run | null, go: Doors, ink: string, can: number, do
     go.start();
   });
   list.append(begin);
-  if (picker) list.append(picker);
+  list.append(...pickers);
   const two = el('div', 'pair'), pair = el('div', 'pair');
   two.append(button(`DRAWING BOARD <small>${ink}${can ? ` <b class="can-buy">${can} to draw</b>` : ''}</small>`, 'plain', go.board), button(`THE BOOK <small>${Math.floor(done * 100)}% finished</small>`, 'plain', go.book));
   list.append(two, button('HOW TO PLAY', 'plain', help));
   sounds(pair);
   list.append(pair);
-  s.append(standing('ultraguy'), logo, list);
+  s.append(standing(hero), logo, list);
   return s;
 }
 
@@ -123,6 +124,8 @@ export function toolBar(r: Run): HTMLElement {
   return b;
 }
 
+/** Who's behind the counter. (RIVET can't be in two places) */
+const keeper = (r: Run): string => (r.kit.hero === 'rivet' ? 'pip' : 'rivet');
 export const stopName = (n: Node): string => (n.stop === 'rest' ? 'DOT’S' : n.stop === 'shop' ? 'RIVET’S' : n.stop === 'event' ? 'SOMETHING' : n.stop === 'fight' ? n.foes.map((f) => ENEMIES[f].name).join(' + ') : ENEMIES[n.foes[0]].name);
 export function map(r: Run, went: () => void): HTMLElement {
   const s = el('div', 'screen map'), box = el('div', 'way'), open = ways(r), next = r.path.length, p = PLACES[r.place];
@@ -131,7 +134,7 @@ export function map(r: Run, went: () => void): HTMLElement {
   box.append(svg);
   r.map.forEach((nodes, row) => nodes.forEach((n, i) => {
     const can = row === next && open.includes(i), been = r.path[row] === i;
-    const b = button(`<span class="disc">${n.stop === 'event' ? '<span class="what">?</span>' : portrait(n.stop === 'rest' ? 'dot' : n.stop === 'shop' ? 'rivet' : ENEMIES[n.foes[0]].art)}${n.foes.length > 1 ? `<span class="others">${n.foes.slice(1).map((f) => `<span>${portrait(ENEMIES[f].art)}</span>`).join('')}</span>` : ''}</span><span class="label">${stopName(n)}</span>`,
+    const b = button(`<span class="disc">${n.stop === 'event' ? '<span class="what">?</span>' : portrait(n.stop === 'rest' ? 'dot' : n.stop === 'shop' ? keeper(r) : ENEMIES[n.foes[0]].art)}${n.foes.length > 1 ? `<span class="others">${n.foes.slice(1).map((f) => `<span>${portrait(ENEMIES[f].art)}</span>`).join('')}</span>` : ''}</span><span class="label">${stopName(n)}</span>`,
       `node s-${n.stop}${can ? ' can' : ''}${been ? ' been' : ''}${row < next && !been ? ' missed' : ''}`, () => { if (go(r, i)) { sfx('whoosh'); went(); } });
     b.disabled = !can;
     b.title = stopName(n);
@@ -164,7 +167,7 @@ export function where(r: Run, went: () => void): HTMLElement {
     const p = PLACES[id];
     row.append(button(`${portrait(ENEMIES[p.boss].art)}<h3>${p.name}</h3><p>${p.line}</p><span class="who-else">${[...new Set(p.hard.flat())].map((f) => `<span title="${ENEMIES[f].name}">${portrait(ENEMIES[f].art)}</span>`).join('')}</span>`, 'ware place', () => { if (travel(r, id)) { sfx('whoosh'); went(); } }));
   }
-  s.append(standing('hauler'), el('div', 'head', `<h2>THE HAULER</h2><p>“Get in. You look terrible. I’ll see to that on the way.”</p><p class="note">Act ${PLACES[r.place].act + 2} of ${ACTS}. RIVET patches up most of what you’ve lost.</p>`), row);
+  s.append(standing('hauler'), el('div', 'head', `<h2>THE HAULER</h2><p>“Get in. You look terrible. I’ll see to that on the way.”</p><p class="note">Act ${PLACES[r.place].act + 2} of ${ACTS}. ${r.kit.hero === 'rivet' ? 'You patch' : 'RIVET patches'} up most of what you’ve lost.</p>`), row);
   return s;
 }
 
@@ -266,7 +269,7 @@ export function shop(r: Run, changed: () => void): HTMLElement {
   const s = el('div', 'screen shop'), st = r.stage;
   if (st.k !== 'shop') return s;
   const some = st.tools.some((t) => toolPrice(r, t) <= r.bolts) || st.cards.some((c) => cardPrice(r, c) <= r.bolts) || st.backs.some((b) => backPrice(r, b) <= r.bolts);
-  s.append(el('div', 'head', `<h2>RIVET’S</h2><p>“${some ? 'If it’s broken, good. If it’s bolts, better.' : 'Come back when you’re heavier.'}”</p><p class="have">You’ve ${bolts(r.bolts)}</p>`));
+  s.append(el('div', 'head', `<h2>RIVET’S</h2><p>“${keeper(r) === 'pip' ? (some ? 'BWEE.' : 'Bwee...') : some ? 'If it’s broken, good. If it’s bolts, better.' : 'Come back when you’re heavier.'}”${keeper(r) === 'pip' ? ' PIP’S minding it.' : ''}</p><p class="have">You’ve ${bolts(r.bolts)}</p>`));
   /** Something with a price on it. */
   const ware = (inside: HTMLElement, price: number, buy: () => void): HTMLElement => {
     const b = button('', 'ware', buy);

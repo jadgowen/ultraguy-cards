@@ -2,12 +2,13 @@ import { describe, expect, test } from 'vitest';
 import { CARDS, CARD_IDS, backOf, frontOf } from '../src/game/cards';
 import { type Career, NOTE_IDS, affordable, bringHome, endRun, finished, folkCost, fromBefore, kitOf, learn, newCareer, rankCost, upgrade } from '../src/game/career';
 import { startFight } from '../src/game/fight';
+import { HERO_IDS } from '../src/game/heroes';
 import { BOARD_IDS, FOLK_IDS, LAYERS, type Kit, bareKit } from '../src/game/kit';
 import { lookAgain, newRun, offerBacks, offerCards, offerTools, orange, settle, go, takeTool, toolPrice } from '../src/game/run';
 import { describe as print } from '../src/game/words';
 import { botRun } from './bot';
 
-const full = (layer = 0): Kit => ({ layer, board: { life: 5, look: 3, pocket: 3, orchard: 2, head: 3, regular: 2, pencil: 2, toolbox: 2 }, folk: [...FOLK_IDS], fine: ['shot', 'guard', 'charge', 'turn'] });
+const full = (layer = 0): Kit => ({ hero: 'ultraguy', layer, board: { life: 5, look: 3, pocket: 3, orchard: 2, head: 3, regular: 2, pencil: 2, toolbox: 2 }, folk: [...FOLK_IDS], fine: ['shot', 'guard', 'charge', 'turn'] });
 
 describe('the Drawing Board', () => {
   test('costs ink, goes up in rank, and stops', () => {
@@ -86,7 +87,7 @@ describe('the end of a run', () => {
   test('giving up at the door gets you nothing', () => {
     const c = newCareer(), r = newRun(1);
     r.stage = { k: 'lost', quit: true };
-    expect(endRun(c, r)).toEqual({ lines: [], notes: [], opened: null, total: 0 });
+    expect(endRun(c, r)).toEqual({ lines: [], notes: [], heroes: [], opened: null, total: 0 });
   });
   test('the bottom is the bottom', () => {
     const c = newCareer();
@@ -106,6 +107,18 @@ test('layers: harder, as it says', () => {
   settle(r);
   expect(r.tally.fights).toBe(1);
 });
+test('who you can be', () => {
+  const c = newCareer();
+  c.hero = 'rivet';
+  expect(kitOf(c).hero).toBe('ultraguy');
+  const r = newRun(1);
+  r.tally.fights = 3;
+  r.tally.bosses = [{ boss: 'vertex', hp: 9, deck: 12, tools: 1, drawn: 3, bought: 1 }];
+  expect(endRun(c, r).heroes).toEqual(['rivet']);
+  expect(kitOf(c).hero).toBe('rivet');
+  r.tally.bosses.push({ ...r.tally.bosses[0], boss: 'face' });
+  expect(endRun(c, r).heroes).toEqual(['pip']);
+});
 test('the book can be finished', () => {
   const c = newCareer();
   expect(finished(c)).toBe(0);
@@ -124,6 +137,7 @@ function career(seed: number, runs: number, each: (c: Career, n: number, won: bo
   const c = newCareer();
   for (let n = 0; n < runs; n++) {
     c.layer = c.open;
+    c.hero = HERO_IDS[n % HERO_IDS.length]; // (kitOf sees to it if they're not coming yet)
     const o = botRun(seed * 100003 + n * 7919, kitOf(c), (f) => learn(c, f));
     c.runs++;
     endRun(c, o.run);

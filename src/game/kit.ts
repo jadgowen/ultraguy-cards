@@ -1,6 +1,7 @@
 // What you set out with, from what you've done before: the Drawing Board's upgrades, who's come home, and how deep you've
 // chosen to go. A run takes a copy as it starts (`Kit`), so nothing changes under it. Pure data.
 import type { CardId } from './cards';
+import type { HeroId } from './heroes';
 
 export interface Upgrade { name: string; who: string; /** What each rank costs, in ink. */ costs: readonly number[]; /** What it comes to, with `n` of them. */ says(n: number): string }
 const B = {
@@ -53,5 +54,5 @@ export function hard(layer: number): Hard {
   return h;
 }
 
-export interface Kit { layer: number; board: Record<BoardId, number>; folk: FolkId[]; /** Cards you know inside out: three stars. */ fine: CardId[] }
-export const bareKit = (): Kit => ({ layer: 0, board: Object.fromEntries(BOARD_IDS.map((b) => [b, 0])) as Record<BoardId, number>, folk: [], fine: [] });
+export interface Kit { hero: HeroId; layer: number; board: Record<BoardId, number>; folk: FolkId[]; /** Cards you know inside out: three stars. */ fine: CardId[] }
+export const bareKit = (): Kit => ({ hero: 'ultraguy', layer: 0, board: Object.fromEntries(BOARD_IDS.map((b) => [b, 0])) as Record<BoardId, number>, folk: [], fine: [] });

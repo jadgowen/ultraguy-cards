@@ -173,6 +173,9 @@ button small { display: block; font: 700 13px/1.25 ui-rounded, system-ui, sans-s
 .what { display: grid; place-items: center; height: 100%; font: 900 clamp(22px, 4vh, 38px)/1 'Arial Black', system-ui, sans-serif; color: var(--gold); } .s-event .disc { background: #5a3f8f; }
 .event { justify-content: safe center; } .event > * { flex-shrink: 0; } .story { max-width: 560px; } .story p { margin-top: 8px; font-size: 16px; } .event .list { width: min(440px, 100%); } .event .list button:disabled { opacity: 0.45; } .event em { color: inherit; }
 
+.faces { display: flex; justify-content: center; gap: 12px; margin-bottom: 4px; } .face-of { padding: 0; background: none; border: 0; box-shadow: none; min-width: 0; } .face-of .disc { display: block; width: 58px; height: 58px; border-radius: 50%; overflow: hidden; background: #2d3877; border: 3px solid var(--ink); } .face-of.on .disc { border-color: var(--gold); } .face-of.away .portrait { filter: brightness(0); opacity: 0.55; }
+.heroes .note { min-height: 2.6em; } .heroes em { color: var(--gold); }
+
 /* ---- Between runs ---- */
 .i-ink { fill: #7a5cff; stroke: var(--ink); } .ink { color: #e6deff; } .have .ink { color: #c8b8ff; }
 .can-buy { color: var(--gold); white-space: nowrap; } .title .list { width: min(380px, 100%); } .title .hero { width: min(24vh, 220px); } .title .pair button:has(small) { font-size: 14px; }

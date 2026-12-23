@@ -1,7 +1,8 @@
 // A run: your deck, your life, the way there, and what you're in the middle of. All of it plain data (src/save.ts keeps
 // it as it is). Pure.
-import { BACK_IDS, type BackId, CARDS, CARD_IDS, type Card, type CardId, type Rarity, STARTING_DECK, backFrom, backRarity } from './cards';
+import { BACK_IDS, type BackId, CARDS, CARD_IDS, type Card, type CardId, type Rarity, PERKS, backFrom, backHero, backRarity } from './cards';
 import { type EventId, happen } from './events';
+import { HEROES } from './heroes';
 import { type Kit, bareKit, hard } from './kit';
 import type { EnemyId } from './enemies';
 import { ACTS, PLACES, type PlaceId, placesIn } from './places';
@@ -9,7 +10,6 @@ import { type Fight, startFight } from './fight';
 import { type Dice, below, pick, roll, shuffled } from './rng';
 import { TOOLS, TOOL_IDS, type ToolId } from './tools';
 
-export const LIFE = 70;
 /** An orange at DOT'S mends this much of you. */
 export const REST = 0.35;
 export const LANES = 3;
@@ -60,7 +60,7 @@ export interface Run {
   stage: Stage;
   fight: Fight | null;
 }
-export const VERSION = 5;
+export const VERSION = 6;
 
 /** Somebody big in one lane; RIVET'S, whichever way you go; DOT'S in one lane early, and in all of them before the end. */
 function buildMap(d: Dice, at: PlaceId): Node[][] {
@@ -106,13 +106,13 @@ export const stops = (r: Run): number => r.before + r.path.length;
 export const makeCard = (r: Pick<Run, 'kit'>, uid: number, id: CardId): Card => ({ uid, id, back: null, ...(r.kit.fine.includes(id) && { fine: true as const }), ...(r.kit.board.pencil && { pad: r.kit.board.pencil }) });
 const noTally = (): Run['tally'] => ({ fights: 0, minis: 0, backs: 0, bought: 0, clean: 0, blow: 0, flips: 0, bosses: [] });
 export function newRun(seed: number, kit: Kit = bareKit()): Run {
-  const dice: Dice = { seed: seed | 0 }, map = buildMap(dice, 'downtown'), b = kit.board, life = LIFE + b.life * 4;
+  const dice: Dice = { seed: seed | 0 }, map = buildMap(dice, 'downtown'), b = kit.board, who = HEROES[kit.hero], life = who.life + b.life * 4;
   const r: Run = {
-    version: VERSION, dice, hp: life - hard(kit.layer).down, maxHp: life, deck: STARTING_DECK.map((id, i) => makeCard({ kit }, i + 1, id)), uid: STARTING_DECK.length + 1, bolts: b.pocket * 15, tools: [],
+    version: VERSION, dice, hp: life - hard(kit.layer).down, maxHp: life, deck: who.deck.map((id, i) => makeCard({ kit }, i + 1, id)), uid: who.deck.length + 1, bolts: b.pocket * 15, tools: [],
     kit, looks: b.look, tally: noTally(), place: 'downtown', before: 0, seen: [], map, path: [], stage: { k: 'map' }, fight: null,
   };
   // The head start: an ordinary back each, on different sorts of card if it can
-  const plain = BACK_IDS.filter((x) => backRarity(x) === 'common' && !backFrom(x));
+  const plain = BACK_IDS.filter((x) => backRarity(x) === 'common' && !backFrom(x) && !backHero(x));
   for (const c of shuffled(dice, r.deck.filter((x) => x.id !== 'turn')).slice(0, b.head)) c.back = pick(dice, plain);
   if (b.toolbox) r.stage = { k: 'start', tools: offerTools(r, b.toolbox + 1) };
   return r;
@@ -136,7 +136,7 @@ export function go(r: Run, i: number): boolean {
   else if (n.stop === 'shop') r.stage = stock(r);
   else {
     r.stage = { k: 'fight' };
-    r.fight = startFight(r.deck, r.hp, r.maxHp, n.foes, r.dice, r.tools, hard(r.kit.layer));
+    r.fight = startFight(r.deck, r.hp, r.maxHp, n.foes, r.dice, r.tools, hard(r.kit.layer), r.kit.hero);
     r.dice = r.fight.dice;
   }
   return true;
@@ -156,8 +156,11 @@ function three<T>(d: Dice, all: readonly T[], of: (t: T) => Rarity, from: 'fight
   return out;
 }
 const home = (r: Run, who?: Kit['folk'][number]): boolean => !who || r.kit.folk.includes(who);
-export const offerCards = (r: Run, from: 'fight' | 'miniboss' = 'fight'): CardId[] => three(r.dice, CARD_IDS.filter((c) => home(r, CARDS[c].from)), (c) => CARDS[c].rarity, from);
-export const offerBacks = (r: Run, from: 'fight' | 'miniboss' = 'fight'): BackId[] => three(r.dice, BACK_IDS.filter((b) => home(r, backFrom(b))), backRarity, from);
+/** Everything you could be offered: whoever you are, and whoever's home. (Nobody's a card in their own deck) */
+export const cardPool = (r: Run): CardId[] => CARD_IDS.filter((c) => home(r, CARDS[c].from) && (CARDS[c].hero ?? r.kit.hero) === r.kit.hero && c !== r.kit.hero);
+export const backPool = (r: Run): BackId[] => BACK_IDS.filter((b) => home(r, backFrom(b)) && (backHero(b) ?? r.kit.hero) === r.kit.hero);
+export const offerCards = (r: Run, from: 'fight' | 'miniboss' = 'fight'): CardId[] => three(r.dice, cardPool(r), (c) => CARDS[c].rarity, from);
+export const offerBacks = (r: Run, from: 'fight' | 'miniboss' = 'fight'): BackId[] => three(r.dice, backPool(r), backRarity, from);
 /** Tools you haven't got, no two the same: fewer than you asked for, if that's all there are. */
 export const offerTools = (r: Run, n: number): ToolId[] => shuffled(r.dice, TOOL_IDS.filter((t) => !r.tools.includes(t) && home(r, TOOLS[t].by))).slice(0, n);
 
@@ -315,5 +318,11 @@ export function upToDate(r: Run): Run | null {
   }
   // (4: before anything happened)
   if (r.version === 4) Object.assign(r, { version: 5, seen: [] });
+  // (5: when it was only ULTRAGUY)
+  if (r.version === 5) {
+    Object.assign(r, { version: 6 });
+    r.kit.hero = 'ultraguy';
+    if (r.fight) Object.assign(r.fight, { hero: 'ultraguy', spark: 0, perks: { ...Object.fromEntries(PERKS.map((p) => [p, 0])), ...r.fight.perks } });
+  }
   return r.version === VERSION ? r : null;
 }

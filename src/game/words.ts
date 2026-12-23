@@ -1,12 +1,15 @@
 // What's printed on a card, and what a foe's about to do, written from what they really do. `**` round a number that isn't
 // what's on the card any more (`up` or `down`). Pure.
-import { type Fx, type Side } from './cards';
+import { type Fx, type Per, type Side } from './cards';
 import { ENEMIES, type EnemyId } from './enemies';
 import { type Fight, type Foe, baseDamage, baseShield, cardDamage, damage, moveOf } from './fight';
 
 const times = (n?: number) => (n && n > 1 ? ` ${n} times` : '');
 const cards = (n: number) => (n === 1 ? 'a card' : `${n} cards`);
 
+/** How many of what. */
+const EACH: Record<Per, string> = { backs: 'card in hand showing its back', flips: 'card turned over this turn', turrets: 'TURRET', hand: 'other card in your hand' };
+const each = (fx: { per?: Per; more?: number }) => (fx.per ? ` ${fx.more} more for each ${EACH[fx.per]}.` : '');
 export interface Words { fight?: Fight; uid?: number; at?: number; /** It's the back that's being read. */ rear?: boolean }
 function number(fx: Extract<Fx, { k: 'dmg' }>, w: Words, cost: number): string {
   if (!w.fight) return String(fx.n);
@@ -15,13 +18,10 @@ function number(fx: Extract<Fx, { k: 'dmg' }>, w: Words, cost: number): string {
 }
 function line(fx: Fx, w: Words, cost: number): string {
   switch (fx.k) {
-    case 'dmg': {
-      const more = fx.per === 'backs' ? ` ${fx.more} more for each card in hand showing its back.` : fx.per === 'flips' ? ` ${fx.more} more for each card turned over this turn.` : '';
-      return `Deal ${number(fx, w, cost)} damage${times(fx.times)}${fx.all ? ' to everyone' : ''}.${more}`;
-    }
+    case 'dmg': return `Deal ${number(fx, w, cost)} damage${times(fx.times)}${fx.all ? ' to everyone' : ''}.${each(fx)}`;
     case 'block': {
       const n = w.fight ? baseShield(w.fight, fx, w.uid) : fx.n;
-      return `Gain ${n === fx.n ? n : `{+${n}}`} SHIELD.${fx.per ? ` ${fx.more} more for each card in hand showing its back.` : ''}`;
+      return `Gain ${n === fx.n ? n : `{+${n}}`} SHIELD.${each(fx)}`;
     }
     case 'draw': return `Draw ${cards(fx.n)}.`;
     case 'energy': return `Gain ${fx.n} energy.`;
@@ -29,7 +29,11 @@ function line(fx: Fx, w: Words, cost: number): string {
     case 'open': return fx.all ? `Everyone's OPEN for ${fx.n}.` : `Leaves it OPEN for ${fx.n}.`;
     case 'dazed': return fx.all ? `Everyone's DAZED for ${fx.n}.` : `Leaves it DAZED for ${fx.n}.`;
     case 'power': return `Gain ${fx.n} POWER.`;
-    case 'perk': return { aegis: `Every turn starts with ${fx.n} SHIELD.`, spring: `Whenever you turn a card over, gain ${fx.n} SHIELD.`, sketch: `BLANKS also deal ${fx.n} damage to somebody.`, rope: `Draw ${fx.n === 1 ? 'a card' : `${fx.n} cards`} more every turn.` }[fx.what];
+    case 'build': return `Put up ${fx.n === 1 ? 'a TURRET' : `${fx.n} TURRETS`}.`;
+    case 'fire': return 'Every TURRET shoots now.';
+    case 'spark': return `Gain ${fx.n} SPARK.`;
+    case 'perk': return { turret: '', oil: `TURRETS do ${fx.n} more damage.`, line: `Every turn starts with ${fx.n === 1 ? 'another TURRET' : `${fx.n} more TURRETS`}.`, plate: `Every turn starts with ${fx.n} SHIELD for each TURRET.`, dynamo: `Every turn starts with ${fx.n} SPARK.`, cling: `Whenever you turn a card over, gain ${fx.n} SPARK.`, hum: 'Attacks only use up half your SPARK.',
+      aegis: `Every turn starts with ${fx.n} SHIELD.`, spring: `Whenever you turn a card over, gain ${fx.n} SHIELD.`, sketch: `BLANKS also deal ${fx.n} damage to somebody.`, rope: `Draw ${fx.n === 1 ? 'a card' : `${fx.n} cards`} more every turn.` }[fx.what];
     case 'flipHand': return 'Turn your whole hand over.';
     case 'flip': return `Turn over ${fx.n === 1 ? 'a card' : `${fx.n} cards`} in your hand.`;
   }
@@ -47,6 +51,9 @@ export const GLOSSARY: Record<string, string> = {
   OPEN: 'Takes half as much damage again.',
   DAZED: 'Deals a quarter less damage.',
   POWER: 'That much more damage, every hit.',
+  SPARK: 'That much more on your next attack, every hit. Then it’s used up.',
+  TURRET: 'Shoots somebody for 2 at the end of your turn.',
+  TURRETS: 'Each shoots somebody for 2 at the end of your turn.',
   ERASED: 'Out of your deck until the fight’s over.',
   SPIKES: 'Every attack on it does that much back to you.',
   PINNED: 'Won’t turn over, next time it’s played.',

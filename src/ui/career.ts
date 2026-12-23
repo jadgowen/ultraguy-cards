@@ -1,14 +1,15 @@
 // Between runs: the Drawing Board (what ink buys), the Book (what you've done, and what there is to do), and how a run ended.
 import { BACKS, BACK_IDS, CARDS, CARD_IDS, type CardId, backFrom, frontOf } from '../game/cards';
-import { type Career, NOTES, NOTE_IDS, type NewStar, type Receipt, STARS, affordable, bringHome, finished, folkCost, known, rankCost, starsOf, upgrade } from '../game/career';
+import { type Career, NOTES, NOTE_IDS, type NewStar, type Receipt, STARS, affordable, bringHome, canBe, finished, folkCost, known, rankCost, starsOf, upgrade } from '../game/career';
 import { EVENTS, EVENT_IDS } from '../game/events';
+import { HEROES, HERO_IDS } from '../game/heroes';
 import { ENEMIES } from '../game/enemies';
 import { BOARD, BOARD_IDS, FOLK, FOLK_IDS, type FolkId, LAYERS } from '../game/kit';
 import { PLACES } from '../game/places';
 import { type Run, nodeAt, rowOf } from '../game/run';
 import { TOOLS, TOOL_IDS } from '../game/tools';
 import { icon, portrait } from './art';
-import { meanings, sideEl } from './cardView';
+import { marked, meanings, sideEl } from './cardView';
 import { button, el } from './dom';
 import { overlay, showCards, standing, stopName, toolEl } from './screens';
 import { sfx } from './sound';
@@ -66,7 +67,7 @@ export function book(c: Career, leave: () => void): HTMLElement {
   const cards = el('div', 'grid');
   for (const id of CARD_IDS) {
     const stars = starsOf(c, id), plays = c.plays[id] ?? 0, next = STARS[stars], d = el('div', `known${known(c, id) ? '' : ' away'}`);
-    d.append(cardOf(id, stars === STARS.length), el('p', '', known(c, id) ? `${starry(stars)}<br>${next ? `${plays} of ${next.plays} plays` : 'By heart'}` : `${FOLK[CARDS[id].from!].name} isn’t home yet`));
+    d.append(cardOf(id, stars === STARS.length), el('p', '', known(c, id) ? `${starry(stars)}<br>${next ? `${plays} of ${next.plays} plays` : 'By heart'}` : CARDS[id].from ? `${FOLK[CARDS[id].from!].name} isn’t home yet` : `Only for ${HEROES[CARDS[id].hero!].name}`));
     cards.append(d);
   }
   const section = (name: string, note: string, inside: HTMLElement) => { const x = el('section', '', `<h3>${name}</h3><p>${note}</p>`); x.append(inside); return x; };
@@ -77,6 +78,20 @@ export function book(c: Career, leave: () => void): HTMLElement {
   return s;
 }
 
+/** Who to be. Tap somebody who's not coming yet, and it says what'd change their mind. */
+export function heroPicker(c: Career, changed: () => void): HTMLElement {
+  const p = el('div', 'layer heroes'), row = el('div', 'faces'), said = el('p', 'note', `<b>${HEROES[c.hero].name}</b> ${HEROES[c.hero].life} life. ${marked(HEROES[c.hero].gift)}`);
+  for (const h of HERO_IDS) {
+    const can = canBe(c, h), b = button(`<span class="disc">${portrait(h)}</span>`, `face-of${h === c.hero ? ' on' : ''}${can ? '' : ' away'}`, () => {
+      if (can) { c.hero = h; sfx(h === 'pip' ? 'pip_chirp' : 'select', 0.5); changed(); } else said.innerHTML = HEROES[h].how;
+    });
+    b.setAttribute('aria-label', can ? HEROES[h].name : `${HEROES[h].name}: not yet`);
+    b.setAttribute('aria-pressed', String(h === c.hero));
+    row.append(b);
+  }
+  p.append(row, said);
+  return p;
+}
 /** How deep to go. */
 export function layerPicker(c: Career, changed: () => void): HTMLElement {
   const p = el('div', 'layer'), set = (n: number) => () => { c.layer = n; sfx('select', 0.5); changed(); };
@@ -98,7 +113,7 @@ export function ending(r: Run, c: Career, got: Receipt, stars: readonly NewStar[
   list.append(button('GO AGAIN', can ? 'plain' : 'main', again), button('SEE YOUR DECK', 'plain', () => showCards('YOUR DECK', r.deck)), button('TITLE', 'plain', home));
   const paid = el('div', 'receipt', `${got.lines.map((l, i) => `<div style="--i:${i}"><span>${l.label}</span>${inkOf(l.ink)}</div>`).join('')}`
     + `${got.notes.map((n, i) => `<div class="noted" style="--i:${got.lines.length + i}"><span>✓ ${NOTES[n].name}</span>${inkOf(NOTES[n].ink)}</div>`).join('')}<div class="sum"><span>INK</span>${inkOf(got.total)}</div>`);
-  s.append(el('div', 'city'), standing(won ? 'ultraguy' : !quit && at?.foes[0] ? ENEMIES[at.foes[0]].art : 'ultraguy'), el('div', 'head', `<h2>${won ? PLACES[r.place].down : quit ? 'ANOTHER TIME' : 'TURNED OVER'}</h2><p>${won ? 'It was a camera, all along. Nobody had ever looked back at it before. Then everybody went home, and finished the backs of things.' : quit ? 'You put it down for now. What you did still counts.' : `${stopName(at!)} got you, at stop ${rowOf(r) + 1} of ${r.map.length}, ${PLACES[r.place].name}.`}</p>`
-    + `<p class="note">${r.kit.layer ? `Layer ${r.kit.layer}. ` : ''}${r.deck.length} cards, ${drawn} backs drawn, ${r.tools.length} ${r.tools.length === 1 ? 'tool' : 'tools'}.</p>${got.opened ? `<p class="opened">LAYER ${got.opened} IS OPEN: ${LAYERS[got.opened - 1]}</p>` : ''}${starLines(stars)}`), paid, list);
+  s.append(el('div', 'city'), standing(!won && !quit && at?.foes[0] ? ENEMIES[at.foes[0]].art : r.kit.hero), el('div', 'head', `<h2>${won ? PLACES[r.place].down : quit ? 'ANOTHER TIME' : 'TURNED OVER'}</h2><p>${won ? 'It was a camera, all along. Nobody had ever looked back at it before. Then everybody went home, and finished the backs of things.' : quit ? 'You put it down for now. What you did still counts.' : `${stopName(at!)} got you, at stop ${rowOf(r) + 1} of ${r.map.length}, ${PLACES[r.place].name}.`}</p>`
+    + `<p class="note">${r.kit.layer ? `Layer ${r.kit.layer}. ` : ''}${r.deck.length} cards, ${drawn} backs drawn, ${r.tools.length} ${r.tools.length === 1 ? 'tool' : 'tools'}.</p>${got.opened ? `<p class="opened">LAYER ${got.opened} IS OPEN: ${LAYERS[got.opened - 1]}</p>` : ''}${got.heroes.map((h) => `<p class="opened">${HEROES[h].name} CAN GO INSTEAD NOW: pick who on the title. ${HEROES[h].gift}</p>`).join('')}${starLines(stars)}`), paid, list);
   return s;
 }

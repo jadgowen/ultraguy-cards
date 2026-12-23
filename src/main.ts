@@ -6,7 +6,7 @@ import { PLACES, type PlaceId } from './game/places';
 import { type Run, newRun, nodeAt, settle, travel } from './game/run';
 import { career, dropRun, loadRun, saveCareer, saveRun } from './save';
 import { Battle } from './ui/battle';
-import { board, book, ending, inkOf, layerPicker, starLines } from './ui/career';
+import { board, book, ending, heroPicker, inkOf, layerPicker, starLines } from './ui/career';
 import { button, el } from './ui/dom';
 import { bolts, event, map, menu, rest, reward, shop, showCards, title, toolBar, toolbox, where } from './ui/screens';
 import { start, tune } from './ui/sound';
@@ -33,8 +33,9 @@ function home(): void {
   app.dataset.place = '';
   run = null;
   tune('title');
+  const again = () => { saveCareer(); home(); };
   put('title', title(loadRun(), { start: begin, resume: () => { start(); run = loadRun(); show(); }, board: toBoard, book: toBook }, inkOf(career.ink), affordable(career), finished(career),
-    career.open ? layerPicker(career, () => { saveCareer(); home(); }) : null), at);
+    [...(career.runs ? [heroPicker(career, again)] : []), ...(career.open ? [layerPicker(career, again)] : [])], kitOf(career).hero), at);
 }
 function toBoard(): void {
   const at = clear('board');
@@ -106,6 +107,6 @@ if (import.meta.env.DEV) Object.assign(window, { game: { get run() { return run;
     const r = run!;
     r.stage = { k: 'where', places: [place] };
     travel(r, place);
-    if (foes.length) { r.path = [0]; r.map[0][0].foes = foes; r.stage = { k: 'fight' }; r.fight = startFight(r.deck, r.hp, r.maxHp, foes, r.dice, r.tools); }
+    if (foes.length) { r.path = [0]; r.map[0][0].foes = foes; r.stage = { k: 'fight' }; r.fight = startFight(r.deck, r.hp, r.maxHp, foes, r.dice, r.tools, undefined, r.kit.hero); }
     show();
   } } });

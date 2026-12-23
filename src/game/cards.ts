@@ -2,12 +2,13 @@
 // card turns it over, so the next time you see it, it's the other side. Pure data: what a side does is a list of effects
 // (fight.ts plays them), and what's printed on it is written from the same list (words.ts), so the two can't disagree.
 
+import type { HeroId } from './heroes';
 import type { FolkId } from './kit';
 
 export type Fx =
-  /** Damage. `per`: that much more for each card showing its back in your hand / each card turned over this turn. */
-  | { k: 'dmg'; n: number; times?: number; all?: true; per?: 'backs' | 'flips'; more?: number }
-  | { k: 'block'; n: number; per?: 'backs'; more?: number }
+  /** Damage. `per`: that much `more` for each of something (`Per`). */
+  | { k: 'dmg'; n: number; times?: number; all?: true; per?: Per; more?: number }
+  | { k: 'block'; n: number; per?: Per; more?: number }
   | { k: 'draw'; n: number }
   | { k: 'energy'; n: number }
   | { k: 'heal'; n: number }
@@ -16,13 +17,21 @@ export type Fx =
   /** DAZED: deals a quarter less. */
   | { k: 'dazed'; n: number; all?: true }
   | { k: 'power'; n: number }
+  /** Puts up TURRETS / has them all shoot, there and then. */
+  | { k: 'build'; n: number }
+  | { k: 'fire' }
+  /** SPARK: on the next attack, every hit, and then it's gone. */
+  | { k: 'spark'; n: number }
   /** Lasts all fight (Perks in fight.ts). */
   | { k: 'perk'; what: Perk; n: number }
   | { k: 'flipHand' }
   /** Turn over cards you choose. Always a side's last effect: the fight waits for you to choose. */
   | { k: 'flip'; n: number };
 
-export type Perk = 'aegis' | 'spring' | 'sketch' | 'rope';
+/** Cards in your hand showing their backs / turned over this turn / TURRETS up / other cards in your hand. */
+export type Per = 'backs' | 'flips' | 'turrets' | 'hand';
+export const PERKS = ['aegis', 'spring', 'sketch', 'rope', 'turret', 'oil', 'line', 'plate', 'dynamo', 'cling', 'hum'] as const;
+export type Perk = (typeof PERKS)[number];
 export type Kind = 'attack' | 'skill' | 'power' | 'blank';
 export type Rarity = 'starter' | 'common' | 'uncommon' | 'rare' | 'junk';
 
@@ -36,31 +45,33 @@ export interface Side {
   /** What's drawn on it: a drawing (src/ui/art.ts), or somebody's portrait. */
   art: string;
 }
-/** `from`: somebody who has to come home first. */
-export interface CardDef { front: Side; rarity: Rarity; from?: FolkId }
-export interface BackDef { side: Side; rarity: Exclude<Rarity, 'starter' | 'junk'>; from?: FolkId }
+/** `from`: somebody who has to come home first. `hero`: only they're offered it. */
+export interface CardDef { front: Side; rarity: Rarity; from?: FolkId; hero?: HeroId }
+export interface BackDef { side: Side; rarity: Exclude<Rarity, 'starter' | 'junk'>; from?: FolkId; hero?: HeroId }
 
 const card = (rarity: Rarity, name: string, cost: number, kind: Kind, art: string, fx: Fx[], erase?: true): CardDef => ({ rarity, front: { name, cost, kind, fx, art, ...(erase && { erase }) } });
 const back = (rarity: BackDef['rarity'], name: string, cost: number, kind: Kind, art: string, fx: Fx[], erase?: true): BackDef => ({ rarity, side: { name, cost, kind, fx, art, ...(erase && { erase }) } });
 
+const only = <T extends object>(hero: HeroId, d: T) => ({ ...d, hero });
+
 const FRONTS = {
   // --- What you start with ---
-  shot: card('starter', 'ULTRA SHOT', 1, 'attack', 'shot', [{ k: 'dmg', n: 6 }]),
+  shot: only('ultraguy', card('starter', 'ULTRA SHOT', 1, 'attack', 'shot', [{ k: 'dmg', n: 6 }])),
   guard: card('starter', 'GUARD', 1, 'skill', 'guard', [{ k: 'block', n: 5 }]),
-  charge: card('starter', 'CHARGE SHOT', 2, 'attack', 'charge', [{ k: 'dmg', n: 9 }, { k: 'open', n: 2 }]),
+  charge: only('ultraguy', card('starter', 'CHARGE SHOT', 2, 'attack', 'charge', [{ k: 'dmg', n: 9 }, { k: 'open', n: 2 }])),
   turn: card('starter', 'TURN IT OVER', 0, 'skill', 'turn', [{ k: 'flip', n: 1 }]),
   // --- Common ---
-  rapid: card('common', 'RAPID FIRE', 1, 'attack', 'rapid', [{ k: 'dmg', n: 3, times: 3 }]),
-  slide: card('common', 'SLIDE KICK', 1, 'attack', 'slide', [{ k: 'dmg', n: 5 }, { k: 'block', n: 4 }]),
-  spread: card('common', 'SPREAD SHOT', 1, 'attack', 'spread', [{ k: 'dmg', n: 6, all: true }]),
+  rapid: only('ultraguy', card('common', 'RAPID FIRE', 1, 'attack', 'rapid', [{ k: 'dmg', n: 3, times: 3 }])),
+  slide: only('ultraguy', card('common', 'SLIDE KICK', 1, 'attack', 'slide', [{ k: 'dmg', n: 5 }, { k: 'block', n: 4 }])),
+  spread: only('ultraguy', card('common', 'SPREAD SHOT', 1, 'attack', 'spread', [{ k: 'dmg', n: 6, all: true }])),
   blade: card('common', 'BIG SWING', 2, 'attack', 'blade', [{ k: 'dmg', n: 15 }]),
-  stomp: card('common', 'BOOT STOMP', 1, 'attack', 'boot', [{ k: 'dmg', n: 7 }, { k: 'open', n: 1 }]),
+  stomp: only('ultraguy', card('common', 'BOOT STOMP', 1, 'attack', 'boot', [{ k: 'dmg', n: 7 }, { k: 'open', n: 1 }])),
   papercut: card('common', 'PAPER CUT', 0, 'attack', 'paper', [{ k: 'dmg', n: 4 }]),
   cover: card('common', 'TAKE COVER', 1, 'skill', 'cover', [{ k: 'block', n: 8 }]),
   flash: card('common', 'FLASHBANG', 1, 'skill', 'flash', [{ k: 'block', n: 5 }, { k: 'dazed', n: 1, all: true }]),
   rayline: card('common', 'GRAPPLE', 1, 'attack', 'rayline', [{ k: 'dmg', n: 6 }, { k: 'draw', n: 1 }]),
   // --- Uncommon ---
-  blast: card('uncommon', 'ULTRA BLAST', 2, 'attack', 'blast', [{ k: 'dmg', n: 12, all: true }]),
+  blast: only('ultraguy', card('uncommon', 'ULTRA BLAST', 2, 'attack', 'blast', [{ k: 'dmg', n: 12, all: true }])),
   backhand: card('uncommon', 'BACKHAND', 1, 'attack', 'hand', [{ k: 'dmg', n: 5, per: 'backs', more: 3 }]),
   combo: card('uncommon', 'COMBO', 1, 'attack', 'combo', [{ k: 'dmg', n: 5, per: 'flips', more: 2 }]),
   page: card('uncommon', 'TURN THE PAGE', 1, 'skill', 'page', [{ k: 'draw', n: 2 }, { k: 'flipHand' }]),
@@ -70,11 +81,40 @@ const FRONTS = {
   dot: card('uncommon', 'DOT', 1, 'skill', '@dot', [{ k: 'heal', n: 6 }], true),
   wick: card('uncommon', 'WICK', 1, 'skill', '@wick', [{ k: 'open', n: 2, all: true }, { k: 'draw', n: 1 }]),
   // --- Rare ---
-  overdrive: card('rare', 'OVERDRIVE', 2, 'power', 'overdrive', [{ k: 'power', n: 3 }], true),
+  overdrive: only('ultraguy', card('rare', 'OVERDRIVE', 2, 'power', 'overdrive', [{ k: 'power', n: 3 }], true)),
   walker: card('rare', 'THE WALKER', 3, 'attack', '@walker', [{ k: 'dmg', n: 10, times: 3 }], true),
   crystal: card('rare', 'FOCUS CRYSTAL', 0, 'skill', 'crystal', [{ k: 'energy', n: 2 }, { k: 'draw', n: 1 }], true),
-  spring: card('rare', 'SPRING HEELS', 1, 'power', 'spring', [{ k: 'perk', what: 'spring', n: 1 }], true),
+  spring: only('ultraguy', card('rare', 'SPRING HEELS', 1, 'power', 'spring', [{ k: 'perk', what: 'spring', n: 1 }], true)),
   sketch: card('rare', 'ROUGH SKETCH', 1, 'power', 'pencil', [{ k: 'perk', what: 'sketch', n: 4 }], true),
+  // --- RIVET'S: put things up, and let them get on with it ---
+  spanner: only('rivet', card('starter', 'SPANNER', 1, 'attack', 'spanner', [{ k: 'dmg', n: 6 }])),
+  turret: only('rivet', card('starter', 'TURRET', 1, 'skill', 'turret', [{ k: 'build', n: 1 }])),
+  rivetgun: only('rivet', card('common', 'RIVET GUN', 1, 'attack', 'rivetgun', [{ k: 'dmg', n: 4, times: 2 }])),
+  weld: only('rivet', card('common', 'SPOT WELD', 1, 'skill', 'weld', [{ k: 'block', n: 5, per: 'turrets', more: 1 }])),
+  hammer: only('rivet', card('common', 'HAMMER', 2, 'attack', 'hammer', [{ k: 'dmg', n: 12 }, { k: 'block', n: 5 }])),
+  flatpack: only('rivet', card('common', 'FLAT PACK', 1, 'skill', 'flatpack', [{ k: 'block', n: 3 }, { k: 'build', n: 1 }])),
+  crossfire: only('rivet', card('uncommon', 'CROSSFIRE', 1, 'attack', 'crossfire', [{ k: 'dmg', n: 5, per: 'turrets', more: 2 }])),
+  volley: only('rivet', card('uncommon', 'ALL AT ONCE', 1, 'skill', 'spread', [{ k: 'fire' }, { k: 'draw', n: 1 }])),
+  pair: only('rivet', card('uncommon', 'A PAIR OF THEM', 2, 'skill', 'pair', [{ k: 'build', n: 2 }, { k: 'block', n: 4 }])),
+  oilcan: only('rivet', card('uncommon', 'OIL CAN', 1, 'power', 'oil', [{ k: 'perk', what: 'oil', n: 1 }], true)),
+  assembly: only('rivet', card('rare', 'PRODUCTION LINE', 2, 'power', 'factory', [{ k: 'perk', what: 'line', n: 1 }], true)),
+  riveted: only('rivet', card('rare', 'RIVETED ON', 1, 'power', 'bolted', [{ k: 'perk', what: 'plate', n: 1 }], true)),
+  bigone: only('rivet', card('rare', 'THE BIG ONE', 2, 'attack', 'blast', [{ k: 'dmg', n: 8, all: true, per: 'turrets', more: 3 }])),
+  // --- PIP'S: turn things over, and save it up ---
+  zap: only('pip', card('starter', 'ZAP', 1, 'attack', 'zap', [{ k: 'dmg', n: 5 }])),
+  buzz: only('pip', card('starter', 'BUZZ', 0, 'skill', 'spark', [{ k: 'spark', n: 3 }])),
+  bzzt: only('pip', card('common', 'BZZT', 1, 'attack', 'bzzt', [{ k: 'dmg', n: 2, times: 3 }])),
+  crackle: only('pip', card('common', 'CRACKLE', 1, 'skill', 'crackle', [{ k: 'block', n: 6 }, { k: 'spark', n: 2 }])),
+  bwee: only('pip', card('common', 'BWEE!', 0, 'skill', 'bwee', [{ k: 'spark', n: 1 }, { k: 'draw', n: 1 }])),
+  dart: only('pip', card('common', 'DART', 0, 'attack', 'dart', [{ k: 'dmg', n: 3 }, { k: 'block', n: 2 }])),
+  pounce: only('pip', card('uncommon', 'POUNCE', 1, 'attack', 'paw', [{ k: 'dmg', n: 4, per: 'hand', more: 2 }])),
+  charged: only('pip', card('uncommon', 'FULLY CHARGED', 1, 'skill', 'battery', [{ k: 'spark', n: 9 }])),
+  juggle: only('pip', card('uncommon', 'JUGGLE', 0, 'skill', 'juggle', [{ k: 'spark', n: 1 }, { k: 'flip', n: 2 }])),
+  burrow: only('pip', card('uncommon', 'UNDER THE PILE', 1, 'skill', 'pile', [{ k: 'block', n: 4, per: 'hand', more: 1 }])),
+  dynamo: only('pip', card('uncommon', 'DYNAMO', 1, 'power', 'dynamo', [{ k: 'perk', what: 'dynamo', n: 2 }], true)),
+  cling: only('pip', card('rare', 'STATIC CLING', 2, 'power', 'cling', [{ k: 'perk', what: 'cling', n: 1 }], true)),
+  storm: only('pip', card('rare', 'STORM IN A TIN', 2, 'attack', 'storm', [{ k: 'dmg', n: 4, times: 3, all: true }])),
+  hum: only('pip', card('rare', 'STILL HUMMING', 1, 'power', 'hum', [{ k: 'spark', n: 4 }, { k: 'perk', what: 'hum', n: 1 }], true)),
   // --- Nobody's idea of a card. (Turn it over, and it's only a BLANK) ---
   glitch: card('junk', 'GLITCH', 1, 'skill', 'glitch', [], true),
   // --- And whoever's come home ---
@@ -116,11 +156,18 @@ const BACKS_DRAWN = {
   reedbed: { ...back('common', 'REEDBED', 1, 'attack', 'slide', [{ k: 'dmg', n: 6 }, { k: 'dazed', n: 1 }, { k: 'block', n: 3 }]), from: 'reed' },
   decree: { ...back('uncommon', 'DECREE', 2, 'attack', 'blast', [{ k: 'dmg', n: 13, all: true }, { k: 'dazed', n: 1, all: true }]), from: 'mayor' },
   belay: { ...back('rare', 'BELAY', 1, 'skill', 'rayline', [{ k: 'block', n: 8 }, { k: 'energy', n: 1 }]), from: 'plum' },
+  underside: only('rivet', back('common', 'UNDERSIDE', 1, 'skill', 'bolted', [{ k: 'block', n: 7, per: 'turrets', more: 1 }])),
+  popup: only('rivet', back('uncommon', 'POP-UP', 1, 'skill', 'flatpack', [{ k: 'build', n: 1 }, { k: 'block', n: 6 }])),
+  misfire: only('rivet', back('uncommon', 'MISFIRE', 0, 'skill', 'turret', [{ k: 'fire' }])),
+  prickle: only('pip', back('common', 'PRICKLE', 0, 'skill', 'spark', [{ k: 'spark', n: 4 }])),
+  aftershock: only('pip', back('uncommon', 'AFTERSHOCK', 1, 'attack', 'zap', [{ k: 'dmg', n: 8 }, { k: 'spark', n: 3 }])),
+  earthed: only('pip', back('uncommon', 'EARTHED', 1, 'skill', 'crackle', [{ k: 'block', n: 8 }, { k: 'spark', n: 3 }])),
 } satisfies Record<string, BackDef>;
 export type DrawnId = keyof typeof BACKS_DRAWN;
 export type BackId = DrawnId | 'trace';
 export const BACKS: Record<DrawnId, BackDef> = BACKS_DRAWN;
 export const BACK_IDS: readonly BackId[] = [...(Object.keys(BACKS_DRAWN) as DrawnId[]), 'trace'];
+export const backHero = (b: BackId): HeroId | undefined => (b === 'trace' ? undefined : BACKS[b].hero);
 export const backFrom = (b: BackId): FolkId | undefined => (b === 'trace' ? undefined : BACKS[b].from);
 export const backRarity = (b: BackId): BackDef['rarity'] => (b === 'trace' ? 'uncommon' : BACKS[b].rarity);
 
@@ -137,7 +184,7 @@ export interface Card {
 const finer = new Map<CardId, Side>(), softer = new Map<number, Side>([[0, BLANK]]);
 /** One more on the first number it's got to count with; or if there isn't one, a little SHIELD. */
 function finest(s: Side): Side {
-  const i = s.fx.findIndex((f) => f.k === 'dmg' || f.k === 'block' || f.k === 'heal' || f.k === 'power' || f.k === 'perk');
+  const i = s.fx.findIndex((f) => f.k === 'dmg' || f.k === 'block' || f.k === 'heal' || f.k === 'power' || f.k === 'perk' || f.k === 'spark');
   return { ...s, fx: i < 0 ? [{ k: 'block', n: 2 }, ...s.fx] : s.fx.map((f, k) => (k === i ? { ...f, n: (f as { n: number }).n + 1 } as Fx : f)) };
 }
 export function frontOf(c: Card): Side {
@@ -161,5 +208,3 @@ export const facing = (c: Held): Side => (c.over ? backOf(c) : frontOf(c));
 export const otherSide = (c: Held): Side => (c.over ? frontOf(c) : backOf(c));
 /** Has to be aimed at somebody. */
 export const aimed = (s: Side): boolean => s.fx.some((f) => (f.k === 'dmg' || f.k === 'open' || f.k === 'dazed') && !f.all);
-
-export const STARTING_DECK: readonly CardId[] = ['shot', 'shot', 'shot', 'shot', 'guard', 'guard', 'guard', 'guard', 'charge', 'turn'];
