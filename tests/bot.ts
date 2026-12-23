@@ -54,8 +54,10 @@ const rank = (r: string) => ({ common: 1, uncommon: 2, rare: 3 })[r] ?? 0;
 
 export interface Bout { act: number; stop: string; foes: string; turns: number; cost: number; won: boolean }
 export interface Outcome { run: Run; row: number; won: boolean; turns: number[]; left: number[]; fights: Bout[] }
-export function botRun(seed: number, kit?: Kit, after?: (f: Fight) => void): Outcome {
-  const r = newRun(seed, kit), mind = { seed: seed ^ 0x5bd1 }, turns: number[] = [], left: number[] = [], fights: Bout[] = [];
+export const botRun = (seed: number, kit?: Kit, after?: (f: Fight) => void): Outcome => playOn(newRun(seed, kit), seed, after);
+/** From wherever it's got to. */
+export function playOn(r: Run, seed: number, after?: (f: Fight) => void): Outcome {
+  const mind = { seed: seed ^ 0x5bd1 }, turns: number[] = [], left: number[] = [], fights: Bout[] = [];
   for (let n = 0; n < 200 && r.stage.k !== 'won' && r.stage.k !== 'lost'; n++) {
     const s = r.stage;
     if (s.k === 'start') takeTool(r, s.tools[0]);

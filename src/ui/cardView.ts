@@ -10,9 +10,12 @@ export const marked = (t: string): string => t
   .replace(/\{([+-])(\d+)\}/g, (_, s: string, n: string) => `<b class="${s === '+' ? 'up' : 'down'}">${n}</b>`)
   .replace(new RegExp(`\\b(${Object.keys(GLOSSARY).sort((a, b) => b.length - a.length).join('|')})\\b`, 'g'), '<em>$1</em>');
 
+/** More words than this, and they're set smaller. */
+const LONG = 66;
 export function faceHtml(s: Side, w: Words = {}, other?: Side): string {
+  const words = describe(s, w);
   return `<div class="cost">${s.cost}</div><div class="name">${s.name}</div><div class="art">${art(s.art)}</div>`
-    + `<div class="text"><span>${marked(describe(s, w))}</span></div><div class="foot"><span>${KIND[s.kind]}</span>${other ? `<span class="other">↻ ${other.name}</span>` : ''}</div>`;
+    + `<div class="text${words.replace(/[{}+]/g, '').length > LONG ? ' long' : ''}"><span>${marked(words)}</span></div><div class="foot"><span>${KIND[s.kind]}</span>${other ? `<span class="other">↻ ${other.name}</span>` : ''}</div>`;
 }
 export interface CardEl extends HTMLDivElement { front: HTMLDivElement; rear: HTMLDivElement }
 export function cardEl(c: Card, over = false): CardEl {

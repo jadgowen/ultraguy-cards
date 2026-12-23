@@ -68,6 +68,7 @@ button small { display: block; font: 700 13px/1.25 ui-rounded, system-ui, sans-s
 .rear .art .portrait { filter: grayscale(1) contrast(0.8) opacity(0.75); }
 .k-blank .drawing { opacity: 0.35; }
 .text { flex: 1; min-height: 0; margin: 4% 5% 0; padding: 0 3%; display: grid; place-items: center; font-weight: 700; line-height: 1.2; text-wrap: balance; background: #fffdf4; border-radius: 0.5em; }
+.text.long { font-size: 0.88em; line-height: 1.15; }
 .rear .text { background: none; }
 .up { color: #15803d; } .down { color: #c02626; }
 .foot { display: flex; justify-content: space-between; align-items: center; gap: 0.4em; padding: 0.15em 0.7em 0.25em; font-size: 0.78em; white-space: nowrap; color: #fff; }
