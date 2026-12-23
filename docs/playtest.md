@@ -23,4 +23,6 @@ much an answer would change:
     your cards do? If so, the other places could have two sides as well.
 16. **The movement.** Is there too much of it by the tenth fight? Does it slow you down, or your phone? Does a boss's entrance get old?
 
+17. **Picking a card for a back.** Is tap, look, then DRAW IT right, or is it a tap too many once you know your deck?
+
 To see late things early, copy your game first: THE BOOK, MOVE YOUR GAME.

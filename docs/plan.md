@@ -147,6 +147,10 @@ blank, and a run is you deciding what goes on them.
 33. **ENTRANCES AND WEATHER.** Anybody big drops in under their own name, says HALFWAY (and glows) when they get there, and goes out with a bang. Every place has something in the
     air (`weather`, fx.ts), in fights and on the map: fireflies, balloons, embers, bubbles, rain, blocks falling both ways.
 
+34. **LOOK BEFORE YOU DRAW** (from playtesting). Picking a card out of your deck only turns it over: a mouse does it by pointing, a finger by tapping. A bar along the bottom says
+    what's there now and what'd go there instead, and nothing's done till you press its button (`pick`, screens.ts: backs, rubbing out, and events). Pop-ups come up from the bottom
+    on a phone, and in the middle anywhere else; the pause menu's got switches, and giving up asks properly.
+
 ## Next, roughly in order
-34. Two-sided music for the other places, if DOWNTOWN's goes down well.
-35. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+35. Two-sided music for the other places, if DOWNTOWN's goes down well.
+36. Whatever playtesting turns up (`docs/playtest.md` has what to look for).

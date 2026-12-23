@@ -10,24 +10,40 @@ import { POCKETS, STICKERS, type StickerId } from '../game/stickers';
 import { TOOLS, type ToolId } from '../game/tools';
 import { keep, kept } from '../save';
 import { art, icon, portrait } from './art';
-import { drift } from './fx';
+import { calm, drift } from './fx';
 import { cardEl, faceHtml, marked, meanings, sideEl } from './cardView';
 import { button, el } from './dom';
 import { sfx, toggle } from './sound';
 
 export const standing = (who: string): HTMLElement => { const d = el('div'); d.innerHTML = portrait(who, 'hero'); return d.firstElementChild as HTMLElement; };
 
-/** Something over the top of everything. Shut by its button, Esc, or a tap outside it. */
+/** Something over the top of everything: up from the bottom on a phone, in the middle anywhere else. Shut by its button, Esc, or a tap outside it. */
 export function overlay(title: string, fill: (box: HTMLElement, shut: () => void) => void, close = 'CLOSE'): () => void {
-  const o = el('div', 'overlay'), box = el('div', 'box'), body = el('div', 'inside');
-  const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); shut(); } };
-  const shut = () => { o.remove(); removeEventListener('keydown', key, true); };
+  const o = el('div', 'overlay'), box = el('div', 'box'), body = el('div', 'inside'), before = document.activeElement;
+  const all = document.getElementById('app')!;
+  const key = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || [...all.querySelectorAll('.overlay:not(.going)')].pop() !== o) return; // (just the one on top)
+    e.stopImmediatePropagation();
+    shut();
+  };
+  const shut = () => {
+    if (o.classList.contains('going')) return;
+    removeEventListener('keydown', key, true);
+    o.classList.add('going');
+    if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+    if (calm()) o.remove(); else setTimeout(() => o.remove(), 170);
+  };
   addEventListener('keydown', key, true);
   o.addEventListener('click', (e) => { if (e.target === o) shut(); });
-  box.append(el('h2', '', title), body, button(close, 'plain', shut));
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', title);
+  box.tabIndex = -1;
+  box.append(el('h2', '', title), body, button(close, 'plain shut', shut));
   o.append(box);
   fill(body, shut);
-  document.getElementById('app')!.append(o);
+  all.append(o);
+  box.focus({ preventScroll: true });
   return shut;
 }
 
@@ -40,24 +56,58 @@ export function bothSides(c: Card): void {
     box.append(row, el('div', 'meanings', meanings(f, b)));
   });
 }
-function grid(cards: readonly (Card | Held)[], tap: (c: Card) => void, can: (c: Card) => boolean = () => true, /** Fronts as they'd be with this on the back. */ with_?: BackId): HTMLElement {
+/** Point at one with a mouse (or get to it with Tab), and it turns over while you're there. */
+function peeks(b: HTMLElement, e: HTMLElement, over: boolean): void {
+  const turn = (on: boolean) => e.classList.toggle('over', (on || b.classList.contains('chosen')) !== over);
+  b.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse') turn(true); });
+  b.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') turn(false); });
+  b.addEventListener('focus', () => { if (b.matches(':focus-visible')) turn(true); });
+  b.addEventListener('blur', () => turn(false));
+}
+function grid(cards: readonly (Card | Held)[], tap: (c: Card, b: HTMLElement) => void, can: (c: Card) => boolean = () => true, /** Fronts as they'd be with this on the back. */ with_?: BackId): HTMLElement {
   const g = el('div', 'grid');
   for (const c of cards) {
-    const b = el('button', 'pickable');
+    const b = el('button', can(c) ? 'pickable' : 'pickable cant'), over = 'over' in c && c.over;
     b.type = 'button';
-    b.disabled = !can(c);
     b.setAttribute('aria-label', `${CARDS[c.id].front.name}, back: ${backOf(c).name}`);
-    const e = cardEl(c, 'over' in c && c.over);
+    const e = cardEl(c, over);
     if (with_ && can(c)) e.front.innerHTML = faceHtml(frontOf({ ...c, back: with_ }), {}, backOf(c));
     b.append(e);
-    b.addEventListener('click', () => tap(c));
+    peeks(b, e, over);
+    b.addEventListener('click', () => tap(c, b));
     g.append(b);
   }
   return g;
 }
+const mouse = (): boolean => matchMedia('(hover: hover)').matches;
+interface Picking { note?: string; can?: (c: Card) => boolean; with_?: BackId; /** What it says once you've one in mind. */ says: (c: Card) => string; cant?: string; go: string; close: string; done: (c: Card) => void }
+/** Pick a card out of your deck. A tap only turns it over, to show what's on its back: nothing's done till you say so, along the bottom. */
+function pick(title: string, deck: readonly Card[], p: Picking): void {
+  overlay(title, (box, shut) => {
+    const can = p.can ?? (() => true), bar = el('div', 'sure'), words = el('div', 'said'), hint = `<p>${mouse() ? 'Point at a card to see its back. Click to choose it.' : 'Tap a card to see its back.'}</p>`;
+    let on: { c: Card; b: HTMLElement } | null = null;
+    const go = button(p.go, 'main', () => { if (!on || !can(on.c)) return; shut(); p.done(on.c); });
+    const choose = (next: typeof on) => {
+      if (on) { on.b.classList.remove('chosen'); on.b.setAttribute('aria-pressed', 'false'); on.b.querySelector('.card')!.classList.remove('over'); }
+      on = next;
+      if (on) { on.b.classList.add('chosen'); on.b.setAttribute('aria-pressed', 'true'); on.b.querySelector('.card')!.classList.add('over'); sfx('whoosh', 0.3, 1.3); }
+      words.innerHTML = !on ? hint : can(on.c) ? p.says(on.c) : `<h4>${CARDS[on.c.id].front.name}</h4><p>${p.cant ?? 'Not this one.'}</p>`;
+      go.disabled = !on || !can(on.c);
+      on?.b.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+    };
+    if (p.note) box.append(el('p', 'note', p.note));
+    box.append(grid(deck, (c, b) => choose(on?.c === c ? null : { c, b }), can, p.with_));
+    bar.setAttribute('aria-live', 'polite');
+    bar.append(words, go);
+    box.after(bar);
+    choose(null);
+  }, p.close);
+}
+/** What a side is, in a line. */
+const sideLine = (label: string, s: Side): string => `<p class="${label === 'NOW' ? 'now' : ''}"><i>${label}</i> <b>${s.name}</b> <small>${s.cost} energy</small> <span>${marked(describe(s))}</span></p>`;
 export function showCards(title: string, cards: readonly (Card | Held)[]): void {
   overlay(title, (box) => {
-    box.append(el('p', 'note', cards.length ? 'Tap one to see both sides.' : 'Nothing here.'), grid(cards, bothSides));
+    box.append(el('p', 'note', !cards.length ? 'Nothing here.' : mouse() ? 'Point at one to turn it over. Click for both sides.' : 'Tap one to see both sides.'), grid(cards, bothSides));
   });
 }
 
@@ -86,17 +136,31 @@ function sounds(box: HTMLElement): void {
     box.append(b);
   }
 }
+/** Something that's one thing or the other. */
+function flick(name: string, on: () => boolean, turn: () => void): HTMLButtonElement {
+  const b = button('', 'flick', () => { turn(); say(); }), say = () => { b.innerHTML = `<span>${name}</span><i></i>`; b.setAttribute('aria-checked', String(on())); };
+  b.setAttribute('role', 'switch');
+  say();
+  return b;
+}
 export function menu(leave: () => void, abandon: (() => void) | null): void {
   overlay('PAUSED', (box, shut) => {
-    const list = el('div', 'list');
-    sounds(list);
-    const quick = button(`FIGHTS: ${kept.quick ? 'QUICK' : 'NORMAL SPEED'}`, 'plain', () => { kept.quick = !kept.quick; keep(); quick.textContent = `FIGHTS: ${kept.quick ? 'QUICK' : 'NORMAL SPEED'}`; });
-    list.append(quick, button('HOW TO PLAY', 'plain', () => { shut(); help(); }), button('SAVE AND LEAVE', 'plain', () => { shut(); leave(); }));
+    const set = el('div', 'flicks'), list = el('div', 'list');
+    set.append(
+      flick('MUSIC', () => kept.music, () => toggle('music')),
+      flick('EFFECTS', () => kept.sfx, () => toggle('sfx')),
+      flick('QUICK FIGHTS', () => kept.quick, () => { kept.quick = !kept.quick; keep(); }),
+    );
+    list.append(button('HOW TO PLAY', 'plain', help), button('SAVE AND LEAVE', 'plain', () => { shut(); leave(); }));
     if (abandon) {
-      const b = button('GIVE UP THIS RUN', 'plain bad', () => { if (b.dataset.sure) { shut(); abandon(); } else { b.dataset.sure = '1'; b.textContent = 'SURE? TAP AGAIN'; } });
+      const b = button('GIVE UP THIS RUN', 'quiet', () => {
+        const row = el('div', 'pair');
+        row.append(button('KEEP GOING', 'plain', () => row.replaceWith(b)), button('GIVE UP', 'plain bad', () => { shut(); abandon(); }));
+        b.replaceWith(row);
+      });
       list.append(b);
     }
-    box.append(list);
+    box.append(set, list);
   }, 'BACK TO IT');
 }
 
@@ -222,17 +286,12 @@ function backEl(b: BackId): HTMLElement {
 }
 /** Which card it goes on. */
 function drawOn(r: Run, b: BackId, done: () => void): void {
-  overlay(`DRAW ${b === 'trace' ? 'A TRACING' : BACKS[b].side.name} ON WHICH?`, (box, shut) => {
-    box.append(el('p', 'note', `These are the fronts${backSide(b).lends ? ', as they’d be with this on the back' : ''}. The strip along the bottom says what’s on the back now.`), grid(r.deck, (c) => {
-      const was = c.back, sure = () => { drawBack(r, b, c.uid); sfx('checkpoint'); shut(); done(); };
-      if (was === null) { sure(); return; }
-      overlay('DRAW OVER IT?', (inner, no) => {
-        const row = el('div', 'both');
-        for (const [label, s] of [['NOW', backOf(c)], ['INSTEAD', backSide(b, c)]] as const) { const d = el('div', 'one', `<h3>${label}</h3>`); d.append(sideEl(s, 'rear')); row.append(d); }
-        inner.append(row, button('DRAW IT', 'main', () => { no(); sure(); }));
-      }, 'NOT THAT ONE');
-    }, (c) => canDraw(c, b), b));
-  }, 'BACK');
+  pick(`DRAW ${b === 'trace' ? 'A TRACING' : BACKS[b].side.name} ON WHICH?`, r.deck, {
+    note: backSide(b).lends ? 'The fronts are as they’d be with this on the back.' : undefined,
+    can: (c) => canDraw(c, b), with_: b, cant: 'It can’t go on this one.', go: 'DRAW IT', close: 'BACK',
+    says: (c) => `<h4>ON THE BACK OF ${CARDS[c.id].front.name}</h4>${sideLine('NOW', backOf(c))}${sideLine('INSTEAD', backSide(b, c))}`,
+    done: (c) => { drawBack(r, b, c.uid); sfx('checkpoint'); done(); },
+  });
 }
 const offer = (cards: HTMLElement[], tap: (i: number) => void): HTMLElement => {
   const row = el('div', 'offer');
@@ -273,9 +332,11 @@ export function reward(r: Run, changed: () => void, learnt = ''): HTMLElement {
 }
 
 function rubWhich(r: Run, changed: () => void): void {
-  overlay('RUB OUT WHICH?', (box, shut) => box.append(grid(r.deck, (c) => {
-    overlay(`RUB OUT ${CARDS[c.id].front.name}?`, (inner, no) => inner.append(button('RUB IT OUT', 'main', () => { no(); shut(); rubOut(r, c.uid); sfx('glitch', 0.6); changed(); })), 'KEEP IT');
-  })), 'BACK');
+  pick('RUB OUT WHICH?', r.deck, {
+    go: 'RUB IT OUT', close: 'KEEP THEM ALL',
+    says: (c) => `<h4>RUB OUT ${CARDS[c.id].front.name}? BOTH SIDES GO.</h4>${sideLine('FRONT', frontOf(c))}${sideLine('BACK', backOf(c))}`,
+    done: (c) => { rubOut(r, c.uid); sfx('glitch', 0.6); changed(); },
+  });
 }
 
 export function rest(r: Run, changed: () => void): HTMLElement {
@@ -342,7 +403,10 @@ export function event(r: Run, changed: () => void): HTMLElement {
     const b = button(`${c.label} <small>${marked(c.note)}</small>`, i ? 'plain' : 'main', () => {
       if (!c.card) { done(i); return; }
       const ok = cardsFor(r, c);
-      overlay(`${c.label}: WHICH?`, (box, shut) => box.append(el('p', 'note', c.note), grid(r.deck, (x) => { shut(); done(i, x.uid); }, (x) => ok.includes(x))), 'BACK');
+      pick(`${c.label}: WHICH?`, r.deck, {
+        note: c.note, can: (x) => ok.includes(x), go: 'THIS ONE', close: 'BACK', done: (x) => done(i, x.uid),
+        says: (x) => `<h4>${CARDS[x.id].front.name}</h4>${sideLine('FRONT', frontOf(x))}${sideLine('BACK', backOf(x))}`,
+      });
     });
     b.disabled = !canChoose(r, c);
     list.append(b);

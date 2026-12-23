@@ -388,7 +388,7 @@ export class Battle {
     this.look();
   }
   private key(e: KeyboardEvent): void {
-    if (this.busy || e.repeat || e.metaKey || e.ctrlKey || document.querySelector('.overlay')) return;
+    if (this.busy || e.repeat || e.metaKey || e.ctrlKey || document.querySelector('.overlay:not(.going)')) return;
     const n = '1234567890'.indexOf(e.key), f = this.f, live = alive(f);
     if (n >= 0 && this.shown[n] !== undefined) {
       const uid = this.shown[n];
