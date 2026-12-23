@@ -82,7 +82,7 @@ function show(): void {
   const at = clear(st.k), bar = el('header', 'top');
   bar.append(
     el('div', 'hp', st.k === 'fight' ? `STOP ${r.path.length} OF ${r.map.length}` : `LIFE <b>${r.hp}</b>/${r.maxHp} ${bolts(r.bolts)}`),
-    ...(r.tools.length ? [toolBar(r)] : []),
+    ...(r.tools.length || (r.stickers.length && st.k !== 'fight') ? [toolBar(r)] : []),
     button(`DECK <b>${r.deck.length}</b>`, 'plain', () => showCards('YOUR DECK', r.deck)),
     button('MENU', 'plain', () => menu(home, () => { r.stage = { k: 'lost', quit: true }; r.fight = null; learnt = []; show(); })),
   );

@@ -9,6 +9,7 @@ import { ACTS, PLACES, type PlaceId, placesIn } from './places';
 import { type Fight, type Harder, startFight } from './fight';
 import type { TwistId } from './twists';
 import { type Dice, below, pick, roll, shuffled } from './rng';
+import { POCKETS, STICKER_IDS, type StickerId } from './stickers';
 import { TOOLS, TOOL_IDS, type ToolId } from './tools';
 
 /** An orange at DOT'S mends this much of you. */
@@ -25,10 +26,10 @@ export type Stage =
   | { k: 'where'; places: PlaceId[] }
   | { k: 'fight' }
   /** Null: had it, or left it. */
-  | { k: 'reward'; bolts: number; cards: CardId[] | null; backs: BackId[] | null; tools: ToolId[] | null }
+  | { k: 'reward'; bolts: number; cards: CardId[] | null; backs: BackId[] | null; tools: ToolId[] | null; /** One you found: in your pocket already, unless it's `spare` (no room). */ sticker?: StickerId; spare?: true }
   | { k: 'rest'; backs: BackId[] }
   /** What's still on the shelf, and whether he'll still rub one out for you. */
-  | { k: 'shop'; tools: ToolId[]; cards: CardId[]; backs: BackId[]; rub: boolean }
+  | { k: 'shop'; tools: ToolId[]; cards: CardId[]; backs: BackId[]; rub: boolean; sticker?: StickerId | null }
   /** `said`: what came of it, once you've chosen. */
   | { k: 'event'; id: EventId; said?: string }
   | { k: 'won' }
@@ -43,6 +44,7 @@ export interface Run {
   deck: Card[];
   bolts: number;
   tools: ToolId[];
+  stickers: StickerId[];
   /** What you set out with. */
   kit: Kit;
   /** Times left to look again. */
@@ -50,7 +52,7 @@ export interface Run {
   /** Second winds left. */
   wind: number;
   /** For the book. */
-  tally: { fights: number; minis: number; backs: number; bought: number; clean: number; blow: number; flips: number; /** Who's been beaten, and how you were when it happened. */ bosses: Beaten[] };
+  tally: { fights: number; minis: number; backs: number; bought: number; clean: number; blow: number; flips: number; /** The most stickers in one fight. */ stuck: number; /** Who's been beaten, and how you were when it happened. */ bosses: Beaten[] };
   uid: number;
   /** What's happened to you. */
   seen: EventId[];
@@ -63,7 +65,7 @@ export interface Run {
   stage: Stage;
   fight: Fight | null;
 }
-export const VERSION = 10;
+export const VERSION = 11;
 
 /** Somebody big in one lane; RIVET'S, whichever way you go; DOT'S in one lane early, and in all of them before the end. */
 function buildMap(d: Dice, at: PlaceId): Node[][] {
@@ -116,15 +118,16 @@ export function makeCard(r: Pick<Run, 'kit'>, uid: number, id: CardId): Card {
 /** How hard everybody is, odd rules and all. */
 function against(k: Kit): Harder {
   const h = hard(k.layer);
-  return { life: h.life * (odd(k, 'strong') ? 1.33 : 1) * (odd(k, 'glass') ? 0.75 : 1) * (odd(k, 'slow') ? 0.67 : 1) * (odd(k, 'echo') ? 1.5 : 1), power: h.power + (odd(k, 'glass') ? 2 : 0), bigPower: h.bigPower, bigLife: h.bigLife + (odd(k, 'tall') ? 0.5 : 0), mist: odd(k, 'mist') ? 1 : 0, energy: (odd(k, 'strong') ? 1 : 0) - (odd(k, 'slow') ? 1 : 0), hand: odd(k, 'hands') ? 2 : 0, encore: odd(k, 'echo') ? 1 : 0 };
+  // (A bit more than it says in enemies.ts: you've got stickers)
+  return { life: h.life * 1.08 * (odd(k, 'strong') ? 1.33 : 1) * (odd(k, 'glass') ? 0.75 : 1) * (odd(k, 'slow') ? 0.67 : 1) * (odd(k, 'echo') ? 1.5 : 1), power: h.power + (odd(k, 'glass') ? 2 : 0), bigPower: h.bigPower, bigLife: h.bigLife + (odd(k, 'tall') ? 0.5 : 0), mist: odd(k, 'mist') ? 1 : 0, energy: (odd(k, 'strong') ? 1 : 0) - (odd(k, 'slow') ? 1 : 0), hand: odd(k, 'hands') ? 2 : 0, encore: odd(k, 'echo') ? 1 : 0 };
 }
-const noTally = (): Run['tally'] => ({ fights: 0, minis: 0, backs: 0, bought: 0, clean: 0, blow: 0, flips: 0, bosses: [] });
+const noTally = (): Run['tally'] => ({ fights: 0, minis: 0, backs: 0, bought: 0, clean: 0, blow: 0, flips: 0, stuck: 0, bosses: [] });
 /** Not everybody starts DOWNTOWN: two to choose from. */
 const whereFirst = (r: Run): Stage => ({ k: 'where', places: shuffled(r.dice, placesIn(0)).slice(0, 2) });
 export function newRun(seed: number, kit: Kit = bareKit()): Run {
   const dice: Dice = { seed: seed | 0 }, map = kit.roam ? [] : buildMap(dice, 'downtown'), b = kit.board, who = HEROES[kit.hero], deck = kit.second ? who.second.deck : who.deck, life = who.life + b.life * 4;
   const r: Run = {
-    version: VERSION, dice, hp: life - hard(kit.layer).down, maxHp: life, deck: deck.map((id, i) => makeCard({ kit }, i + 1, id)), uid: deck.length + 1, bolts: b.pocket * 15, tools: [],
+    version: VERSION, dice, hp: life - hard(kit.layer).down, maxHp: life, deck: deck.map((id, i) => makeCard({ kit }, i + 1, id)), uid: deck.length + 1, bolts: b.pocket * 15, tools: [], stickers: [],
     kit, looks: b.look, wind: b.wind, tally: noTally(), place: 'downtown', before: 0, seen: [], map, path: [], stage: { k: 'map' }, fight: null,
   };
   if (odd(kit, 'rich')) r.bolts = 150;
@@ -134,6 +137,7 @@ export function newRun(seed: number, kit: Kit = bareKit()): Run {
   if (odd(kit, 'seen')) for (const c of r.deck) if (canDraw(c, 'trace')) c.back = 'trace';
   const some = (odd(kit, 'tools') ? 3 : 0) + (odd(kit, 'tall') ? 2 : 0);
   if (some) for (const t of offerTools(r, some)) gainTool(r, t);
+  for (let i = odd(kit, 'stuck') ? POCKETS : b.album; i > 0; i--) gainSticker(r, aSticker(r));
   // The head start: an ordinary back each, on different sorts of card if it can
   const plain = BACK_IDS.filter((x) => backRarity(x) === 'common' && !backFrom(x) && !backHero(x));
   for (const c of shuffled(dice, r.deck.filter((x) => x.id !== 'turn')).slice(0, odd(kit, 'backs') ? 99 : b.head)) if (canDraw(c, 'jab')) c.back = pick(dice, plain);
@@ -163,6 +167,7 @@ export function go(r: Run, i: number): boolean {
     r.stage = { k: 'fight' };
     r.fight = startFight(r.deck, r.hp, r.maxHp, n.foes, r.dice, r.tools, against(r.kit), r.kit.hero);
     r.fight.wind = r.wind;
+    r.fight.stickers = [...r.stickers];
     r.dice = r.fight.dice;
   }
   return true;
@@ -196,6 +201,7 @@ export const PRICE = {
   card: { starter: 0, junk: 0, common: 20, uncommon: 32, rare: 50 },
   back: { common: 18, uncommon: 28, rare: 42 },
   rub: 35,
+  sticker: 24,
 };
 /** What a fight pays (about: a few bolts either way). */
 const PAY = { early: 14, fight: 20, miniboss: 35, boss: 45 };
@@ -204,7 +210,35 @@ export const toolPrice = (r: Run, t: ToolId): number => asked(r, PRICE.tool[TOOL
 export const cardPrice = (r: Run, c: CardId): number => asked(r, PRICE.card[CARDS[c].rarity]);
 export const backPrice = (r: Run, b: BackId): number => asked(r, PRICE.back[backRarity(b)]);
 export const rubPrice = (r: Run): number => asked(r, PRICE.rub);
-const stock = (r: Run): Stage => ({ k: 'shop', tools: offerTools(r, 3 + r.kit.board.shelf), cards: offerCards(r), backs: offerBacks(r), rub: true });
+const stock = (r: Run): Stage => ({ k: 'shop', tools: offerTools(r, 3 + r.kit.board.shelf), cards: offerCards(r), backs: offerBacks(r), rub: true, sticker: aSticker(r) });
+
+// --- Stickers ---
+/** One you haven't got already. */
+export const aSticker = (r: Run): StickerId => pick(r.dice, STICKER_IDS.filter((s) => !r.stickers.includes(s)));
+/** Into a pocket: or in place of the one at `drop`, if they're full. */
+export function gainSticker(r: Run, s: StickerId, drop?: number): boolean {
+  if (r.stickers.length < POCKETS) r.stickers.push(s);
+  else if (drop !== undefined && r.stickers[drop]) r.stickers[drop] = s;
+  else return false;
+  return true;
+}
+/** The one there wasn't room for. */
+export function swapSticker(r: Run, drop: number): boolean {
+  const s = r.stage;
+  if (s.k !== 'reward' || !s.sticker || !s.spare || !gainSticker(r, s.sticker, drop)) return false;
+  delete s.spare;
+  return true;
+}
+export const stickerPrice = (r: Run): number => asked(r, PRICE.sticker);
+export function buySticker(r: Run, drop?: number): boolean {
+  const s = r.stage;
+  if (s.k !== 'shop' || !s.sticker || (r.stickers.length >= POCKETS && !r.stickers[drop ?? -1]) || !pay(r, stickerPrice(r))) return false;
+  gainSticker(r, s.sticker, drop);
+  s.sticker = null;
+  return true;
+}
+/** How often a fight leaves one behind. (Somebody big always does) */
+const LEFT = 0.25;
 
 export function gainTool(r: Run, t: ToolId): void {
   r.tools.push(t);
@@ -243,7 +277,7 @@ export function lookAgain(r: Run): boolean {
   const s = r.stage;
   if (!r.looks || (s.k !== 'reward' && s.k !== 'shop' && s.k !== 'start')) return false;
   if (s.k === 'start') s.tools = offerTools(r, s.tools.length);
-  else if (s.k === 'shop') { s.tools = offerTools(r, s.tools.length); s.cards = offerCards(r).slice(0, s.cards.length); s.backs = offerBacks(r).slice(0, s.backs.length); }
+  else if (s.k === 'shop') { s.tools = offerTools(r, s.tools.length); s.cards = offerCards(r).slice(0, s.cards.length); s.backs = offerBacks(r).slice(0, s.backs.length); if (s.sticker) s.sticker = aSticker(r); }
   else {
     if (!s.cards && !s.backs && !s.tools) return false;
     const from = nodeAt(r)!.stop === 'fight' ? 'fight' : 'miniboss';
@@ -261,11 +295,13 @@ export function settle(r: Run): void {
   if (!f?.over || r.stage.k !== 'fight') return;
   r.hp = f.you.hp;
   r.wind = f.wind;
+  r.stickers = f.stickers;
   r.dice = f.dice; // (loaded from a save, they're two)
   r.fight = null;
   const stop = nodeAt(r)!.stop, t = r.tally;
   t.blow = Math.max(t.blow, f.blow);
   t.flips = Math.max(t.flips, f.most);
+  t.stuck = Math.max(t.stuck, f.peeled);
   if (f.over === 'won') { if (stop === 'miniboss') t.minis++; else if (stop === 'fight') t.fights++; else t.bosses.push({ boss: PLACES[r.place].boss, hp: r.hp, deck: r.deck.length, tools: r.tools.length, drawn: r.deck.filter((c) => c.back !== null).length, bought: t.bought }); if (!f.lost) t.clean++; }
   if (f.over === 'lost') r.stage = { k: 'lost' };
   else if (stop === 'boss' && PLACES[r.place].act >= ACTS - (r.kit.desk ? 0 : 1)) r.stage = { k: 'won' };
@@ -275,6 +311,7 @@ export function settle(r: Run): void {
     const bolts = Math.round((1 - hard(r.kit.layer).pay) * PAY[stop === 'miniboss' || stop === 'boss' ? stop : rowOf(r) < 2 && !r.before ? 'early' : 'fight']) - 2 + below(r.dice, 5) + (r.tools.includes('key') ? 8 : 0);
     r.bolts += bolts;
     r.stage = { bolts, tools: stop === 'boss' ? offerTools(r, 3 + r.kit.board.shelf) : stop === 'miniboss' ? offerTools(r, 2) : null, k: 'reward', cards: offerCards(r, from), backs: offerBacks(r, from) };
+    if (stop === 'miniboss' || (stop === 'fight' && (odd(r.kit, 'stuck') || roll(r.dice) < LEFT))) { const s = aSticker(r); Object.assign(r.stage, { sticker: s, ...(!gainSticker(r, s) && { spare: true }) }); }
   }
 }
 
@@ -376,5 +413,12 @@ export function upToDate(r: Run): Run | null {
   if (r.version === 8) { r.version = 9; for (const e of r.fight?.foes ?? []) e.mist = 0; }
   // (9: when CULL wasn't somebody you could be)
   if (r.version === 9) { r.version = 10; if (r.fight) Object.assign(r.fight.perks, { scrap: 0, lens: 0 }); }
+  // (10: before there were stickers)
+  if (r.version === 10) {
+    Object.assign(r, { version: 11, stickers: [] });
+    r.tally.stuck = 0;
+    r.kit.board.album = 0;
+    if (r.fight) Object.assign(r.fight, { stickers: [], peeled: 0 });
+  }
   return r.version === VERSION ? r : null;
 }

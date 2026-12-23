@@ -14,6 +14,7 @@ const B = {
   regular: { name: 'RIVET’S REGULAR', who: 'rivet', costs: [35, 80], says: (n) => `${n * 10}% off everything at RIVET’S.` },
   pencil: { name: 'SOFTER PENCIL', who: 'crane', costs: [60, 140], says: (n) => `BLANKS give ${n} more SHIELD.` },
   toolbox: { name: 'TOOLBOX', who: 'walker', costs: [100, 200], says: (n) => `Set out with a tool: pick one of ${n + 1}.` },
+  album: { name: 'STICKER ALBUM', who: 'stamp', costs: [40, 90], says: (n) => `Set out with ${n === 1 ? 'a sticker' : `${n} stickers`}.` },
   shelf: { name: 'A LONGER SHELF', who: 'bobbin', costs: [80], says: () => 'One more tool to choose from, at RIVET’S and off every lieutenant.' },
   blanket: { name: 'A BLANKET IN THE CAB', who: 'reed', costs: [50, 100], says: (n) => `RIVET patches up ${70 + n * 10}% of what you’ve lost between acts.` },
   picnic: { name: 'STAY A WHILE', who: 'mayor', costs: [180], says: () => 'Have a third of an orange at DOT’S, whatever else you stop for.' },

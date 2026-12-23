@@ -2,7 +2,8 @@
 // is which card, or which tool). Pure: a choice changes the run, and says what came of it.
 import { BACKS, CARDS, type BackId, type Card, type Rarity, backOf, backRarity } from './cards';
 import { below, pick, roll } from './rng';
-import { type Run, backPool, canDraw, cardPool, gainTool, makeCard, offerTools } from './run';
+import { POCKETS, STICKERS } from './stickers';
+import { type Run, aSticker, backPool, canDraw, cardPool, gainSticker, gainTool, makeCard, offerTools } from './run';
 import { TOOLS } from './tools';
 
 export interface Choice {
@@ -42,6 +43,14 @@ const E = {
     choices: [
       { label: 'DO THAT BIT', note: 'An uncommon back, on a BLANK of yours.', card: (c) => c.back === null && canDraw(c, 'jab'), go: (r, c) => { const b = aBack(r, 'uncommon'); draw(r, c, b); return `${named(c)} has ${BACKS[b].side.name} on the back of it now.`; } },
       { label: 'KEEP THE NOTE', note: 'Look again at what’s on offer, twice more.', go: (r) => { r.looks += 2; return 'It might come in useful. Notes do.'; } },
+    ],
+  },
+  album: {
+    name: 'SOMEBODY’S ALBUM', art: 'collector', text: 'A sticker album, face down in the road. Whoever it was only ever did the first page. The rest are still on their backing.',
+    choices: [
+      { label: 'FILL YOUR POCKETS', note: 'Stickers, till you’ve got three.', can: (r) => r.stickers.length < POCKETS, go: (r) => { const got: string[] = []; while (r.stickers.length < POCKETS) { const s = aSticker(r); gainSticker(r, s); got.push(STICKERS[s].name); } return `${got.join(', ')}. Finders keepers.`; } },
+      { label: 'FINISH A PAGE', note: 'Use up a sticker of yours. 8 more life, for good.', can: (r) => r.stickers.length > 0, go: (r) => { const s = r.stickers.pop()!; r.maxHp += 8; r.hp += 8; return `${STICKERS[s].name} goes in the gap. It looks right.`; } },
+      { label: 'PUT IT ON A WALL', note: 'Find 20 bolts.', go: (r) => { r.bolts += 20; return 'Where they’ll see it, if they come back. There were bolts under it.'; } },
     ],
   },
   vending: {

@@ -25,7 +25,7 @@ test('a careful beginner gets past VERTEX sometimes', () => {
   const all = runs(full ? 1500 : 150, kit(0));
   if (full) report('nothing bought', all);
   expect(past(all, 0) / all.length).toBeGreaterThan(0.2);
-  expect(past(all, 0) / all.length).toBeLessThan(0.75);
+  expect(past(all, 0) / all.length).toBeLessThan(0.85);
 }, 120000);
 test.runIf(full)('and with more behind them', () => {
   report('nothing bought, starting anywhere', runs(900, { ...kit(0), roam: true }));

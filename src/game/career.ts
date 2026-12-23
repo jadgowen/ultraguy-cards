@@ -149,6 +149,7 @@ const N = {
   clean: { name: 'NOT A SCRATCH', text: 'Win three fights in a run without losing any life in them.', ink: 10, done: (r) => r.tally.clean >= 3 },
   blow: { name: 'THAT’LL DO IT', text: 'Hit something for 40 in one go.', ink: 15, done: (r) => r.tally.blow >= 40 },
   flips: { name: 'PAGE TURNER', text: 'Turn over 12 cards in a turn.', ink: 15, done: (r) => r.tally.flips >= 12 },
+  stuck: { name: 'STUCK UP', text: 'Peel three stickers in one fight.', ink: 15, done: (r) => r.tally.stuck >= 3 },
   healthy: { name: 'HARDLY NOTICED', text: 'Beat a lieutenant with 40 life left.', ink: 15, done: (r) => beat(r, (b) => b.hp >= 40) },
   small: { name: 'SHORT STORY', text: 'Beat a lieutenant with 10 cards or fewer.', ink: 30, done: (r) => beat(r, (b) => b.deck <= 10) },
   big: { name: 'EPIC', text: 'Beat a lieutenant with 18 cards or more.', ink: 15, done: (r) => beat(r, (b) => b.deck >= 18) },

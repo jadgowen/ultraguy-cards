@@ -1,13 +1,14 @@
 // Plays whole runs by itself: a careful beginner. It looks one card ahead, and picks what it's offered by a rough idea of
 // what's good. For finding out how hard it is (tests/balance.test.ts), and that nothing gets stuck.
 import { BACKS, CARDS, type BackId, type CardId, aimed, backRarity, facing } from '../src/game/cards';
-import { type Fight, alive, canPlay, choose, damage, endTurn, moveOf, play } from '../src/game/fight';
+import { STICKERS } from '../src/game/stickers';
+import { type Fight, alive, canPlay, choose, damage, endTurn, moveOf, peel, play } from '../src/game/fight';
 import { ENEMIES } from '../src/game/enemies';
 import { EVENTS, canChoose, cardsFor, decide } from '../src/game/events';
 import type { Kit } from '../src/game/kit';
 import { PLACES } from '../src/game/places';
 import { below, roll } from '../src/game/rng';
-import { type Run, canDraw, drawBack, buyCard, buyTool, cardPrice, eat, go, moveOn, newRun, nodeAt, settle, takeCard, takeTool, toolPrice, travel, ways } from '../src/game/run';
+import { type Run, canDraw, drawBack, buyCard, buySticker, buyTool, cardPrice, eat, go, moveOn, newRun, nodeAt, settle, takeCard, takeTool, toolPrice, travel, ways } from '../src/game/run';
 
 const copy = (f: Fight): Fight => JSON.parse(JSON.stringify({ ...f, events: [] })) as Fight;
 
@@ -48,6 +49,19 @@ export function botTurn(f: Fight): void {
         if (w > best) { best = w; move = [c.uid, at]; }
       }
     }
+    // A sticker, if it's worth a good deal more than anything else there is to do (less will do, for somebody big)
+    const big = alive(f).some((i) => ENEMIES[f.foes[i].id].big), stuck = f.hand.some((c) => facing(c).kind !== 'blank' && facing(c).cost > f.energy);
+    let much = best + (big ? 6 : 15), on: [number, number | undefined] | null = null;
+    f.stickers.forEach((id, i) => {
+      const s = STICKERS[id];
+      for (const at of aimed(s) ? alive(f) : [undefined]) {
+        const g = copy(f);
+        peel(g, i, at);
+        const w = worth(g) + (id === 'star' && stuck ? 14 : id === 'sheet' && f.energy > 1 ? 14 : 0);
+        if (w > much) { much = w; on = [i, at]; }
+      }
+    });
+    if (on) { peel(f, ...(on as [number, number | undefined])); continue; }
     if (!move) break;
     play(f, ...move);
   }
@@ -89,6 +103,7 @@ export function playOn(r: Run, seed: number, after?: (f: Fight) => void): Outcom
       if (t) buyTool(r, t);
       const c = s.cards.find((x) => cardPrice(r, x) <= r.bolts && CARDS[x].rarity !== 'common');
       if (c) buyCard(r, c);
+      if (r.stickers.length < 3) buySticker(r);
       moveOn(r);
     } else if (s.k === 'reward' || s.k === 'rest') {
       if (s.k === 'reward' && s.tools) takeTool(r, s.tools[0]);

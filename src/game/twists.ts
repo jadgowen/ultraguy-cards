@@ -13,6 +13,7 @@ const T = {
   echo: { name: 'SAY IT TWICE', text: 'The first card you play each turn happens twice. Everybody else has half as much life again.' },
   tall: { name: 'TALL STORIES', text: 'Anybody big has half as much life again. Set out with 2 more tools.' },
   flicker: { name: 'BAD RECEPTION', text: 'Set out with three GLITCHES, and three rare cards.' },
+  stuck: { name: 'STICKER BOOK', text: 'Set out with three stickers. Every fight leaves another.' },
   seen: { name: 'SEE-THROUGH', text: 'Every card you set out with is the same on the back as it is on the front.' },
 } as const;
 export type TwistId = keyof typeof T;

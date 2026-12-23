@@ -97,7 +97,7 @@ export function intents(f: Fight, e: Foe): Intent[] {
 }
 /** What all that'd cost you, if you ended your turn now: SHIELD, POWER and the rest of it counted. (TURRETS might get somebody first) */
 export function coming(f: Fight): number {
-  let shield = f.you.block, cost = 0, dodge = f.tools.includes('clip') && !f.tally.dashed;
+  let shield = f.you.block, cost = 0, dodge = f.tools.includes('clip') && !f.tally.dashed, breath = f.tools.includes('puff') && !f.lost;
   const you = { ...f.you }, foes = alive(f).map((i) => ({ ...f.foes[i] }));
   for (const e of foes) {
     for (const a of moveOf(e).acts) {
@@ -110,6 +110,7 @@ export function coming(f: Fight): number {
         const off = a.through ? 0 : Math.min(shield, n);
         shield -= off;
         cost += n - off;
+        if (breath && n > off) { breath = false; shield += 10; }
       }
     }
   }

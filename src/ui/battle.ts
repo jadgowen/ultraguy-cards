@@ -3,7 +3,8 @@
 // again), by dragging it there, or by its number.
 import { type Held, PERKS, type Perk, aimed, facing, otherSide } from '../game/cards';
 import { ENEMIES } from '../game/enemies';
-import { type Fight, type FightEvent, type Who, alive, canPlay, choose, endTurn, play } from '../game/fight';
+import { type Fight, type FightEvent, type Who, alive, canPeel, canPlay, choose, endTurn, peel, play } from '../game/fight';
+import { STICKERS } from '../game/stickers';
 import { TOOLS } from '../game/tools';
 import { GLOSSARY, coming, describe, intentWords, intents } from '../game/words';
 import { keep, kept } from '../save';
@@ -52,6 +53,9 @@ export class Battle {
   private readonly bubble = el('div', 'bubble');
   private readonly tip = el('div', 'tip');
   private readonly energy = el('div', 'energy');
+  private readonly stuck = el('div', 'stuck');
+  /** The sticker you've got hold of. */
+  private held: number | null = null;
   private readonly drawPile: HTMLButtonElement;
   private readonly discardPile: HTMLButtonElement;
   private readonly end: HTMLButtonElement;
@@ -75,9 +79,9 @@ export class Battle {
     this.drawPile = button('', 'pile', () => hooks.pile('STILL TO DRAW', [...f.draw].sort((a, b) => a.uid - b.uid)));
     this.discardPile = button('', 'pile', () => hooks.pile('DISCARDED', f.discard));
     this.end = button('END TURN', 'end', () => void this.endTurn());
-    bar.append(this.energy, this.drawPile, this.discardPile, this.end);
+    bar.append(this.energy, this.drawPile, this.discardPile, this.stuck, this.end);
     this.root.append(el('div', 'city'), arena, this.tip, bar, this.hand, this.bubble);
-    this.root.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('.arena, .city') && !e.target.closest('.foe')) this.pick(null); });
+    this.root.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('.arena, .city') && !e.target.closest('.foe')) { this.held = null; this.pick(null); } });
     const on = { signal: this.listeners.signal };
     addEventListener('resize', () => this.layout(), on);
     addEventListener('keydown', (e) => this.key(e), on);
@@ -96,8 +100,8 @@ export class Battle {
     const d = ENEMIES[this.f.foes[i].id], b = this.body('foe', d.name, d.art, !!d.big);
     b.root.style.setProperty('--glow', d.colour);
     b.root.addEventListener('click', () => this.tapFoe(i));
-    b.root.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse' && !this.drag) { this.aim = i; this.look(); if (this.picked === null) this.say(this.about(i)); } });
-    b.root.addEventListener('pointerleave', () => { if (this.picked === null) this.say(''); });
+    b.root.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse' && !this.drag) { this.aim = i; this.look(); if (this.picked === null && this.held === null) this.say(this.about(i)); } });
+    b.root.addEventListener('pointerleave', () => { if (this.picked === null && this.held === null) this.say(''); });
     return b;
   }
   private body(cls: string, name: string, art: string, big: boolean): Body {
@@ -153,6 +157,7 @@ export class Battle {
     this.discardPile.innerHTML = `<b>${f.discard.length}</b> DISCARDED`;
     this.end.disabled = this.busy || !!f.over || f.choosing > 0;
     this.end.classList.toggle('ready', !f.hand.some((c) => canPlay(f, c.uid)));
+    this.stickers();
     this.root.classList.toggle('choosing', f.choosing > 0);
     this.shown = undealt ? [] : f.hand.map((c) => c.uid);
     this.syncHand();
@@ -186,6 +191,33 @@ export class Battle {
     setTimeout(() => e.remove(), 350);
   }
 
+  private stickers(): void {
+    const f = this.f, s = this.held === null ? null : STICKERS[f.stickers[this.held]];
+    this.stuck.replaceChildren(...f.stickers.map((id, i) => {
+      const b = button(art(STICKERS[id].art), `sticker${i === this.held ? ' held' : ''}`, () => this.tapSticker(i));
+      b.title = `${STICKERS[id].name}: ${describe(STICKERS[id])}`;
+      b.setAttribute('aria-label', b.title);
+      return b;
+    }));
+    if (!s) return;
+    this.foes.forEach((b, i) => b.root.classList.toggle('target', aimed(s) && f.foes[i].hp > 0));
+    this.say(`<h4>${s.name}</h4><p>${marked(describe(s))}</p>${meanings(s)}<p class="how">${aimed(s) && alive(f).length > 1 ? 'Now tap who it’s for.' : 'Tap it again to peel it off.'} You only get to once.</p>`);
+  }
+  private tapSticker(i: number): void {
+    if (this.busy || !canPeel(this.f, i)) return;
+    const s = STICKERS[this.f.stickers[i]], live = alive(this.f);
+    if (this.held === i && (!aimed(s) || live.length === 1)) { void this.peel(i, aimed(s) ? live[0] : undefined); return; }
+    this.held = this.held === i ? null : i;
+    this.pick(null);
+  }
+  private async peel(i: number, at?: number): Promise<void> {
+    if (!peel(this.f, i, at)) return;
+    this.held = null;
+    this.hooks.changed();
+    this.stickers();
+    await this.act();
+  }
+
   /** Where the hand goes, what's lifted out of it, and what's said about it. */
   private look(): void {
     const f = this.f, up = this.drag?.moved ? this.drag.uid : (this.over ?? this.picked), c = f.hand.find((h) => h.uid === up);
@@ -205,6 +237,8 @@ export class Battle {
       const how = c.uid !== this.picked ? '' : !canPlay(f, c.uid) ? 'Not enough energy.' : aimed(here) && alive(f).length > 1 ? 'Now tap who it’s for.' : 'Tap it again to play it.';
       this.say(`<h4>↻ OTHER SIDE: ${other.name} (${other.cost})</h4>${c.pin ? `<p class="how">PINNED: ${GLOSSARY.PINNED}</p>` : ''}<p>${marked(describe(other, { fight: f, uid: c.uid, rear: !c.over }))}</p>${meanings(here, other)}${how ? `<p class="how">${how}</p>` : ''}`);
     } else this.say('');
+    if (c || f.choosing) this.held = null;
+    this.stickers();
     this.layout();
   }
   private say(html: string): void {
@@ -263,7 +297,8 @@ export class Battle {
   }
   private tapFoe(i: number): void {
     if (this.busy) return;
-    if (this.picked !== null && this.f.foes[i].hp > 0) {
+    if (this.held !== null && this.f.foes[i].hp > 0 && aimed(STICKERS[this.f.stickers[this.held]])) void this.peel(this.held, i);
+    else if (this.picked !== null && this.f.foes[i].hp > 0) {
       if (canPlay(this.f, this.picked)) void this.play(this.picked, i); else this.no(this.picked);
     } else this.say(this.about(i));
   }
@@ -315,8 +350,10 @@ export class Battle {
     if (n >= 0 && this.shown[n] !== undefined) {
       const uid = this.shown[n];
       if (this.picked === uid && !f.choosing) this.playPicked(); else this.tapCard(uid, false);
+    } else if (e.key === 'Enter' && this.held !== null) { e.preventDefault(); void this.peel(this.held, aimed(STICKERS[f.stickers[this.held]]) ? (f.foes[this.aim]?.hp > 0 ? this.aim : live[0]) : undefined);
     } else if (e.key === 'Enter' && this.picked !== null) { e.preventDefault(); this.playPicked(); } else if (e.key === 'e' || e.key === 'E') void this.endTurn();
-    else if (e.key === 'Escape') this.pick(null);
+    else if (e.key === 'Escape') { this.held = null; this.pick(null); }
+    else if ((e.key === 's' || e.key === 'S') && f.stickers.length) { this.held = ((this.held ?? -1) + 1) % f.stickers.length; this.pick(null); }
     else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && live.length) {
       const i = Math.max(0, live.indexOf(this.aim));
       this.aim = live[(i + (e.key === 'ArrowRight' ? 1 : live.length - 1)) % live.length];
@@ -389,6 +426,7 @@ export class Battle {
   private async act(): Promise<void> {
     const events = this.f.events.splice(0);
     this.busy = true;
+    this.held = null;
     this.end.disabled = true;
     this.you.coming.textContent = '';
     this.say('');
@@ -466,6 +504,7 @@ export class Battle {
         sfx('ready', 0.3, 1.3);
         return 170;
       }
+      case 'peel': this.pop(this.you, STICKERS[e.id].name, 'p-tool'); sfx('checkpoint', 0.6, 1.2); return 260;
       case 'join': {
         this.foes.push(this.foe(e.who));
         for (const b of this.foes) if (b.root.classList.contains('dead')) b.root.classList.add('gone');

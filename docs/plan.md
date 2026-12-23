@@ -106,5 +106,9 @@ blank, and a run is you deciding what goes on them.
     TURRET up there and then; THE RED LIGHT costs 1; JUGGLE gives 3 SPARK; DYNAMO, 3 a turn. RIVET has 56 life, to make up for it. No
     fight but CULL stops more than one run in ten, half bought. The endings fit on every phone size.
 
+21. **STICKERS.** Ten of them. They work once, cost no energy, and you can carry three. One fight in four leaves one, anybody big always does, and
+    RIVET sells one. With them: STICKER ALBUM on the board, SOMEBODY'S ALBUM on the way, an odd rule, and a note. Everyone in your way has 8% more
+    life to make up for it. The red number knows about A DEEP BREATH now.
+
 ## Next, roughly in order
-21. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+22. Whatever playtesting turns up (`docs/playtest.md` has what to look for).

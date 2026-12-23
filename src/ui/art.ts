@@ -87,6 +87,10 @@ const DRAWN: Record<string, string> = {
   clapper: p('w', 'M12 28 H86 V66 H12 Z') + p('a', 'M12 28 L10 18 L82 2 L85 12 Z') + p('b', 'M22 15 L32 13 L38 22 L28 25 Z M46 10 L56 8 L62 17 L52 20 Z M70 5 L79 3 L84 12 L76 14 Z') + p('l', 'M12 40 H86 M36 40 V66 M60 40 V66'),
   bin: p('a', 'M26 20 H74 L69 68 H31 Z') + p('b', 'M20 12 H80 V20 H20 Z M42 4 H58 V12 H42 Z') + p('l', 'M40 28 L42 60 M50 28 V60 M60 28 L58 60'),
   redlight: p('l', 'M50 2 V-4 M14 34 H4 M96 34 H86 M22 8 L14 0 M78 8 L86 0') + o('a', 50, 34, 28) + o('b', 50, 34, 18) + o('w', 43, 27, 5) + p('k', 'M34 62 H66 V70 H34 Z'),
+  cross: p('a', 'M14 10 L26 -2 L50 22 L74 -2 L86 10 L62 36 L86 62 L74 74 L50 48 L26 74 L14 62 L38 36 Z') + p('l', 'M26 8 L38 20'),
+  bullseye: o('a', 50, 36, 33) + o('w', 50, 36, 24) + o('a', 50, 36, 15) + o('w', 50, 36, 5),
+  smiley: o('b', 50, 36, 33) + o('k', 39, 27, 4.5) + o('k', 61, 27, 4.5) + p('l', 'M32 42 Q50 62 68 42'),
+  wayup: p('a', 'M28 4 L46 26 H36 V54 H20 V26 H10 Z M72 4 L90 26 H80 V54 H64 V26 H54 Z') + p('l', 'M10 66 H90'),
   blank: p('l', 'M24 12 H76 V58 H24 Z M24 12 L76 58 M76 12 L24 58') + o('l', 50, 35, 16),
 };
 export function art(what: string): string {

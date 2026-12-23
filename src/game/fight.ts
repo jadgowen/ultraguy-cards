@@ -4,6 +4,7 @@ import { CARDS, type Card, type CardId, type Fx, type Held, PERKS, type Per, typ
 import { ENEMIES, type EnemyId, type Move } from './enemies';
 import { HEROES, type HeroId } from './heroes';
 import { type Dice, below, pick, shuffled } from './rng';
+import { STICKERS, type StickerId } from './stickers';
 import type { ToolId } from './tools';
 
 export const ENERGY = 3, HAND_MOST = 10, TURRET = 2;
@@ -39,6 +40,7 @@ export type FightEvent =
   | { t: 'mist' | 'miss' | 'mend'; who: number; n: number; hp: number }
   | { t: 'trace'; who: number; art: string }
   | { t: 'tool'; id: ToolId }
+  | { t: 'peel'; id: StickerId }
   | { t: 'turn' };
 
 export interface Fight {
@@ -69,6 +71,9 @@ export interface Fight {
   discard: Held[];
   erased: Held[];
   tools: ToolId[];
+  /** What you've still got; and how many you've used. */
+  stickers: StickerId[];
+  peeled: number;
   /** What the tools need to remember. */
   tally: { attacks: number; played: number; hurt: boolean; dashed: boolean; skills: number; /** (This turn) */ blanks: number; /** Ended the last turn with one card or none in your hand. */ empty: boolean };
   /** For the book: how often you've played what, the most you've turned over in a turn, and your biggest single hit. */
@@ -92,7 +97,7 @@ export function startFight(deck: readonly Card[], hp: number, maxHp: number, foe
   const f: Fight = {
     dice, hero, spark: 0, wind: 0, you: fighter(hp, maxHp), foes: [], perks: { ...Object.fromEntries(PERKS.map((p) => [p, 0])) as Record<Perk, number>, turret: HEROES[hero].turrets, encore: harder.encore ?? 0 }, energy: 0, turn: 0, flips: 0, scramble: 0, pin: 0, smudge: 0, drain: 0, junk: 0, harder: { life: harder.life, power: harder.power, bigPower: harder.bigPower, bigLife: harder.bigLife, mist: harder.mist, energy: harder.energy, hand: harder.hand },
     hand: [], draw: shuffled(dice, deck.map((c) => ({ ...c, over: false, ...(tools.includes('stamp') && { pad: (c.pad ?? 0) + 2 }) }))), discard: [], erased: [], choosing: 0, over: null, events: [],
-    tools: [...tools], tally: { attacks: 0, played: 0, hurt: false, dashed: false, skills: 0, blanks: 0, empty: false }, plays: {}, most: 0, blow: 0, lost: 0,
+    tools: [...tools], stickers: [], peeled: 0, tally: { attacks: 0, played: 0, hurt: false, dashed: false, skills: 0, blanks: 0, empty: false }, plays: {}, most: 0, blow: 0, lost: 0,
   };
   for (const id of foes) join(f, id);
   beginTurn(f);
@@ -292,6 +297,22 @@ export function play(f: Fight, uid: number, at?: number): boolean {
   if (!f.over) for (const i of alive(f)) {
     const e = f.foes[i], d = ENEMIES[e.id];
     if (d.traces) { e.move = d.traces(side, e.hp / e.maxHp, f.turn >= PATIENCE); e.drawn = side.art; f.events.push({ t: 'trace', who: i, art: side.art }); }
+  }
+  return true;
+}
+
+export const canPeel = (f: Fight, i: number): boolean => !!f.stickers[i] && !f.over && !f.choosing;
+/** Peels off one of your stickers (at a foe, if it needs aiming). What it does is what it says: nothing you've got on you changes it. */
+export function peel(f: Fight, i: number, at?: number): boolean {
+  if (!canPeel(f, i)) return false;
+  const id = f.stickers[i], s = STICKERS[id];
+  if (aimed(s) && (at === undefined || !(f.foes[at]?.hp > 0))) return false;
+  f.stickers.splice(i, 1);
+  f.peeled++;
+  f.events.push({ t: 'peel', id });
+  for (const fx of s.fx) {
+    if (f.over) break;
+    if (fx.k === 'dmg') for (const t of fx.all ? alive(f) : [at!]) hurt(f, t, fx.n); else effect(f, fx, 0, false, at);
   }
   return true;
 }

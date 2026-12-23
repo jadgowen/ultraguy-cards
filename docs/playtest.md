@@ -12,7 +12,8 @@ much an answer would change:
 7. **ULTRA FORM.** The bot makes it about even. Does it feel like a rare?
 8. **THE LAST PAGE.** It copies the last thing you played. Did you work that out by yourself?
 9. **ODD RULES** (on the title after three runs). Which would you play again?
-10. **Your phone.** Add it to the home screen, then try it in aeroplane mode. It's been tried in a desktop browser with the network cut, but
+10. **Stickers.** Do you use them, or save them up and die with three?
+11. **Your phone.** Add it to the home screen, then try it in aeroplane mode. It's been tried in a desktop browser with the network cut, but
     not on a real phone. Is anything too small to tap? Is the sound all right?
 
 To see late things early, copy your game first: THE BOOK, MOVE YOUR GAME.

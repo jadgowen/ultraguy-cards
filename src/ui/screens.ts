@@ -3,12 +3,13 @@ import { BACKS, type BackId, CARDS, type Card, type Held, type CardId, type Side
 import { type Choice, EVENTS, canChoose, cardsFor, decide } from '../game/events';
 import type { HeroId } from '../game/heroes';
 import { ENEMIES } from '../game/enemies';
-import { type Node, type Run, canDraw, drawBack, eat, go, goHome, moveOn, nodeAt, orange, rowOf, rubOut, takeCard, takeTool, travel, ways, backPrice, lookAgain, rubPrice, buyCard, buyTool, cardPrice, toolPrice } from '../game/run';
+import { type Node, type Run, canDraw, drawBack, eat, go, goHome, moveOn, nodeAt, orange, rowOf, rubOut, takeCard, takeTool, travel, ways, backPrice, lookAgain, rubPrice, buyCard, buyTool, cardPrice, toolPrice, buySticker, stickerPrice, swapSticker } from '../game/run';
 import { ACTS, PLACES } from '../game/places';
-import { GLOSSARY } from '../game/words';
+import { GLOSSARY, describe } from '../game/words';
+import { POCKETS, STICKERS, type StickerId } from '../game/stickers';
 import { TOOLS, type ToolId } from '../game/tools';
 import { keep, kept } from '../save';
-import { icon, portrait } from './art';
+import { art, icon, portrait } from './art';
 import { cardEl, marked, meanings, sideEl } from './cardView';
 import { button, el } from './dom';
 import { sfx, toggle } from './sound';
@@ -65,11 +66,12 @@ export function help(): void {
       <p>You've 3 energy a turn. A card's cost is in its corner. What they're about to do is over their heads: tap one to read it. The red number by your life is what it'd cost you to end your turn as things stand.</p>
       <p>Tap a card, then who it's for; or tap it again; or drag it there. The strip along the bottom of a card says what's on its other side.</p>
       <p>Fights pay in bolts. RIVET takes bolts for cards, backs, and <b>tools</b>: rules that last the whole run. Your tools are along the top: tap them to see what they do.</p>
+      <p><b>Stickers</b> work once. You find them after fights, and can carry three. In a fight, tap one to see what it does, and again to peel it off. It costs no energy.</p>
       <p>One place after another, each with a lieutenant at the end of it. Lose, and it's back to the start with a clean deck.</p>
       <p><b>Some of them play tricks on your cards.</b> FRONTS GLANCE OFF means a card's front only does half; so turn it over. PINNED cards don't turn over when they're played. Tap anybody to see what they're up to.</p>
       <p><b>But not from nothing.</b> Every run earns INK, won or lost. Spend it at the DRAWING BOARD on things that last: upgrades, and neighbours who bring new cards with them. THE BOOK has everything there is to do.</p>
       <p>Two saves? THE BOOK, right at the bottom, can move your game from one browser to another.</p>
-      <p class="keys">On a keyboard: 1 to 0 pick a card, Enter plays it, left and right choose who at, E ends your turn.</p>
+      <p class="keys">On a keyboard: 1 to 0 pick a card, Enter plays it, left and right choose who at, S picks a sticker, E ends your turn.</p>
       <p>It plays with no signal, once you've had it open. On a phone, add it to your home screen, and it gets the whole of the screen.</p>`), el('div', 'meanings', meanings(...Object.values(CARDS).map((c) => c.front), backOf({ uid: 0, id: 'shot', back: null }))));
   });
 }
@@ -126,9 +128,15 @@ export function title(saved: Run | null, go: Doors, ink: string, can: number, do
 export const bolts = (n: number): string => `<span class="bolts">${icon('bolt')}${n}</span>`;
 export const toolEl = (t: ToolId): HTMLElement => el('div', `tool t-${TOOLS[t].tier}`, `<span class="disc">${portrait(TOOLS[t].from)}</span><div><h4>${TOOLS[t].name}</h4><p>${marked(TOOLS[t].text)}</p></div>`);
 /** What you've got, up at the top; tap for what they do. */
+/** A sticker, and what it does. */
+export const stickerEl = (id: StickerId): HTMLElement => el('div', 'tool', `<span class="sticker">${art(STICKERS[id].art)}</span><div><h4>${STICKERS[id].name}</h4><p>${marked(describe(STICKERS[id]))}</p></div>`);
+/** Your pockets are full: which one goes? */
+function swapFor(r: Run, id: StickerId, done: (drop: number) => void): void {
+  overlay(`${STICKERS[id].name}, INSTEAD OF WHICH?`, (box, shut) => box.append(el('p', 'note', 'You can only carry three.'), ...r.stickers.map((s, i) => { const b = button('', 'ware', () => { shut(); done(i); }); b.append(stickerEl(s)); return b; })), 'KEEP THESE');
+}
 export function toolBar(r: Run): HTMLElement {
-  const b = button(r.tools.map((t) => `<span class="disc" data-tool="${t}" title="${TOOLS[t].name}: ${TOOLS[t].text}">${portrait(TOOLS[t].from)}</span>`).join(''), 'tools', () => overlay('YOUR TOOLS', (box) => box.append(...r.tools.map(toolEl))));
-  b.setAttribute('aria-label', 'Your tools');
+  const b = button(!r.tools.length ? r.stickers.map((s) => `<span class="sticker">${art(STICKERS[s].art)}</span>`).join('') : r.tools.map((t) => `<span class="disc" data-tool="${t}" title="${TOOLS[t].name}: ${TOOLS[t].text}">${portrait(TOOLS[t].from)}</span>`).join(''), 'tools', () => overlay(!r.stickers.length ? 'YOUR TOOLS' : r.tools.length ? 'TOOLS AND STICKERS' : 'YOUR STICKERS', (box) => box.append(...r.tools.map(toolEl), ...r.stickers.map(stickerEl), ...(r.stickers.length ? [el('p', 'note', 'Peel a sticker off in a fight, whenever it’s your turn. Each only works once.')] : []))));
+  b.setAttribute('aria-label', 'Your tools and stickers');
   return b;
 }
 
@@ -245,6 +253,11 @@ export function reward(r: Run, changed: () => void, learnt = ''): HTMLElement {
     h.append(row);
     two.append(h);
   }
+  if (st.sticker) {
+    const id = st.sticker, h = el('section', 'wide', st.spare ? '<h3>A STICKER</h3><p>Your pockets are full. Tap it to swap one.</p>' : '<h3>AND A STICKER</h3><p>In your pocket already. Peel it off in a fight, once.</p>'), e = stickerEl(id);
+    if (st.spare) { const b = button('', 'ware', () => swapFor(r, id, (i) => { swapSticker(r, i); sfx('pickup'); changed(); })); b.append(e); h.append(b); } else h.append(e);
+    two.append(h);
+  }
   half('A NEW CARD', cards ? 'One of these goes in your deck.' : 'Done.', cards && offer(cards.map((c) => onOffer(r, c)), (i) => { takeCard(r, cards[i]); sfx('pickup'); changed(); }), cards ? meanings(...cards.map((c) => CARDS[c].front)) : '');
   half('A NEW BACK', backs ? 'One of these goes on the back of a card you’ve got.' : 'Done.', backs && offer(backs.map(backEl), (i) => drawOn(r, backs[i], changed)), backs ? meanings(...backs.map((b) => backSide(b))) : '');
   const row = el('div', 'leaving');
@@ -280,7 +293,7 @@ export function rest(r: Run, changed: () => void): HTMLElement {
 export function shop(r: Run, changed: () => void): HTMLElement {
   const s = el('div', 'screen shop'), st = r.stage;
   if (st.k !== 'shop') return s;
-  const some = st.tools.some((t) => toolPrice(r, t) <= r.bolts) || st.cards.some((c) => cardPrice(r, c) <= r.bolts) || st.backs.some((b) => backPrice(r, b) <= r.bolts);
+  const some = st.tools.some((t) => toolPrice(r, t) <= r.bolts) || st.cards.some((c) => cardPrice(r, c) <= r.bolts) || st.backs.some((b) => backPrice(r, b) <= r.bolts) || (!!st.sticker && stickerPrice(r) <= r.bolts);
   s.append(el('div', 'head', `<h2>RIVET’S</h2><p>“${keeper(r) === 'pip' ? (some ? 'BWEE.' : 'Bwee...') : some ? 'If it’s broken, good. If it’s bolts, better.' : 'Come back when you’re heavier.'}”${keeper(r) === 'pip' ? ' PIP’S minding it.' : ''}</p><p class="have">You’ve ${bolts(r.bolts)}</p>`));
   /** Something with a price on it. */
   const ware = (inside: HTMLElement, price: number, buy: () => void): HTMLElement => {
@@ -301,6 +314,10 @@ export function shop(r: Run, changed: () => void): HTMLElement {
     shelf('', 'CARDS', 'Straight into your deck.', st.cards.map((c) => ware(onOffer(r, c), cardPrice(r, c), () => { buyCard(r, c); sfx('pickup'); changed(); })), meanings(...st.cards.map((c) => CARDS[c].front))),
     shelf('', 'BACKS', 'You pay once you’ve picked what it goes on.', st.backs.map((b) => ware(backEl(b), backPrice(r, b), () => drawOn(r, b, changed))), meanings(...st.backs.map((b) => backSide(b)))),
   );
+  if (st.sticker) {
+    const id = st.sticker, buy = (drop?: number) => { if (buySticker(r, drop)) { sfx('pickup'); changed(); } };
+    halves.append(shelf('wide', 'A STICKER', `Works once, in a fight. You’ve got ${r.stickers.length} of ${POCKETS}.`, [ware(stickerEl(id), stickerPrice(r), () => { if (r.stickers.length < POCKETS) buy(); else swapFor(r, id, buy); })]));
+  }
   const rub = button(st.rub ? `RUB A CARD OUT ${bolts(rubPrice(r))}` : 'RUBBED OUT', 'plain', () => rubWhich(r, changed));
   rub.disabled = !st.rub || r.bolts < rubPrice(r) || r.deck.length <= 5;
   const row = el('div', 'leaving');

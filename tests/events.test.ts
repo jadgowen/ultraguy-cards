@@ -8,6 +8,7 @@ describe('things that happen', () => {
       const r = newRun(i + 5);
       r.bolts = 50;
       r.deck[0].back = 'jab';
+      r.stickers = ['star'];
       r.stage = { k: 'event', id };
       expect([c.label, canChoose(r, c)]).toEqual([c.label, true]);
       const was = JSON.stringify(r.deck), ok = cardsFor(r, c);

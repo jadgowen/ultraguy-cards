@@ -9,7 +9,7 @@ import { lookAgain, newRun, offerBacks, offerCards, offerTools, orange, settle, 
 import { describe as print } from '../src/game/words';
 import { botRun } from './bot';
 
-const full = (layer = 0): Kit => ({ hero: 'ultraguy', layer, board: { life: 5, look: 3, pocket: 3, orchard: 2, head: 3, regular: 2, pencil: 2, toolbox: 2, shelf: 1, blanket: 2, picnic: 1, wind: 1 }, folk: [...FOLK_IDS], fine: ['shot', 'guard', 'charge', 'turn'] });
+const full = (layer = 0): Kit => ({ hero: 'ultraguy', layer, board: { life: 5, look: 3, pocket: 3, orchard: 2, head: 3, regular: 2, pencil: 2, toolbox: 2, album: 2, shelf: 1, blanket: 2, picnic: 1, wind: 1 }, folk: [...FOLK_IDS], fine: ['shot', 'guard', 'charge', 'turn'] });
 
 describe('the Drawing Board', () => {
   test('costs ink, goes up in rank, and stops', () => {
