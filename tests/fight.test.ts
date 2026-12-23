@@ -1,0 +1,147 @@
+import { describe, expect, test } from 'vitest';
+import { type BackId, type Card, type CardId, CARDS, BACKS, facing } from '../src/game/cards';
+import type { EnemyId } from '../src/game/enemies';
+import { type Fight, canPlay, choose, endTurn, play, startFight } from '../src/game/fight';
+import { describe as print } from '../src/game/words';
+
+/** A fight with exactly this in hand (five or fewer cards: they're all drawn). */
+function fight(ids: (CardId | [CardId, BackId])[], foes: EnemyId[] = ['jack'], hp = 70): Fight {
+  const deck: Card[] = ids.map((x, i) => (typeof x === 'string' ? { uid: i + 1, id: x, back: null } : { uid: i + 1, id: x[0], back: x[1] }));
+  return startFight(deck, hp, 70, foes, { seed: 5 });
+}
+const held = (f: Fight, uid: number) => [...f.hand, ...f.draw, ...f.discard, ...f.erased].find((c) => c.uid === uid)!;
+
+describe('two sides', () => {
+  test('playing a card turns it over, and its back is blank', () => {
+    const f = fight(['shot']), hp = f.foes[0].hp;
+    expect(play(f, 1, 0)).toBe(true);
+    expect(f.foes[0].hp).toBe(hp - 6);
+    expect(held(f, 1).over).toBe(true);
+    endTurn(f);
+    expect(facing(f.hand[0]).name).toBe('BLANK');
+    expect(play(f, 1)).toBe(true); // (no aiming)
+    expect(f.you.block).toBe(2);
+    expect(held(f, 1).over).toBe(false);
+  });
+  test('a card not played stays the way it was', () => {
+    const f = fight(['shot']);
+    endTurn(f);
+    expect(f.hand[0].over).toBe(false);
+  });
+  test('a back you have drawn does what it says; a tracing is the front again', () => {
+    const f = fight([['shot', 'plate'], ['guard', 'trace']]);
+    play(f, 1, 0); play(f, 2);
+    endTurn(f);
+    expect(facing(held(f, 1))).toBe(BACKS.plate.side);
+    expect(facing(held(f, 2))).toBe(CARDS.guard.front);
+  });
+  test('TURN IT OVER waits for you to choose, and nothing else goes on till you do', () => {
+    const f = fight(['turn', 'shot']);
+    play(f, 1);
+    expect(f.choosing).toBe(1);
+    expect(canPlay(f, 2)).toBe(false);
+    expect(endTurn(f)).toBe(false);
+    expect(choose(f, 2)).toBe(true);
+    expect(held(f, 2).over).toBe(true);
+    expect(f.choosing).toBe(0);
+  });
+  test('with nothing left to turn over, it does not wait', () => {
+    const f = fight(['turn']);
+    play(f, 1);
+    expect(f.choosing).toBe(0);
+  });
+  test('BACKHAND counts backs in hand; COMBO counts what has been turned over', () => {
+    const f = fight(['backhand', 'shot', 'guard', 'combo']), hp = f.foes[0].hp;
+    held(f, 2).over = true; held(f, 3).over = true;
+    play(f, 1, 0);
+    expect(f.foes[0].hp).toBe(hp - 11);
+    play(f, 4, 0); // one turned over so far: BACKHAND
+    expect(f.foes[0].hp).toBe(hp - 18);
+  });
+  test('VERTEX BOOTS and ROUGH SKETCH', () => {
+    const f = fight(['spring', 'sketch', 'shot']), hp = f.foes[0].hp;
+    held(f, 3).over = true;
+    play(f, 1);
+    expect(f.you.block).toBe(1); // (itself)
+    play(f, 2);
+    play(f, 3);
+    expect(f.foes[0].hp).toBe(hp - 4);
+    expect(f.you.block).toBe(1 + 1 + 2 + 1);
+  });
+});
+
+describe('the rest of it', () => {
+  test('energy runs out', () => {
+    const f = fight(['shot', 'shot', 'shot', 'shot'], ['wrecker']);
+    for (const u of [1, 2, 3]) expect(play(f, u, 0)).toBe(true);
+    expect(play(f, 4, 0)).toBe(false);
+  });
+  test('an aimed card needs somebody to aim at', () => {
+    const f = fight(['shot']);
+    expect(play(f, 1)).toBe(false);
+    expect(play(f, 1, 3)).toBe(false);
+    expect(f.hand.length).toBe(1);
+  });
+  test('OPEN takes half as much again, and wears off', () => {
+    const f = fight(['stomp', 'shot'], ['wrecker']), hp = f.foes[0].hp;
+    play(f, 1, 0); play(f, 2, 0);
+    expect(f.foes[0].hp).toBe(hp - 7 - 9);
+    endTurn(f);
+    expect(f.foes[0].open).toBe(0);
+  });
+  test('THE WRECKER gets stuck for two of your turns', () => {
+    const f = fight(['cover', 'cover', 'cover'], ['wrecker']);
+    endTurn(f); endTurn(f); endTurn(f);
+    expect(f.foes[0].open).toBe(2);
+    endTurn(f);
+    expect(f.foes[0].open).toBe(1);
+  });
+  test('SHIELD soaks it up, and is gone next turn', () => {
+    const f = fight(['guard'], ['wrecker']);
+    play(f, 1);
+    endTurn(f);
+    expect(f.you.hp).toBe(70 - 6);
+    expect(f.you.block).toBe(0);
+  });
+  test('a MINE goes off by itself, and that wins it', () => {
+    const f = fight(['guard'], ['mine']);
+    endTurn(f); endTurn(f); endTurn(f);
+    expect(f.you.hp).toBe(70 - 18);
+    expect(f.over).toBe('won');
+  });
+  test('a MINE that gets you, gets you', () => {
+    const f = fight(['guard'], ['mine'], 10);
+    endTurn(f); endTurn(f); endTurn(f);
+    expect(f.over).toBe('lost');
+  });
+  test('the COLLECTOR turns over your next hand, which is not you doing it', () => {
+    const f = fight(['shot', 'shot', 'shot'], ['collector']);
+    endTurn(f);
+    expect(f.hand.filter((c) => c.over).length).toBe(2);
+    expect(f.flips).toBe(0);
+  });
+  test('VERTEX flares once at half, and then keeps going round', () => {
+    const f = fight(['guard'], ['vertex']);
+    f.you.hp = f.you.maxHp = 9999;
+    endTurn(f);
+    f.foes[0].hp = 60;
+    const seen: string[] = [];
+    for (let i = 0; i < 7; i++) { endTurn(f); seen.push(f.foes[0].move); }
+    expect(seen).toEqual(['flare', 'pinball', 'slam', 'spring', 'pinball', 'slam', 'spring']);
+  });
+  test('erased cards stay out', () => {
+    const f = fight(['dot', 'guard'], ['jack'], 50);
+    play(f, 1);
+    expect(f.you.hp).toBe(56);
+    endTurn(f);
+    expect(f.hand.map((c) => c.uid)).toEqual([2]);
+  });
+});
+
+test('what is printed is what it does', () => {
+  expect(print(CARDS.stomp.front)).toBe('Deal 7 damage. Leaves it OPEN for 1.');
+  const f = fight(['stomp', 'shot'], ['wrecker']);
+  play(f, 1, 0);
+  expect(print(CARDS.shot.front, { fight: f, uid: 2, at: 0 })).toBe('Deal {+9} damage.');
+  for (const c of Object.values(CARDS)) expect(print(c.front)).not.toMatch(/undefined|NaN/);
+});

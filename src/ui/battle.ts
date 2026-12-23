@@ -1,0 +1,426 @@
+// A fight, on screen. The rules (src/game/fight.ts) have already happened by the time anything moves here: this acts out the
+// events they reported, then shows things as they are. A card's played by tapping it and then who it's for (or tapping it
+// again), by dragging it there, or by its number.
+import { type Held, aimed, facing, otherSide } from '../game/cards';
+import { ENEMIES } from '../game/enemies';
+import { type Fight, type FightEvent, type Who, alive, canPlay, choose, endTurn, play } from '../game/fight';
+import { GLOSSARY, describe, intentWords, intents } from '../game/words';
+import { keep, kept } from '../save';
+import { icon, portrait } from './art';
+import { type CardEl, cardEl, marked, meanings, paint } from './cardView';
+import { button, el, wait } from './dom';
+import { lastStand, sfx } from './sound';
+
+const TIPS = [
+  'Tap a card, then who it’s for. (Or drag it there.)',
+  'It turned over! Its back’s BLANK: that’s the side you’ll draw next time.',
+  'Play a BLANK and it turns over again, front up. END TURN when you’re out of energy.',
+  'Win, and you get to draw something on one of those backs.',
+];
+
+interface Body { root: HTMLElement; sprite: HTMLElement; bar: HTMLElement; life: HTMLElement; shield: HTMLElement; marks: HTMLElement; intent?: HTMLElement }
+export interface Hooks { changed(): void; done(): void; pile(title: string, cards: readonly Held[]): void }
+
+export class Battle {
+  readonly root = el('div', 'battle');
+  private readonly you: Body;
+  private readonly foes: Body[];
+  private readonly hand = el('div', 'hand');
+  private readonly bubble = el('div', 'bubble');
+  private readonly tip = el('div', 'tip');
+  private readonly energy = el('div', 'energy');
+  private readonly drawPile: HTMLButtonElement;
+  private readonly discardPile: HTMLButtonElement;
+  private readonly end: HTMLButtonElement;
+  private readonly cards = new Map<number, CardEl>();
+  private shown: number[];
+  private picked: number | null = null;
+  private over: number | null = null;
+  private aim = 0;
+  private busy = false;
+  private gone = false;
+  private drag: { uid: number; id: number; x: number; y: number; moved: boolean; was: boolean } | null = null;
+  private readonly listeners = new AbortController();
+
+  constructor(private readonly f: Fight, private readonly hooks: Hooks) {
+    this.you = this.body('you', 'ULTRAGUY', 'ultraguy', false);
+    this.foes = f.foes.map((e, i) => {
+      const d = ENEMIES[e.id], b = this.body('foe', d.name, d.art, !!d.big);
+      b.root.style.setProperty('--glow', d.colour);
+      b.root.addEventListener('click', () => this.tapFoe(i));
+      b.root.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse' && !this.drag) { this.aim = i; this.look(); if (this.picked === null) this.say(this.about(i)); } });
+      b.root.addEventListener('pointerleave', () => { if (this.picked === null) this.say(''); });
+      return b;
+    });
+    const arena = el('div', 'arena'), line = el('div', 'foes'), bar = el('div', 'controls');
+    line.append(...this.foes.map((b) => b.root));
+    arena.append(this.you.root, line);
+    this.drawPile = button('', 'pile', () => hooks.pile('STILL TO DRAW', [...f.draw].sort((a, b) => a.uid - b.uid)));
+    this.discardPile = button('', 'pile', () => hooks.pile('DISCARDED', f.discard));
+    this.end = button('END TURN', 'end', () => void this.endTurn());
+    bar.append(this.energy, this.drawPile, this.discardPile, this.end);
+    this.root.append(el('div', 'city'), arena, this.tip, bar, this.hand, this.bubble);
+    this.root.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('.arena, .city') && !e.target.closest('.foe')) this.pick(null); });
+    const on = { signal: this.listeners.signal };
+    addEventListener('resize', () => this.layout(), on);
+    addEventListener('keydown', (e) => this.key(e), on);
+    addEventListener('pointermove', (e) => this.dragMove(e), on);
+    addEventListener('pointerup', (e) => this.dragEnd(e), on);
+    addEventListener('pointercancel', () => { this.drag = null; this.layout(); }, on);
+    // Just begun: it's all dealt out. Come back to: it's as it was
+    const fresh = f.events.length > 0;
+    if (fresh && kept.tips === 3) { kept.tips = 4; keep(); } // (they've won one, so they know)
+    this.shown = fresh ? [] : f.hand.map((c) => c.uid);
+    requestAnimationFrame(() => { this.refresh(); this.showTip(); if (fresh) void this.act(); });
+  }
+  destroy(): void { this.gone = true; this.listeners.abort(); this.root.remove(); }
+
+  private body(cls: string, name: string, art: string, big: boolean): Body {
+    const root = el('div', `body ${cls}${big ? ' big' : ''}`);
+    const intent = cls === 'foe' ? el('div', 'intent') : undefined;
+    const sprite = el('div', 'sprite', portrait(art)), under = el('div', 'under'), bar = el('div', 'bar'), life = el('span', 'life'), shield = el('div', 'shield'), marks = el('div', 'marks');
+    bar.append(el('i'), life);
+    under.append(shield, bar);
+    if (intent) root.append(intent);
+    root.append(sprite, el('div', 'who', name), under, marks);
+    return { root, sprite, bar, life, shield, marks, intent };
+  }
+  private at(who: Who): Body { return who === 'you' ? this.you : this.foes[who]; }
+  private setLife(who: Who, hp: number, block: number): void {
+    const b = this.at(who), most = who === 'you' ? this.f.you.maxHp : this.f.foes[who].maxHp;
+    b.life.textContent = `${hp}/${most}`;
+    b.bar.style.setProperty('--full', String(hp / most));
+    b.shield.innerHTML = block ? `${icon('block')}<b>${block}</b>` : '';
+    b.bar.classList.toggle('shielded', block > 0);
+  }
+
+  /** Everything as it really is. */
+  private refresh(): void {
+    const f = this.f;
+    for (const who of ['you', ...f.foes.map((_, i) => i)] as Who[]) {
+      const x = who === 'you' ? f.you : f.foes[who], b = this.at(who);
+      this.setLife(who, x.hp, x.block);
+      const m = (['power', 'open', 'dazed'] as const).filter((k) => x[k] > 0).map((k) => `<span class="mark m-${k}" title="${k.toUpperCase()}: ${GLOSSARY[k.toUpperCase()]}">${icon(k)}${x[k]}</span>`);
+      if (who === 'you') {
+        if (f.perks.aegis) m.push(`<span class="mark" title="Every turn starts with SHIELD">AEGIS ${f.perks.aegis}</span>`);
+        if (f.perks.spring) m.push(`<span class="mark" title="SHIELD for every card you turn over">BOOTS ${f.perks.spring}</span>`);
+        if (f.perks.sketch) m.push(`<span class="mark" title="What BLANKS deal">SKETCH ${f.perks.sketch}</span>`);
+      }
+      b.marks.innerHTML = m.join('');
+      b.root.classList.toggle('dead', x.hp <= 0);
+      if (b.intent && who !== 'you') b.intent.innerHTML = x.hp > 0 && !f.over ? intents(f, f.foes[who]).map((i) => `<span class="n-${i.icon}">${icon(i.icon)}${i.label}</span>`).join('') : '';
+    }
+    this.energy.innerHTML = `<b>${f.energy}</b>`;
+    this.energy.classList.toggle('none', f.energy === 0);
+    this.drawPile.innerHTML = `<b>${f.draw.length}</b> TO DRAW`;
+    this.discardPile.innerHTML = `<b>${f.discard.length}</b> DISCARDED`;
+    this.end.disabled = this.busy || !!f.over || f.choosing > 0;
+    this.end.classList.toggle('ready', !f.hand.some((c) => canPlay(f, c.uid)));
+    this.root.classList.toggle('choosing', f.choosing > 0);
+    this.shown = f.hand.map((c) => c.uid);
+    this.syncHand();
+  }
+  private syncHand(turning?: Map<number, number>): void {
+    for (const uid of this.shown) {
+      if (this.cards.has(uid)) continue;
+      const c = this.f.hand.find((h) => h.uid === uid);
+      if (!c) continue;
+      const e = cardEl(c, c.over !== ((turning?.get(uid) ?? 0) % 2 === 1));
+      e.addEventListener('pointerdown', (ev) => this.dragStart(ev, uid));
+      e.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse' && !this.drag && !this.busy) { this.over = uid; this.look(); } });
+      e.addEventListener('pointerleave', () => { if (this.over === uid) { this.over = null; this.look(); } });
+      // Off the draw pile
+      e.style.transform = `translate(${-this.hand.clientWidth * 0.1}px, 60px) scale(0.3) rotate(-20deg)`;
+      e.style.opacity = '0';
+      this.hand.append(e);
+      this.cards.set(uid, e);
+      void e.offsetWidth;
+      e.style.opacity = '';
+    }
+    for (const [uid, e] of this.cards) if (!this.shown.includes(uid)) { this.cards.delete(uid); this.toDiscard(e); }
+    if (!turning) for (const c of this.f.hand) this.cards.get(c.uid)?.classList.toggle('over', c.over);
+    this.look();
+  }
+  private toDiscard(e: CardEl): void {
+    e.style.pointerEvents = 'none';
+    e.style.transform = `translate(${this.hand.clientWidth * 0.9}px, 40px) scale(0.25) rotate(25deg)`;
+    e.style.opacity = '0';
+    setTimeout(() => e.remove(), 350);
+  }
+
+  /** Where the hand goes, what's lifted out of it, and what's said about it. */
+  private look(): void {
+    const f = this.f, up = this.drag?.moved ? this.drag.uid : (this.over ?? this.picked), c = f.hand.find((h) => h.uid === up);
+    const at = f.foes[this.aim]?.hp > 0 ? this.aim : alive(f)[0];
+    const aiming = this.picked ?? (this.drag?.moved ? this.drag.uid : null), ac = f.hand.find((h) => h.uid === aiming);
+    for (const h of f.hand) {
+      const e = this.cards.get(h.uid);
+      if (!e) continue;
+      paint(e, h, { fight: f, uid: h.uid, at: aimed(facing(h)) && h.uid === aiming ? at : undefined });
+      e.classList.toggle('can', f.choosing > 0 || canPlay(f, h.uid));
+      e.classList.toggle('picked', h.uid === this.picked);
+    }
+    this.foes.forEach((b, i) => { b.root.classList.toggle('target', !!ac && aimed(facing(ac)) && f.foes[i].hp > 0); b.root.classList.toggle('aimed', !!ac && aimed(facing(ac)) && i === at); });
+    if (f.choosing) this.say('<h4>TURN ONE OVER</h4><p>Choose a card in your hand.</p>');
+    else if (c && !this.drag?.moved) {
+      const other = otherSide(c), here = facing(c);
+      const how = c.uid !== this.picked ? '' : !canPlay(f, c.uid) ? 'Not enough energy.' : aimed(here) && alive(f).length > 1 ? 'Now tap who it’s for.' : 'Tap it again to play it.';
+      this.say(`<h4>↻ OTHER SIDE: ${other.name} (${other.cost})</h4><p>${marked(describe(other, { fight: f, uid: c.uid }))}</p>${meanings(here, other)}${how ? `<p class="how">${how}</p>` : ''}`);
+    } else this.say('');
+    this.layout();
+  }
+  private say(html: string): void {
+    this.bubble.innerHTML = html;
+    this.bubble.classList.toggle('on', !!html);
+    this.root.classList.toggle('saying', !!html);
+  }
+  private about(i: number): string {
+    const e = this.f.foes[i];
+    if (e.hp <= 0 || this.f.over) return '';
+    const m = (['power', 'open', 'dazed'] as const).filter((k) => e[k] > 0).map((k) => `<p><em>${k.toUpperCase()} ${e[k]}</em> ${GLOSSARY[k.toUpperCase()]}</p>`).join('');
+    return `<h4>${ENEMIES[e.id].name}</h4><p>${marked(intentWords(this.f, e))}</p>${m}`;
+  }
+  private layout(): void {
+    const W = this.hand.clientWidth, H = this.root.clientHeight, n = this.shown.length;
+    const cw = Math.round(Math.max(94, Math.min(164, W / 4.4, H * 0.21))), ch = cw * 1.42;
+    this.root.style.setProperty('--cw', `${cw}px`);
+    const step = n > 1 ? Math.min(cw * 1.04, (W - cw - 20) / (n - 1)) : 0, mid = (n - 1) / 2;
+    const up = this.drag?.moved ? null : (this.over ?? this.picked), big = Math.max(1.18, Math.min(1.7, 176 / cw));
+    let lifted: number | null = null;
+    this.shown.forEach((uid, i) => {
+      const e = this.cards.get(uid);
+      if (!e || (this.drag?.moved && this.drag.uid === uid)) return;
+      let x = W / 2 + (i - mid) * step - cw / 2, y = Math.abs(i - mid) ** 2 * 2.2, r = (i - mid) * 2.4, s = 1;
+      if (uid === up) { s = big; r = 0; y = -10; const over = (cw * (s - 1)) / 2; x = Math.max(over + 6, Math.min(W - cw - over - 6, x)); }
+      if (uid === up) lifted = x + cw / 2;
+      e.style.zIndex = uid === up ? '50' : String(i + 1);
+      e.style.transform = `translate(${x}px, ${y}px) rotate(${r}deg) scale(${s})`;
+    });
+    // What's said about it goes beside it, where there's room, and over it where there isn't
+    const beside = lifted !== null && W > 860, off = (cw * big) / 2 + 200;
+    this.bubble.style.left = beside ? `${this.hand.offsetLeft + lifted! + (lifted! < W / 2 ? off : -off)}px` : '50%';
+    this.root.style.setProperty('--lift', `${lifted === null || beside ? ch : ch * big + 10}px`);
+  }
+
+  private pick(uid: number | null): void {
+    if (this.busy) return;
+    this.picked = uid;
+    if (uid !== null) sfx('select', 0.4);
+    this.look();
+  }
+  private tapCard(uid: number, was: boolean): void {
+    if (this.busy) return;
+    const f = this.f;
+    if (f.choosing) { void this.chosen(uid); return; }
+    if (!was) { this.pick(uid); return; }
+    const c = f.hand.find((h) => h.uid === uid)!;
+    if (!canPlay(f, uid)) { this.no(uid); return; }
+    if (!aimed(facing(c))) void this.play(uid);
+    else if (alive(f).length === 1) void this.play(uid, alive(f)[0]);
+    else this.pick(null);
+  }
+  private tapFoe(i: number): void {
+    if (this.busy) return;
+    if (this.picked !== null && this.f.foes[i].hp > 0) {
+      if (canPlay(this.f, this.picked)) void this.play(this.picked, i); else this.no(this.picked);
+    } else this.say(this.about(i));
+  }
+  /** It can't be played: it shakes its head. */
+  private no(uid: number): void {
+    sfx('deflect', 0.5);
+    this.cards.get(uid)?.querySelector('.inner')?.animate([{ translate: '0' }, { translate: '-7px' }, { translate: '7px' }, { translate: '0' }], { duration: 180 });
+    this.energy.animate([{ scale: '1' }, { scale: '1.35' }, { scale: '1' }], { duration: 250 });
+  }
+
+  private dragStart(e: PointerEvent, uid: number): void {
+    if (this.busy || e.button) return;
+    e.preventDefault();
+    this.drag = { uid, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, was: this.picked === uid };
+  }
+  private dragMove(e: PointerEvent): void {
+    const d = this.drag;
+    if (!d || d.id !== e.pointerId || this.f.choosing) return;
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12) return;
+    if (!d.moved) { d.moved = true; this.picked = null; this.over = null; this.look(); }
+    const c = this.cards.get(d.uid)!, box = this.hand.getBoundingClientRect();
+    c.style.zIndex = '60';
+    c.style.transition = 'none';
+    c.style.transform = `translate(${e.clientX - box.left - c.offsetWidth / 2}px, ${e.clientY - box.top - c.offsetHeight * 0.75}px) scale(0.92)`;
+    const i = this.foeUnder(e);
+    if (i >= 0 && i !== this.aim) { this.aim = i; this.look(); }
+  }
+  private foeUnder(e: PointerEvent): number {
+    return this.foes.findIndex((b, i) => { const r = b.root.getBoundingClientRect(); return this.f.foes[i].hp > 0 && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom; });
+  }
+  private dragEnd(e: PointerEvent): void {
+    const d = this.drag;
+    if (!d || d.id !== e.pointerId) return;
+    this.drag = null;
+    const el = this.cards.get(d.uid);
+    if (el) el.style.transition = '';
+    if (!d.moved) { this.tapCard(d.uid, d.was); return; }
+    const c = this.f.hand.find((h) => h.uid === d.uid), up = e.clientY < this.hand.getBoundingClientRect().top;
+    if (c && up) {
+      const live = alive(this.f), at = aimed(facing(c)) ? (live.length === 1 ? live[0] : this.foeUnder(e)) : undefined;
+      if (!canPlay(this.f, d.uid)) this.no(d.uid);
+      else if (at !== -1) { void this.play(d.uid, at); return; }
+    }
+    this.look();
+  }
+  private key(e: KeyboardEvent): void {
+    if (this.busy || e.repeat || e.metaKey || e.ctrlKey || document.querySelector('.overlay')) return;
+    const n = '1234567890'.indexOf(e.key), f = this.f, live = alive(f);
+    if (n >= 0 && this.shown[n] !== undefined) {
+      const uid = this.shown[n];
+      if (this.picked === uid && !f.choosing) this.playPicked(); else this.tapCard(uid, false);
+    } else if (e.key === 'Enter' && this.picked !== null) { e.preventDefault(); this.playPicked(); } else if (e.key === 'e' || e.key === 'E') void this.endTurn();
+    else if (e.key === 'Escape') this.pick(null);
+    else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && live.length) {
+      const i = Math.max(0, live.indexOf(this.aim));
+      this.aim = live[(i + (e.key === 'ArrowRight' ? 1 : live.length - 1)) % live.length];
+      this.look();
+    }
+  }
+  private playPicked(): void {
+    const c = this.f.hand.find((h) => h.uid === this.picked);
+    if (!c) return;
+    if (!canPlay(this.f, c.uid)) { this.no(c.uid); return; }
+    void this.play(c.uid, aimed(facing(c)) ? (this.f.foes[this.aim]?.hp > 0 ? this.aim : alive(this.f)[0]) : undefined);
+  }
+
+  private async play(uid: number, at?: number): Promise<void> {
+    const c = this.f.hand.find((h) => h.uid === uid);
+    if (!c || this.busy) return;
+    const side = facing(c), was = c.over;
+    if (!play(this.f, uid, at)) return;
+    this.hooks.changed();
+    this.picked = this.over = null;
+    // Up it goes, and over
+    const e = this.cards.get(uid)!, W = this.hand.clientWidth;
+    this.cards.delete(uid);
+    this.shown = this.shown.filter((u) => u !== uid);
+    e.style.pointerEvents = 'none';
+    e.style.zIndex = '70';
+    e.style.transition = '';
+    e.classList.remove('can', 'picked');
+    e.style.transform = `translate(${W / 2 - e.offsetWidth / 2}px, ${-e.offsetHeight * 0.75}px) scale(1.05)`;
+    sfx('whoosh', 0.5);
+    setTimeout(() => e.classList.toggle('over', !was), 170);
+    setTimeout(() => (side.erase ? e.classList.add('erased') : this.toDiscard(e)), 620);
+    if (side.erase) setTimeout(() => e.remove(), 1100);
+    if (side.kind === 'attack') {
+      this.you.sprite.animate([{ translate: '0' }, { translate: '14px -3px' }, { translate: '0' }], { duration: 240 });
+      sfx(side.cost > 1 ? 'chargeShot' : 'shoot', 0.7);
+    } else if (side.kind === 'power') sfx('ready', 0.6);
+    if (kept.tips === 0) this.nextTip(1);
+    else if (kept.tips === 2 && side.kind === 'blank') this.nextTip(3);
+    await this.act();
+  }
+  private async chosen(uid: number): Promise<void> {
+    if (!choose(this.f, uid)) return;
+    this.hooks.changed();
+    await this.act();
+  }
+  private async endTurn(): Promise<void> {
+    if (this.busy || this.f.over || this.f.choosing) return;
+    this.picked = this.over = null;
+    if (!endTurn(this.f)) return;
+    this.hooks.changed();
+    if (kept.tips === 1) this.nextTip(2);
+    this.shown = [];
+    this.syncHand();
+    await this.act();
+  }
+
+  /** Acts out what's just happened. */
+  private async act(): Promise<void> {
+    const events = this.f.events.splice(0);
+    this.busy = true;
+    this.end.disabled = true;
+    this.say('');
+    const turning = new Map<number, number>();
+    for (const e of events) if (e.t === 'flip') turning.set(e.uid, (turning.get(e.uid) ?? 0) + 1);
+    // (Mostly the next thing waits; a hand's dealt, and turned over, in a ripple)
+    for (const e of events) {
+      const ms = this.show(e, turning);
+      if (ms) await wait(ms);
+      if (this.gone) return;
+    }
+    await wait(60);
+    if (this.gone) return;
+    this.busy = false;
+    this.refresh();
+    if (!this.f.over) return;
+    this.busy = true;
+    await wait(this.f.over === 'won' ? 700 : 1300);
+    if (!this.gone) this.hooks.done();
+  }
+  private show(e: FightEvent, turning: Map<number, number>): number {
+    switch (e.t) {
+      case 'hit': {
+        const b = this.at(e.who);
+        this.setLife(e.who, e.hp, e.block);
+        if (e.n) this.pop(b, String(e.n), 'p-hit'); else this.pop(b, 'BLOCKED', 'p-block');
+        sfx(e.n ? (e.who === 'you' ? 'hurt' : 'hit') : 'punchBlock', 0.7);
+        if (e.n) {
+          b.sprite.animate([{ translate: '0', filter: 'brightness(3)' }, { translate: `${e.who === 'you' ? -10 : 10}px 0` }, { translate: '0' }], { duration: 220 });
+          if (e.who === 'you' && e.n >= 10) this.root.animate([{ translate: '0' }, { translate: '-8px 4px' }, { translate: '7px -4px' }, { translate: '0' }], { duration: 260 });
+        }
+        if (e.who !== 'you' && this.f.foes[e.who].id === 'vertex' && e.hp <= this.f.foes[e.who].maxHp / 2) lastStand();
+        return 150;
+      }
+      case 'block': {
+        const x = e.who === 'you' ? this.f.you : this.f.foes[e.who], life = this.at(e.who).life.textContent!.split('/')[0];
+        this.setLife(e.who, Number(life) || x.hp, e.block);
+        this.pop(this.at(e.who), `+${e.n}`, 'p-block');
+        sfx('land', 0.4);
+        return 130;
+      }
+      case 'heal': this.setLife('you', e.hp, this.f.you.block); this.pop(this.you, `+${e.n}`, 'p-heal'); sfx('pickup', 0.7); return 180;
+      case 'status': this.pop(this.at(e.who), `${e.what.toUpperCase()} ${e.what === 'power' ? '+' : ''}${e.n}`, `p-${e.what}`); sfx(e.what === 'power' ? 'ready' : 'zap', 0.4); return 200;
+      case 'perk': this.pop(this.you, { aegis: 'AEGIS SHELL', spring: 'VERTEX BOOTS', sketch: 'ROUGH SKETCH' }[e.what], 'p-power'); return 200;
+      case 'energy': this.energy.innerHTML = `<b>${this.f.energy}</b>`; this.energy.animate([{ scale: '1' }, { scale: '1.4' }, { scale: '1' }], { duration: 300 }); sfx('checkpoint', 0.4); return 120;
+      case 'die': {
+        const b = this.at(e.who);
+        b.root.classList.add('dead');
+        sfx(e.who === 'you' ? 'die' : this.f.over === 'won' ? 'explode' : 'enemyDie', 0.8);
+        return 260;
+      }
+      case 'act': {
+        const b = this.foes[e.who], hits = ENEMIES[this.f.foes[e.who].id].moves[e.move];
+        this.pop(b, hits.name, 'p-name');
+        const by = getComputedStyle(this.root).getPropertyValue('--lunge').trim() || '-34px 0';
+        if (hits.acts.some((a) => a.k === 'hit')) b.sprite.animate([{ translate: '0' }, { translate: '10px 0', offset: 0.3 }, { translate: by, offset: 0.6 }, { translate: '0' }], { duration: 420, easing: 'ease-in-out' });
+        return 330;
+      }
+      case 'flip': {
+        const c = this.cards.get(e.uid);
+        if (!c) return 0;
+        c.classList.toggle('over');
+        sfx('whoosh', 0.35, 1.3);
+        return 90;
+      }
+      case 'draw': this.shown.push(e.uid); this.syncHand(turning); sfx('select', 0.2, 1.4); return 60;
+      case 'shuffle': sfx('whoosh', 0.4, 0.8); return 60;
+      case 'turn': {
+        // (Your SHIELD's gone, and what they're doing next is up)
+        this.setLife('you', this.f.you.hp, 0);
+        this.energy.innerHTML = `<b>${this.f.energy}</b>`;
+        return this.f.turn > 1 ? 120 : 250;
+      }
+    }
+  }
+  private pop(b: Body, text: string, cls: string): void {
+    const e = el('div', `pop ${cls}`, text);
+    e.style.setProperty('--dx', `${Math.round(Math.random() * 36 - 18)}px`);
+    b.root.append(e);
+    setTimeout(() => e.remove(), 900);
+  }
+
+  private nextTip(n: number): void { kept.tips = n; keep(); this.showTip(); }
+  private showTip(): void {
+    const t = TIPS[kept.tips];
+    this.tip.textContent = t ?? '';
+    this.tip.classList.toggle('on', !!t);
+  }
+}

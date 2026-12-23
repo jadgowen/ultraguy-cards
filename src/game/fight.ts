@@ -1,0 +1,228 @@
+// A fight, a turn at a time. Everything here's plain data, so it can be saved in the middle and played by a bot. What
+// happens is reported as `events`, in order, for the screen to act out (src/ui/battle.ts). Pure.
+import { type Card, type Fx, type Held, type Perk, aimed, facing } from './cards';
+import { ENEMIES, type EnemyId, type Move } from './enemies';
+import { type Dice, below, pick, shuffled } from './rng';
+
+export const ENERGY = 3, HAND = 5, HAND_MOST = 10;
+
+export interface Fighter { hp: number; maxHp: number; block: number; open: number; dazed: number; power: number }
+export interface Foe extends Fighter { id: EnemyId; turn: number; move: string }
+export type Who = 'you' | number;
+/** `hp` and `block` are what's left after it, so the screen can count down as it goes. */
+export type FightEvent =
+  | { t: 'hit'; who: Who; n: number; blocked: number; hp: number; block: number }
+  | { t: 'block'; who: Who; n: number; block: number }
+  | { t: 'heal'; n: number; hp: number }
+  | { t: 'status'; who: Who; what: 'open' | 'dazed' | 'power'; n: number }
+  | { t: 'perk'; what: Perk }
+  | { t: 'energy'; n: number }
+  | { t: 'die'; who: Who }
+  | { t: 'act'; who: number; move: string }
+  | { t: 'flip'; uid: number }
+  | { t: 'draw'; uid: number }
+  | { t: 'shuffle' }
+  | { t: 'turn' };
+
+export interface Fight {
+  dice: Dice;
+  you: Fighter;
+  foes: Foe[];
+  perks: Record<Perk, number>;
+  energy: number;
+  turn: number;
+  /** Cards turned over this turn. */
+  flips: number;
+  /** How many of your next hand come turned over. */
+  scramble: number;
+  hand: Held[];
+  draw: Held[];
+  discard: Held[];
+  erased: Held[];
+  /** You've to turn over this many of your hand before anything else. */
+  choosing: number;
+  over: null | 'won' | 'lost';
+  events: FightEvent[];
+}
+
+const fighter = (hp: number, maxHp: number): Fighter => ({ hp, maxHp, block: 0, open: 0, dazed: 0, power: 0 });
+
+export function startFight(deck: readonly Card[], hp: number, maxHp: number, foes: readonly EnemyId[], dice: Dice): Fight {
+  const f: Fight = {
+    dice, you: fighter(hp, maxHp), foes: [], perks: { aegis: 0, spring: 0, sketch: 0 }, energy: 0, turn: 0, flips: 0, scramble: 0,
+    hand: [], draw: shuffled(dice, deck.map((c) => ({ ...c, over: false }))), discard: [], erased: [], choosing: 0, over: null, events: [],
+  };
+  for (const id of foes) {
+    const [lo, hi] = ENEMIES[id].hp, life = lo + below(dice, hi - lo + 1);
+    f.foes.push({ ...fighter(life, life), id, turn: 0, move: ENEMIES[id].next(0, 1, dice, null) });
+  }
+  beginTurn(f);
+  return f;
+}
+
+export const moveOf = (e: Foe): Move => ENEMIES[e.id].moves[e.move];
+export const alive = (f: Fight): number[] => f.foes.flatMap((e, i) => (e.hp > 0 ? [i] : []));
+
+/** What `n` damage comes to, from one to the other, before anything's blocked. */
+export function damage(n: number, from: Fighter, to?: Fighter): number {
+  let d = n + from.power;
+  if (from.dazed > 0) d *= 0.75;
+  if (to && to.open > 0) d *= 1.5;
+  return Math.max(0, Math.floor(d));
+}
+/** What's on a side's damage in this hand (not counting the card itself). */
+export function baseDamage(f: Fight, fx: Extract<Fx, { k: 'dmg' }>, uid?: number): number {
+  const by = fx.per === 'backs' ? f.hand.filter((c) => c.over && c.uid !== uid).length : fx.per === 'flips' ? f.flips : 0;
+  return fx.n + by * (fx.more ?? 0);
+}
+
+function hurt(f: Fight, who: Who, n: number): void {
+  const to = who === 'you' ? f.you : f.foes[who];
+  if (to.hp <= 0) return;
+  const blocked = Math.min(to.block, n);
+  to.block -= blocked;
+  to.hp = Math.max(0, to.hp - (n - blocked));
+  f.events.push({ t: 'hit', who, n: n - blocked, blocked, hp: to.hp, block: to.block });
+  if (to.hp > 0) return;
+  f.events.push({ t: 'die', who });
+  if (who === 'you') f.over = 'lost';
+  else if (!alive(f).length && !f.over) f.over = 'won';
+}
+function shield(f: Fight, who: Who, n: number): void {
+  const to = who === 'you' ? f.you : f.foes[who];
+  to.block += n;
+  f.events.push({ t: 'block', who, n, block: to.block });
+}
+function status(f: Fight, who: Who, what: 'open' | 'dazed' | 'power', n: number): void {
+  const to = who === 'you' ? f.you : f.foes[who];
+  if (to.hp <= 0) return;
+  to[what] += n;
+  f.events.push({ t: 'status', who, what, n });
+}
+function turnOver(f: Fight, c: Held): void {
+  c.over = !c.over;
+  f.flips++;
+  f.events.push({ t: 'flip', uid: c.uid });
+  if (f.perks.spring) shield(f, 'you', f.perks.spring);
+}
+function drawCards(f: Fight, n: number): void {
+  for (let i = 0; i < n && f.hand.length < HAND_MOST; i++) {
+    if (!f.draw.length) {
+      if (!f.discard.length) return;
+      f.draw = shuffled(f.dice, f.discard);
+      f.discard = [];
+      f.events.push({ t: 'shuffle' });
+    }
+    const c = f.draw.pop()!;
+    f.hand.push(c);
+    f.events.push({ t: 'draw', uid: c.uid });
+  }
+}
+
+function beginTurn(f: Fight): void {
+  f.turn++;
+  f.flips = 0;
+  f.energy = ENERGY;
+  f.you.block = 0;
+  f.events.push({ t: 'turn' });
+  if (f.perks.aegis) shield(f, 'you', f.perks.aegis);
+  drawCards(f, HAND);
+  // (Somebody else's doing: it doesn't count as you turning them over)
+  for (const c of shuffled(f.dice, f.hand).slice(0, f.scramble)) { c.over = !c.over; f.events.push({ t: 'flip', uid: c.uid }); }
+  f.scramble = 0;
+}
+
+export function canPlay(f: Fight, uid: number): boolean {
+  const c = f.hand.find((h) => h.uid === uid);
+  return !!c && !f.over && !f.choosing && facing(c).cost <= f.energy;
+}
+
+/** Plays a card from your hand (at a foe, if it needs aiming). False if it can't be. */
+export function play(f: Fight, uid: number, at?: number): boolean {
+  if (!canPlay(f, uid)) return false;
+  const i = f.hand.findIndex((h) => h.uid === uid), c = f.hand[i], side = facing(c);
+  if (aimed(side) && (at === undefined || !(f.foes[at]?.hp > 0))) return false;
+  f.energy -= side.cost;
+  f.hand.splice(i, 1);
+  for (const fx of side.fx) {
+    if (f.over) break;
+    effect(f, fx, at);
+  }
+  if (side.kind === 'blank' && f.perks.sketch && !f.over) hurt(f, pick(f.dice, alive(f)), f.perks.sketch);
+  turnOver(f, c);
+  (side.erase ? f.erased : f.discard).push(c);
+  return true;
+}
+
+function effect(f: Fight, fx: Fx, at?: number): void {
+  const targets = 'all' in fx && fx.all ? alive(f) : at !== undefined ? [at] : [];
+  switch (fx.k) {
+    case 'dmg': {
+      const n = baseDamage(f, fx);
+      for (let k = 0; k < (fx.times ?? 1); k++) for (const t of targets) hurt(f, t, damage(n, f.you, f.foes[t]));
+      break;
+    }
+    case 'block': shield(f, 'you', fx.n); break;
+    case 'draw': drawCards(f, fx.n); break;
+    case 'energy': f.energy += fx.n; f.events.push({ t: 'energy', n: fx.n }); break;
+    case 'heal': {
+      const n = Math.min(fx.n, f.you.maxHp - f.you.hp);
+      f.you.hp += n;
+      f.events.push({ t: 'heal', n, hp: f.you.hp });
+      break;
+    }
+    case 'open': case 'dazed': for (const t of targets) status(f, t, fx.k, fx.n); break;
+    case 'power': status(f, 'you', 'power', fx.n); break;
+    case 'perk': f.perks[fx.what] += fx.n; f.events.push({ t: 'perk', what: fx.what }); break;
+    case 'flipHand': for (const c of f.hand) turnOver(f, c); break;
+    case 'flip': f.choosing = Math.min(fx.n, f.hand.length); break;
+  }
+}
+
+/** Turns over the one you chose. */
+export function choose(f: Fight, uid: number): boolean {
+  const c = f.hand.find((h) => h.uid === uid);
+  if (!f.choosing || !c) return false;
+  f.choosing--;
+  turnOver(f, c);
+  return true;
+}
+
+/** Your turn's over: they all do what they said they would, and it's yours again. */
+export function endTurn(f: Fight): boolean {
+  if (f.over || f.choosing) return false;
+  f.discard.push(...f.hand);
+  f.hand = [];
+  if (f.you.dazed) f.you.dazed--;
+  // (What's put on you, or on themselves, this turn is still there for the next)
+  const wasOpen = f.you.open > 0, before = f.foes.map((e) => ({ open: e.open > 0, dazed: e.dazed > 0 }));
+  for (const e of f.foes) e.block = 0;
+  for (const i of alive(f)) {
+    const e = f.foes[i];
+    f.events.push({ t: 'act', who: i, move: e.move });
+    for (const a of moveOf(e).acts) {
+      if (f.over) return true;
+      switch (a.k) {
+        case 'hit': for (let k = 0; k < (a.times ?? 1); k++) hurt(f, 'you', damage(a.n, e, f.you)); break;
+        case 'block': shield(f, i, a.n); break;
+        case 'power': status(f, i, 'power', a.n); break;
+        case 'stuck': status(f, i, 'open', a.n); break;
+        case 'open': case 'dazed': status(f, 'you', a.k, a.n); break;
+        case 'scramble': f.scramble += a.n; break;
+        case 'gone': e.hp = 0; f.events.push({ t: 'die', who: i }); break;
+      }
+    }
+  }
+  if (f.over) return true;
+  if (!alive(f).length) { f.over = 'won'; return true; }
+  if (wasOpen) f.you.open--;
+  f.foes.forEach((e, i) => {
+    if (e.hp <= 0) return;
+    if (before[i].open) e.open--;
+    if (before[i].dazed) e.dazed--;
+    e.turn++;
+    e.move = ENEMIES[e.id].next(e.turn, e.hp / e.maxHp, f.dice, e.move);
+  });
+  beginTurn(f);
+  return true;
+}

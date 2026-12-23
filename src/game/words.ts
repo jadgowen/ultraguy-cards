@@ -1,0 +1,79 @@
+// What's printed on a card, and what a foe's about to do, written from what they really do. `**` round a number that isn't
+// what's on the card any more (`up` or `down`). Pure.
+import { BLANK, type Fx, type Side } from './cards';
+import { type Fight, type Foe, baseDamage, damage, moveOf } from './fight';
+
+const times = (n?: number) => (n && n > 1 ? ` ${n} times` : '');
+const cards = (n: number) => (n === 1 ? 'a card' : `${n} cards`);
+
+export interface Words { fight?: Fight; uid?: number; at?: number }
+function number(fx: Extract<Fx, { k: 'dmg' }>, w: Words): string {
+  if (!w.fight) return String(fx.n);
+  const now = damage(baseDamage(w.fight, fx, w.uid), w.fight.you, w.at === undefined ? undefined : w.fight.foes[w.at]);
+  return now === fx.n ? String(now) : `{${now > fx.n ? '+' : '-'}${now}}`;
+}
+function line(fx: Fx, w: Words): string {
+  switch (fx.k) {
+    case 'dmg': {
+      const more = fx.per === 'backs' ? ` ${fx.more} more for each card in hand showing its back.` : fx.per === 'flips' ? ` ${fx.more} more for each card turned over this turn.` : '';
+      return `Deal ${number(fx, w)} damage${times(fx.times)}${fx.all ? ' to everyone' : ''}.${more}`;
+    }
+    case 'block': return `Gain ${fx.n} SHIELD.`;
+    case 'draw': return `Draw ${cards(fx.n)}.`;
+    case 'energy': return `Gain ${fx.n} energy.`;
+    case 'heal': return `Heal ${fx.n}.`;
+    case 'open': return fx.all ? `Everyone's OPEN for ${fx.n}.` : `Leaves it OPEN for ${fx.n}.`;
+    case 'dazed': return fx.all ? `Everyone's DAZED for ${fx.n}.` : `Leaves it DAZED for ${fx.n}.`;
+    case 'power': return `Gain ${fx.n} POWER.`;
+    case 'perk': return { aegis: `Every turn starts with ${fx.n} SHIELD.`, spring: `Whenever you turn a card over, gain ${fx.n} SHIELD.`, sketch: `BLANKS also deal ${fx.n} damage to somebody.` }[fx.what];
+    case 'flipHand': return 'Turn your whole hand over.';
+    case 'flip': return `Turn over ${fx.n === 1 ? 'a card' : `${fx.n} cards`} in your hand.`;
+  }
+}
+export function describe(s: Side, w: Words = {}): string {
+  const out = s.fx.map((fx) => line(fx, w));
+  const sketch = w.fight?.perks.sketch;
+  if (s === BLANK && sketch) out.push(`Deal {+${sketch}} damage to somebody.`);
+  if (s.erase) out.push('ERASED once played.');
+  return out.join(' ');
+}
+
+export const GLOSSARY: Record<string, string> = {
+  SHIELD: 'Soaks up damage until your next turn.',
+  OPEN: 'Takes half as much damage again.',
+  DAZED: 'Deals a quarter less damage.',
+  POWER: 'That much more damage, every hit.',
+  ERASED: 'Out of your deck until the fight’s over.',
+  BLANK: 'A back nobody has drawn on yet.',
+  BLANKS: 'Backs nobody has drawn on yet.',
+};
+
+export interface Intent { icon: 'hit' | 'block' | 'power' | 'bad' | 'stuck'; label: string }
+/** The badge over its head. */
+export function intents(f: Fight, e: Foe): Intent[] {
+  return moveOf(e).acts.flatMap((a): Intent[] => {
+    switch (a.k) {
+      case 'hit': return [{ icon: 'hit', label: `${damage(a.n, e, f.you)}${a.times ? `×${a.times}` : ''}` }];
+      case 'block': return [{ icon: 'block', label: String(a.n) }];
+      case 'power': return [{ icon: 'power', label: `+${a.n}` }];
+      case 'open': case 'dazed': case 'scramble': return [{ icon: 'bad', label: '' }];
+      case 'stuck': return [{ icon: 'stuck', label: '' }];
+      case 'gone': return [];
+    }
+  });
+}
+export function intentWords(f: Fight, e: Foe): string {
+  const said = moveOf(e).acts.map((a) => {
+    switch (a.k) {
+      case 'hit': return `hit you for ${damage(a.n, e, f.you)}${times(a.times)}`;
+      case 'block': return `gain ${a.n} SHIELD`;
+      case 'power': return `gain ${a.n} POWER`;
+      case 'open': return `leave you OPEN for ${a.n}`;
+      case 'dazed': return `leave you DAZED for ${a.n}`;
+      case 'scramble': return `turn over ${a.n} cards in your next hand`;
+      case 'stuck': return `get stuck: OPEN for ${a.n}`;
+      case 'gone': return 'be gone';
+    }
+  });
+  return `${moveOf(e).name}: it'll ${said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said[0]}.`;
+}
