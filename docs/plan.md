@@ -168,9 +168,12 @@ blank, and a run is you deciding what goes on them.
 39. **POSES.** You brace when your SHIELD goes up (or holds), reel when you're hit, and jump when you've won; and RIVET, PIP and CULL have an attack of their
     own to do, as ULTRAGUY had.
 
+40. **ROOM TO FIGHT.** On a wide window your POWER, piles, stickers and END TURN sit either side of your cards, not in the corners; everybody's bigger; and what's
+    said about a card has a strip of its own, so it doesn't cover anybody's life. Four enemies fit across any screen.
+
 ## Next, roughly in order
-40. Two-sided music for the other places, if DOWNTOWN's goes down well.
-41. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+41. Two-sided music for the other places, if DOWNTOWN's goes down well.
+42. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
 
 ## You, in a fight (`public/poses.webp`)
 

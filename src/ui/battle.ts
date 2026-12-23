@@ -347,19 +347,19 @@ export class Battle {
     const cw = Math.round(Math.max(94, Math.min(164, W / 4.4, H * 0.21))), ch = cw * 1.42;
     this.root.style.setProperty('--cw', `${cw}px`);
     const step = n > 1 ? Math.min(cw * 1.04, (W - cw - 20) / (n - 1)) : 0, mid = (n - 1) / 2;
-    const up = this.drag?.moved ? null : (this.over ?? this.picked), big = Math.max(1.18, Math.min(1.7, 176 / cw));
+    const up = this.drag?.moved ? null : (this.over ?? this.picked), wide = this.root.clientWidth > 860, big = Math.max(1.18, Math.min(1.7, 176 / cw, wide ? (H * 0.36) / ch : 9));
     let lifted: number | null = null;
     this.shown.forEach((uid, i) => {
       const e = this.cards.get(uid);
       if (!e || (this.drag?.moved && this.drag.uid === uid)) return;
-      let x = W / 2 + (i - mid) * step - cw / 2, y = Math.abs(i - mid) ** 2 * 2.2, r = (i - mid) * 2.4, s = 1;
+      let x = W / 2 + (i - mid) * step - cw / 2, y = (i - mid) ** 2 * Math.min(2.2, 14 / (mid * mid || 1)), r = (i - mid) * Math.min(2.4, 7 / (mid || 1)), s = 1;
       if (uid === up) { s = big; r = 0; y = -10; const over = (cw * (s - 1)) / 2; x = Math.max(over + 6, Math.min(W - cw - over - 6, x)); }
       if (uid === up) lifted = x + cw / 2;
       e.style.zIndex = uid === up ? '50' : String(i + 1);
       e.style.transform = `translate(${x}px, ${y}px) rotate(${r}deg) scale(${s})`;
     });
     // What's said about it goes beside it, where there's room, and over it where there isn't
-    const beside = lifted !== null && W > 860, off = (cw * big) / 2 + 200;
+    const beside = lifted !== null && wide, off = (cw * big) / 2 + 200;
     this.bubble.style.left = beside ? `${this.hand.offsetLeft + lifted! + (lifted! < W / 2 ? off : -off)}px` : '50%';
     this.root.style.setProperty('--lift', `${lifted === null || beside ? ch : ch * big + 10}px`);
   }
