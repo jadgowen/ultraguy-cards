@@ -71,7 +71,7 @@ test('stars: play it enough and you know it by heart', () => {
 });
 
 describe('the end of a run', () => {
-  const over = (k: 'won' | 'lost', layer = 0) => { const r = newRun(2, { ...bareKit(), layer }); r.path = [0, 0, 0, 0, 0, 0, 0, 0, 0]; r.stage = { k }; r.tally = { ...r.tally, fights: 5, backs: 4 }; r.hp = 12; return r; };
+  const over = (k: 'won' | 'lost', layer = 0) => { const r = newRun(2, { ...bareKit(), layer }); r.path = [0, 0, 0, 0, 0, 0, 0, 0, 0]; r.stage = { k }; r.tally = { ...r.tally, fights: 5, backs: 4, bosses: k === 'won' ? [{ boss: 'vertex', hp: 12, deck: 12, tools: 0, drawn: 4, bought: 1 }] : [] }; r.hp = 12; return r; };
   test('losing still pays; winning pays more, and opens a layer', () => {
     const c = newCareer(), lost = endRun(c, over('lost'));
     expect(lost.lines.map((l) => l.ink)).toEqual([25, 4]);

@@ -2,9 +2,11 @@
 // what's good. For finding out how hard it is (tests/balance.test.ts), and that nothing gets stuck.
 import { BACKS, CARDS, type BackId, type CardId, aimed, backRarity, facing } from '../src/game/cards';
 import { type Fight, alive, canPlay, choose, damage, endTurn, moveOf, play } from '../src/game/fight';
+import { ENEMIES } from '../src/game/enemies';
 import type { Kit } from '../src/game/kit';
+import { PLACES } from '../src/game/places';
 import { below, roll } from '../src/game/rng';
-import { type Run, canDraw, drawBack, buyCard, buyTool, cardPrice, eat, go, moveOn, newRun, nodeAt, settle, takeCard, takeTool, toolPrice, ways } from '../src/game/run';
+import { type Run, canDraw, drawBack, buyCard, buyTool, cardPrice, eat, go, moveOn, newRun, nodeAt, settle, takeCard, takeTool, toolPrice, travel, ways } from '../src/game/run';
 
 const copy = (f: Fight): Fight => JSON.parse(JSON.stringify({ ...f, events: [] })) as Fight;
 
@@ -15,10 +17,11 @@ function worth(f: Fight): number {
   for (const i of alive(f)) {
     const e = f.foes[i];
     for (const a of moveOf(e).acts) if (a.k === 'hit') coming += damage(a.n, e, f.you) * (a.times ?? 1);
-    foes += e.hp + e.block * 0.5 + 9 - e.open * 4;
+    foes += e.hp + e.block * 0.5 + 9 - e.open * 4 + (ENEMIES[e.id].leaves?.length ?? 0) * 24;
   }
   const through = Math.max(0, coming - f.you.block);
-  return -through * 1.3 - foes + (through >= f.you.hp ? -500 : 0) + f.you.power * 8 + f.perks.aegis * 5 + f.perks.spring * 9 + f.perks.sketch * 3 + f.perks.rope * 14 + f.hand.length * 0.6
+  const left = f.hand.filter((c) => facing(c).kind !== 'blank').length, cull = alive(f).reduce((n, i) => n + moveOf(f.foes[i]).acts.reduce((k, a) => k + (a.k === 'cull' ? a.n : 0), 0), 0);
+  return f.you.hp * 1.3 - Math.min(left, cull) * 3 - through * 1.3 - foes + (through >= f.you.hp ? -500 : 0) + f.you.power * 8 + f.perks.aegis * 5 + f.perks.spring * 9 + f.perks.sketch * 3 + f.perks.rope * 14 + f.hand.length * 0.6
     + f.energy * 0.5 + [...f.hand, ...f.discard].filter((c) => facing(c).kind !== 'blank').length * 0.7;
 }
 
@@ -48,22 +51,25 @@ export function botTurn(f: Fight): void {
 const GOOD: Partial<Record<CardId, number>> = { overdrive: 9, crystal: 7, spring: 6, blade: 5, walker: 6, aegis: 5, rayline: 5, stomp: 5, blast: 5, pip: 4 };
 const rank = (r: string) => ({ common: 1, uncommon: 2, rare: 3 })[r] ?? 0;
 
-export interface Outcome { run: Run; row: number; won: boolean; turns: number[]; left: number[] }
+export interface Bout { act: number; stop: string; foes: string; turns: number; cost: number; won: boolean }
+export interface Outcome { run: Run; row: number; won: boolean; turns: number[]; left: number[]; fights: Bout[] }
 export function botRun(seed: number, kit?: Kit, after?: (f: Fight) => void): Outcome {
-  const r = newRun(seed, kit), mind = { seed: seed ^ 0x5bd1 }, turns: number[] = [], left: number[] = [];
-  for (let n = 0; n < 60 && r.stage.k !== 'won' && r.stage.k !== 'lost'; n++) {
+  const r = newRun(seed, kit), mind = { seed: seed ^ 0x5bd1 }, turns: number[] = [], left: number[] = [], fights: Bout[] = [];
+  for (let n = 0; n < 200 && r.stage.k !== 'won' && r.stage.k !== 'lost'; n++) {
     const s = r.stage;
     if (s.k === 'start') takeTool(r, s.tools[0]);
+    else if (s.k === 'where') travel(r, s.places[below(mind, s.places.length)]);
     else if (s.k === 'map') {
       const w = ways(r), row = r.map[r.path.length];
       const strong = r.hp > r.maxHp * 0.7;
       go(r, w.find((i) => row[i].stop === (strong ? 'miniboss' : 'rest')) ?? w.find((i) => row[i].stop !== 'miniboss' && roll(mind) < 0.6) ?? w.find((i) => row[i].stop !== 'miniboss') ?? w[0]);
     } else if (s.k === 'fight') {
-      const f = r.fight!;
+      const f = r.fight!, had = f.you.hp, n = nodeAt(r)!, foes = n.foes.join('+');
       while (!f.over && f.turn < 60) botTurn(f);
       if (!f.over) throw new Error(`Never ends: ${nodeAt(r)!.foes.join()}, seed ${seed}. ${JSON.stringify({ you: f.you, foes: f.foes, tools: f.tools, perks: f.perks, deck: r.deck.map((c) => `${c.id}/${c.back}`) })}`);
       turns.push(f.turn);
       left.push(f.you.hp);
+      fights.push({ act: PLACES[r.place].act, stop: n.stop, foes, turns: f.turn, cost: had - f.you.hp, won: f.over === 'won' });
       after?.(f);
       settle(r);
     } else if (s.k === 'shop') {
@@ -86,5 +92,5 @@ export function botRun(seed: number, kit?: Kit, after?: (f: Fight) => void): Out
       moveOn(r);
     }
   }
-  return { run: r, row: r.path.length - 1, won: r.stage.k === 'won', turns, left };
+  return { run: r, row: r.path.length - 1, won: r.stage.k === 'won', turns, left, fights };
 }

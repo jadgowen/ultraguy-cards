@@ -40,6 +40,7 @@ const DRAWN: Record<string, string> = {
   pencil: p('b', 'M16 52 L66 2 L82 18 L32 68 Z') + p('w', 'M16 52 L32 68 L8 72 Z') + p('a', 'M66 2 L72 -2 L88 12 L82 18 Z') + p('l', 'M46 64 Q60 54 70 62 T94 56'),
   eye: p('w', 'M6 36 Q50 -6 94 36 Q50 78 6 36 Z') + o('c', 50, 36, 17) + o('k', 50, 36, 8),
   heart: p('a', 'M50 64 C10 40 14 8 34 8 C44 8 50 18 50 22 C50 18 56 8 66 8 C86 8 90 40 50 64 Z') + p('w', 'M44 24 H56 V34 H66 V44 H56 V54 H44 V44 H34 V34 H44 Z'),
+  glitch: p('c', 'M10 14 H52 V26 H84 V38 H60 V50 H92 V60 H34 V48 H14 V34 H30 V26 H10 Z') + p('a', 'M20 8 H44 V14 H20 Z M58 30 H90 V34 H58 Z M6 40 H28 V44 H6 Z') + p('b', 'M66 14 H90 V20 H66 Z M10 60 H26 V66 H10 Z M44 40 H54 V56 H44 Z'),
   blank: p('l', 'M24 12 H76 V58 H24 Z M24 12 L76 58 M76 12 L24 58') + o('l', 50, 35, 16),
 };
 export function art(what: string): string {
@@ -54,6 +55,10 @@ const ICON: Record<string, string> = {
   power: 'M12 2 L21 12 H16 V22 H8 V12 H3 Z',
   bad: 'M12 2 L22 21 H2 Z M12 9 V14 M12 17 V18',
   stuck: 'M12 2 A10 10 0 1 0 12.1 2 M7 8 L10 11 M10 8 L7 11 M14 8 L17 11 M17 8 L14 11 M8 17 Q12 13 16 17',
+  cut: 'M2 12 H15 V6 L22 12 L15 18 V12 M8 3 V9 M8 15 V21',
+  spikes: 'M12 1 L15 8 L22 5 L18 12 L22 19 L15 16 L12 23 L9 16 L2 19 L6 12 L2 5 L9 8 Z',
+  cull: 'M4 6 H20 M9 6 V3 H15 V6 M6 6 L7 21 H17 L18 6 M10 10 V17 M14 10 V17',
+  face: 'M4 12 A8 8 0 0 1 19 8 M19 3 V8 H14 M20 12 A8 8 0 0 1 5 16 M5 21 V16 H10',
   bolt: 'M7 2 H17 L22 11 L17 20 H7 L2 11 Z M12 7 A4 4 0 1 0 12.1 7',
   ink: 'M12 2 C15 8 20 11 20 16 A8 7 0 0 1 4 16 C4 11 9 8 12 2 Z',
   open: 'M12 2 A10 10 0 1 0 12.1 2 M12 7 A5 5 0 1 0 12.1 7',

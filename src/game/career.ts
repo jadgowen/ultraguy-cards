@@ -3,7 +3,8 @@
 import { CARDS, CARD_IDS, type CardId } from './cards';
 import type { Fight } from './fight';
 import { BOARD, BOARD_IDS, type BoardId, FOLK_COSTS, FOLK_IDS, type FolkId, type Kit, LAYERS, bareKit } from './kit';
-import type { Run } from './run';
+import { type Beaten, type Run, stops } from './run';
+import { ENEMIES } from './enemies';
 
 export interface Career {
   version: number;
@@ -84,20 +85,25 @@ export const kitOf = (c: Career): Kit => ({ layer: c.layer, board: { ...c.board 
 // --- Notes: things to try ---
 export interface Note { name: string; text: string; ink: number; done(r: Run, c: Career): boolean }
 const won = (r: Run) => r.stage.k === 'won';
+/** Beat one of the lieutenants, like so. */
+const beat = (r: Run, how: (b: Beaten) => boolean = () => true) => r.tally.bosses.some(how);
 const N = {
   first: { name: 'FIRST PAGE', text: 'Finish a run. Any way you like.', ink: 5, done: () => true },
-  shop: { name: 'WINDOW SHOPPING', text: 'Get as far as RIVET’S.', ink: 5, done: (r) => r.path.length >= 6 },
+  shop: { name: 'WINDOW SHOPPING', text: 'Get as far as RIVET’S.', ink: 5, done: (r) => stops(r) >= 6 },
   wrecker: { name: 'WRECKED', text: 'Beat THE WRECKER.', ink: 10, done: (r) => r.tally.minis > 0 },
-  vertex: { name: 'WHAT GOES UP', text: 'Beat VERTEX.', ink: 25, done: won },
+  vertex: { name: 'WHAT GOES UP', text: 'Beat VERTEX.', ink: 25, done: (r) => beat(r) },
+  edge: { name: 'BLUNTED', text: 'Beat EDGE, in MERIDIAN CITY.', ink: 25, done: (r) => beat(r, (b) => b.boss === 'edge') },
+  face: { name: 'FACED DOWN', text: 'Beat FACE, at THE REEF.', ink: 25, done: (r) => beat(r, (b) => b.boss === 'face') },
+  ray: { name: 'LIGHTS OUT', text: 'Beat RAY, at THE LIGHTHOUSE.', ink: 25, done: (r) => beat(r, (b) => b.boss === 'ray') },
   clean: { name: 'NOT A SCRATCH', text: 'Win three fights in a run without losing any life in them.', ink: 10, done: (r) => r.tally.clean >= 3 },
   blow: { name: 'THAT’LL DO IT', text: 'Hit something for 40 in one go.', ink: 15, done: (r) => r.tally.blow >= 40 },
   flips: { name: 'PAGE TURNER', text: 'Turn over 12 cards in a turn.', ink: 15, done: (r) => r.tally.flips >= 12 },
-  healthy: { name: 'HARDLY NOTICED', text: 'Beat VERTEX with 40 life left.', ink: 15, done: (r) => won(r) && r.hp >= 40 },
-  small: { name: 'SHORT STORY', text: 'Beat VERTEX with 10 cards or fewer.', ink: 30, done: (r) => won(r) && r.deck.length <= 10 },
-  big: { name: 'EPIC', text: 'Beat VERTEX with 18 cards or more.', ink: 15, done: (r) => won(r) && r.deck.length >= 18 },
-  tools: { name: 'HANDS FULL', text: 'Beat VERTEX with three tools.', ink: 20, done: (r) => won(r) && r.tools.length >= 3 },
-  thrift: { name: 'JUST LOOKING', text: 'Beat VERTEX without buying anything at RIVET’S.', ink: 20, done: (r) => won(r) && !r.tally.bought },
-  drawn: { name: 'NOTHING LEFT BLANK', text: 'Beat VERTEX with at least 8 backs drawn.', ink: 25, done: (r) => won(r) && r.deck.filter((c) => c.back !== null).length >= 8 },
+  healthy: { name: 'HARDLY NOTICED', text: 'Beat VERTEX with 40 life left.', ink: 15, done: (r) => beat(r, (b) => b.hp >= 40) },
+  small: { name: 'SHORT STORY', text: 'Beat VERTEX with 10 cards or fewer.', ink: 30, done: (r) => beat(r, (b) => b.deck <= 10) },
+  big: { name: 'EPIC', text: 'Beat a lieutenant with 18 cards or more.', ink: 15, done: (r) => beat(r, (b) => b.deck >= 18) },
+  tools: { name: 'HANDS FULL', text: 'Beat a lieutenant with three tools.', ink: 20, done: (r) => beat(r, (b) => b.tools >= 3) },
+  thrift: { name: 'JUST LOOKING', text: 'Beat VERTEX without buying anything at RIVET’S.', ink: 20, done: (r) => beat(r, (b) => !b.bought) },
+  drawn: { name: 'NOTHING LEFT BLANK', text: 'Beat a lieutenant with at least 8 backs drawn.', ink: 25, done: (r) => beat(r, (b) => b.drawn >= 8) },
   folk: { name: 'FULL HOUSE', text: 'Bring everybody home.', ink: 30, done: (_r, c) => c.folk.length === FOLK_IDS.length },
   stars: { name: 'BY HEART', text: 'Ten cards with three stars.', ink: 30, done: (_r, c) => CARD_IDS.filter((id) => starsOf(c, id) === STARS.length).length >= 10 },
   five: { name: 'HALFWAY DOWN', text: 'Win on layer 5.', ink: 40, done: (r) => won(r) && r.kit.layer >= 5 },
@@ -108,16 +114,16 @@ export const NOTES: Record<NoteId, Note> = N;
 export const NOTE_IDS = Object.keys(N) as NoteId[];
 
 // --- The end of a run ---
-export const INK = { fight: 5, mini: 12, boss: 30, back: 1, layer: 0.15 };
+export const INK = { fight: 5, mini: 12, boss: [30, 45, 80] as readonly number[], back: 1, layer: 0.15 };
 export interface Receipt { lines: { label: string; ink: number }[]; notes: NoteId[]; /** A layer that's just opened. */ opened: number | null; total: number }
 export function endRun(c: Career, r: Run): Receipt {
   const lines: Receipt['lines'] = [], t = r.tally, line = (label: string, ink: number) => { if (ink) lines.push({ label, ink }); };
   line(`${t.fights} ${t.fights === 1 ? 'fight' : 'fights'} won`, t.fights * INK.fight);
-  line('THE WRECKER', t.minis * INK.mini);
-  line('VERTEX', won(r) ? INK.boss : 0);
+  line(t.minis === 1 ? 'A big one' : `${t.minis} big ones`, t.minis * INK.mini);
+  t.bosses.forEach((b, i) => line(ENEMIES[b.boss].name, INK.boss[i]));
   line(`${t.backs} ${t.backs === 1 ? 'back' : 'backs'} drawn`, t.backs * INK.back);
   line(`Layer ${r.kit.layer}`, Math.round(lines.reduce((n, l) => n + l.ink, 0) * INK.layer * r.kit.layer));
-  c.best = Math.max(c.best, r.path.length);
+  c.best = Math.max(c.best, stops(r));
   let opened: number | null = null;
   if (won(r)) {
     c.wins++;

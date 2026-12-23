@@ -1,13 +1,15 @@
 // Music and effects, borrowed from Ultraguy 3D (public/audio). Browsers only allow sound after a click: start().
 import { keep, kept } from '../save';
 
-const SFX = ['shoot', 'chargeShot', 'hit', 'deflect', 'enemyDie', 'hurt', 'die', 'pickup', 'zap', 'checkpoint', 'ready', 'explode', 'select', 'whoosh', 'punch', 'punchBlock', 'pip_chirp', 'glitch', 'land'] as const;
+const SFX = ['shoot', 'chargeShot', 'hit', 'deflect', 'enemyDie', 'hurt', 'die', 'pickup', 'zap', 'checkpoint', 'ready', 'explode', 'select', 'whoosh', 'punch', 'punchBlock', 'pip_chirp', 'glitch', 'land', 'splash', 'crumble', 'door'] as const;
 export type Sfx = (typeof SFX)[number];
-export type Tune = 'title' | 'shop' | 'chase' | 'boss' | 'boss_vertex' | 'jingle_victory';
+/** A file in public/audio, without its `music_`. The bosses' own have two halves: the fight, and the last stand. */
+export type Tune = string;
+const HALVES = { fight: 64, last: [72, 128] } as const;
 
 let ctx: AudioContext | null = null, music: GainNode, effects: GainNode;
 const buffers = new Map<string, Promise<AudioBuffer | null>>();
-let wanted: Tune | null = null, on: { tune: Tune; src: AudioBufferSourceNode; gain: GainNode } | null = null;
+let recent: Tune[] = [], wanted: Tune | null = null, on: { tune: Tune; src: AudioBufferSourceNode; gain: GainNode } | null = null;
 
 function load(file: string): Promise<AudioBuffer | null> {
   let b = buffers.get(file);
@@ -48,6 +50,9 @@ export function sfx(name: Sfx, volume = 1, rate = 1): void {
 export function tune(t: Tune): void {
   if (t === wanted) return;
   wanted = t;
+  // (Decoded, a track's tens of megabytes: only the last few are kept)
+  recent = [t, ...recent.filter((x) => x !== t)];
+  for (const old of recent.splice(4)) buffers.delete(`music_${old}`);
   if (!ctx) return;
   void load(`music_${t}`).then((b) => {
     if (wanted !== t || !ctx) return;
@@ -56,16 +61,16 @@ export function tune(t: Tune): void {
     const src = ctx.createBufferSource(), gain = ctx.createGain();
     src.buffer = b;
     src.loop = t !== 'jingle_victory';
-    if (t === 'boss_vertex') src.loopEnd = 64; // (its fight; the rest's for lastStand)
+    if (t.startsWith('boss_')) src.loopEnd = HALVES.fight;
     src.connect(gain).connect(music); src.start();
     on = { tune: t, src, gain };
   });
 }
-/** VERTEX's track goes on into its second half, and stays there. */
+/** A boss's track goes on into its second half, and stays there. */
 export function lastStand(): void {
-  if (on?.tune !== 'boss_vertex') return;
-  on.src.loopEnd = 128;
-  on.src.loopStart = 72;
+  if (!on?.tune.startsWith('boss_') || on.src.loopStart) return;
+  on.src.loopEnd = HALVES.last[1];
+  on.src.loopStart = HALVES.last[0];
 }
 // Nobody wants it playing on in a tab they've left
 document.addEventListener('visibilitychange', () => { if (ctx) void (document.hidden ? ctx.suspend() : ctx.resume()); });

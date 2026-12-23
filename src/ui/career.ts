@@ -3,6 +3,7 @@ import { BACKS, BACK_IDS, CARDS, CARD_IDS, type CardId, backFrom, frontOf } from
 import { type Career, NOTES, NOTE_IDS, type NewStar, type Receipt, STARS, affordable, bringHome, finished, folkCost, known, rankCost, starsOf, upgrade } from '../game/career';
 import { ENEMIES } from '../game/enemies';
 import { BOARD, BOARD_IDS, FOLK, FOLK_IDS, type FolkId, LAYERS } from '../game/kit';
+import { PLACES } from '../game/places';
 import { type Run, nodeAt, rowOf } from '../game/run';
 import { TOOLS, TOOL_IDS } from '../game/tools';
 import { icon, portrait } from './art';
@@ -93,7 +94,7 @@ export function ending(r: Run, c: Career, got: Receipt, stars: readonly NewStar[
   list.append(button('GO AGAIN', can ? 'plain' : 'main', again), button('SEE YOUR DECK', 'plain', () => showCards('YOUR DECK', r.deck)), button('TITLE', 'plain', home));
   const paid = el('div', 'receipt', `${got.lines.map((l, i) => `<div style="--i:${i}"><span>${l.label}</span>${inkOf(l.ink)}</div>`).join('')}`
     + `${got.notes.map((n, i) => `<div class="noted" style="--i:${got.lines.length + i}"><span>✓ ${NOTES[n].name}</span>${inkOf(NOTES[n].ink)}</div>`).join('')}<div class="sum"><span>INK</span>${inkOf(got.total)}</div>`);
-  s.append(el('div', 'city'), standing(won ? 'ultraguy' : !quit && at?.foes[0] ? ENEMIES[at.foes[0]].art : 'ultraguy'), el('div', 'head', `<h2>${won ? 'VERTEX CAME DOWN' : quit ? 'ANOTHER TIME' : 'TURNED OVER'}</h2><p>${won ? 'Went up. Came down. Took it badly.' : quit ? 'You put it down for now. What you did still counts.' : `${stopName(at!)} got you, at stop ${rowOf(r) + 1} of ${r.map.length}.`}</p>`
+  s.append(el('div', 'city'), standing(won ? 'ultraguy' : !quit && at?.foes[0] ? ENEMIES[at.foes[0]].art : 'ultraguy'), el('div', 'head', `<h2>${won ? PLACES[r.place].down : quit ? 'ANOTHER TIME' : 'TURNED OVER'}</h2><p>${won ? PLACES[r.place].after : quit ? 'You put it down for now. What you did still counts.' : `${stopName(at!)} got you, at stop ${rowOf(r) + 1} of ${r.map.length}, ${PLACES[r.place].name}.`}</p>`
     + `<p class="note">${r.kit.layer ? `Layer ${r.kit.layer}. ` : ''}${r.deck.length} cards, ${drawn} backs drawn, ${r.tools.length} ${r.tools.length === 1 ? 'tool' : 'tools'}.</p>${got.opened ? `<p class="opened">LAYER ${got.opened} IS OPEN: ${LAYERS[got.opened - 1]}</p>` : ''}${starLines(stars)}`), paid, list);
   return s;
 }

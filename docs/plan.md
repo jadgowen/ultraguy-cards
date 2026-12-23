@@ -29,8 +29,13 @@ blank, and a run is you deciding what goes on them.
    - POWERS are used up when played now, and from turn 15 everyone in your way gains 1 POWER a turn: with enough SHIELD, a
      fight could go on for ever.
 
+4. **Act 2: a choice of three.** Beat VERTEX and RIVET's Hauler takes you to one of two places out of MERIDIAN CITY (EDGE), THE
+   REEF (FACE) and THE LIGHTHOUSE (RAY). Fourteen new machines, a big one each (SNIPS, LURE, INDEX), eight stops. They play
+   tricks on the two sides of your cards: GLANCING off fronts or backs, PINNING cards so they don't turn over, rubbing out
+   backs for the fight, SPIKES, hits that go straight through a SHIELD, GLITCHES. Where's what: `src/game/places.ts`.
+
 ## Next, roughly in order
-4. **Act 2**: new machines, its own miniboss, and one of EDGE, FACE or RAY at the end. Bosses that do things to *sides*.
 5. **Events** on the map (the Creator's notes; the neighbours, each with something to swap).
-6. **Other heroes**: Rivet, Pip, each with their own starting deck, unlocked from the book.
-7. **CULL** at the end of it all, deleting whatever you leave unseen in your hand.
+6. **Act 3** behind the world, and **CULL** at the end of it all, deleting whatever you leave unseen in your hand.
+7. **Other heroes**: Rivet, Pip, each with their own starting deck, unlocked from the book.
+8. More cards, tools, lieutenants, and things to spend ink on.

@@ -1,9 +1,10 @@
-// What's in the way: ACT 1's machines, THE WRECKER, and VERTEX. Each always shows what it's about to do. Pure data, and a
+// What's in the way: the machines, and who they answer to. (Which turn up where: places.ts) Each always shows what it's about to do. Pure data, and a
 // choice of what's next.
 import { type Dice, roll } from './rng';
 
 export type Act =
-  | { k: 'hit'; n: number; times?: number }
+  /** `through`: straight through a SHIELD. */
+  | { k: 'hit'; n: number; times?: number; through?: true }
   | { k: 'block'; n: number }
   | { k: 'power'; n: number }
   | { k: 'open'; n: number }
@@ -12,6 +13,24 @@ export type Act =
   | { k: 'stuck'; n: number }
   /** Turns over this many of your next hand. */
   | { k: 'scramble'; n: number }
+  /** This many of your next hand won't turn over when you play them. */
+  | { k: 'pin'; n: number }
+  /** Rubs out the backs of this many of your next hand, till the fight's over. */
+  | { k: 'smudge'; n: number }
+  /** Deletes this many of the cards you leave in your hand. */
+  | { k: 'cull'; n: number }
+  /** GLITCHES in your discards. */
+  | { k: 'junk'; n: number }
+  /** That much less energy next turn. */
+  | { k: 'drain'; n: number }
+  /** Till its next turn, every attack on it hits you back. */
+  | { k: 'spikes'; n: number }
+  /** Turns round: what's glancing off it now. */
+  | { k: 'face'; to: 'front' | 'back' }
+  /** POWER for all of them. */
+  | { k: 'rally'; n: number }
+  /** Somebody else turns up. */
+  | { k: 'call'; id: string }
   /** And that's the end of it. */
   | { k: 'gone' };
 export interface Move { name: string; acts: readonly Act[] }
@@ -22,6 +41,12 @@ export interface EnemyDef {
   art: string;
   colour: string;
   big?: true;
+  /** Half of what a card's front (or back) deals glances off it. */
+  guard?: 'front' | 'back';
+  /** Always spiky. */
+  spikes?: number;
+  /** What's left when it goes. */
+  leaves?: readonly string[];
   moves: Record<string, Move>;
   /** What it does on its `turn`th turn (from 0). `hurt`: how much of its life's left, 0..1. */
   next(turn: number, hurt: number, d: Dice, last: string | null): string;
@@ -105,11 +130,207 @@ const DEFS = {
       return (['bank', 'shell', 'slam', 'spring'] as const)[t % 4];
     },
   },
+  // ---- ACT 2: MERIDIAN CITY ----
+  tank: {
+    name: 'TANK', hp: [46, 50], art: 'tank', colour: '#a5b86a',
+    moves: {
+      load: { name: 'LOADING', acts: [{ k: 'block', n: 10 }] },
+      shell: { name: 'SHELL', acts: [{ k: 'hit', n: 17 }] },
+      roll: { name: 'ROLLS OVER IT', acts: [{ k: 'hit', n: 8 }, { k: 'open', n: 1 }] },
+    },
+    next: (t) => (['load', 'shell', 'roll'] as const)[t % 3],
+  },
+  stutter: {
+    name: 'STUTTER', hp: [34, 38], art: 'stutter', colour: '#5ff0c8',
+    moves: {
+      step: { name: 'ST-STEP', acts: [{ k: 'hit', n: 5, times: 2 }] },
+      skip: { name: 'SKIPS', acts: [{ k: 'scramble', n: 2 }, { k: 'hit', n: 7 }] },
+    },
+    next: (t) => (t % 2 ? 'skip' : 'step'),
+  },
+  ripsaw: {
+    name: 'RIPSAW', hp: [30, 34], art: 'ripsaw', colour: '#ff5a5a', spikes: 2,
+    moves: {
+      rev: { name: 'REVS UP', acts: [{ k: 'power', n: 2 }, { k: 'block', n: 6 }] },
+      rip: { name: 'RIP', acts: [{ k: 'hit', n: 6, through: true }] },
+      saw: { name: 'SAW', acts: [{ k: 'hit', n: 10 }] },
+    },
+    next: (t) => (['rev', 'rip', 'saw'] as const)[t % 3],
+  },
+  bomber: {
+    name: 'BOMBER', hp: [30, 34], art: 'bomber', colour: '#8cc4ff',
+    moves: {
+      line: { name: 'LINES UP', acts: [{ k: 'block', n: 7 }, { k: 'power', n: 1 }] },
+      bombs: { name: 'BOMBS AWAY', acts: [{ k: 'hit', n: 5, times: 3 }] },
+    },
+    next: (t) => (t % 2 ? 'bombs' : 'line'),
+  },
+  crane: {
+    name: 'PAPER CRANE', hp: [23, 26], art: 'crane', colour: '#ffb8cc',
+    moves: {
+      cut: { name: 'PAPER CUT', acts: [{ k: 'hit', n: 3, times: 2, through: true }] },
+      fold: { name: 'FOLDS', acts: [{ k: 'block', n: 8 }, { k: 'dazed', n: 1 }] },
+    },
+    next: (_t, _h, d, last) => (last !== 'cut' || roll(d) < 0.4 ? 'cut' : 'fold'),
+  },
+  snips: {
+    name: 'SNIPS', hp: [125, 125], art: 'snips', colour: '#ff6a6a', big: true,
+    moves: {
+      snip: { name: 'SNIP SNIP', acts: [{ k: 'hit', n: 7, times: 2 }] },
+      whet: { name: 'SHARPENS UP', acts: [{ k: 'block', n: 12 }, { k: 'power', n: 2 }] },
+      out: { name: 'CUTS YOU OUT', acts: [{ k: 'hit', n: 8, through: true }, { k: 'smudge', n: 2 }] },
+    },
+    next: (t) => (['snip', 'whet', 'out'] as const)[t % 3],
+  },
+  edge: {
+    name: 'EDGE', hp: [220, 220], art: 'edge', colour: '#ff3a4a', big: true,
+    moves: {
+      guard: { name: 'ON GUARD', acts: [{ k: 'spikes', n: 4 }, { k: 'block', n: 14 }] },
+      lunge: { name: 'LUNGE', acts: [{ k: 'hit', n: 22 }, { k: 'stuck', n: 2 }] },
+      measure: { name: 'MEASURES TWICE', acts: [{ k: 'power', n: 1 }, { k: 'hit', n: 5, times: 2 }] },
+      once: { name: 'CUTS ONCE', acts: [{ k: 'hit', n: 9, through: true }] },
+      limits: { name: 'LIMITS REMOVED', acts: [{ k: 'power', n: 2 }, { k: 'block', n: 16 }] },
+      slash: { name: 'LUNGE', acts: [{ k: 'hit', n: 20 }, { k: 'stuck', n: 2 }] },
+      fins: { name: 'FINS', acts: [{ k: 'hit', n: 4, times: 4 }] },
+      cross: { name: 'CROSSCUT', acts: [{ k: 'hit', n: 7, through: true }, { k: 'smudge', n: 1 }, { k: 'power', n: 1 }] },
+    },
+    next: (t, h, _d, last) => {
+      if (h <= 0.5) return last === 'limits' ? 'fins' : last === 'fins' ? 'cross' : last === 'cross' ? 'slash' : last === 'slash' ? 'fins' : 'limits';
+      return (['measure', 'guard', 'lunge', 'once'] as const)[t % 4];
+    },
+  },
+  // ---- ACT 2: THE REEF ----
+  puffer: {
+    name: 'PUFFER', hp: [38, 42], art: 'puffer', colour: '#ffb04a',
+    moves: {
+      puff: { name: 'PUFFS UP', acts: [{ k: 'spikes', n: 4 }, { k: 'block', n: 9 }] },
+      jet: { name: 'JET', acts: [{ k: 'hit', n: 13 }] },
+      out: { name: 'BREATHES OUT', acts: [{ k: 'hit', n: 7 }, { k: 'dazed', n: 1 }] },
+    },
+    next: (t) => (['jet', 'puff', 'out'] as const)[t % 3],
+  },
+  needle: {
+    name: 'NEEDLE', hp: [21, 24], art: 'needle', colour: '#d0d8ff',
+    moves: {
+      dart: { name: 'DART', acts: [{ k: 'hit', n: 8 }] },
+      thread: { name: 'THREADS IT', acts: [{ k: 'hit', n: 4, through: true }, { k: 'power', n: 1 }] },
+    },
+    next: (_t, _h, d, last) => (last !== 'dart' || roll(d) < 0.4 ? 'dart' : 'thread'),
+  },
+  splitter: {
+    name: 'SPLITTER', hp: [36, 40], art: 'splitter', colour: '#b070ff', leaves: ['splinter', 'splinter'],
+    moves: {
+      roll: { name: 'ROLL', acts: [{ k: 'hit', n: 11 }] },
+      shut: { name: 'CLOSES UP', acts: [{ k: 'block', n: 9 }] },
+    },
+    next: (t) => (t % 2 ? 'shut' : 'roll'),
+  },
+  splinter: {
+    name: 'HALF OF IT', hp: [12, 14], art: 'splitter', colour: '#b070ff',
+    moves: { roll: { name: 'ROLL', acts: [{ k: 'hit', n: 6 }] }, spin: { name: 'SPIN', acts: [{ k: 'hit', n: 3 }, { k: 'dazed', n: 1 }] } },
+    next: (_t, _h, d) => (roll(d) < 0.65 ? 'roll' : 'spin'),
+  },
+  wisp: {
+    name: 'WISP', hp: [27, 30], art: 'wisp', colour: '#50f0a0',
+    moves: {
+      drip: { name: 'DRIP', acts: [{ k: 'hit', n: 6 }, { k: 'dazed', n: 1 }] },
+      glow: { name: 'GLOWS', acts: [{ k: 'rally', n: 1 }, { k: 'block', n: 6 }] },
+    },
+    next: (t) => (t % 3 === 1 ? 'glow' : 'drip'),
+  },
+  warden: {
+    name: 'WARDEN', hp: [44, 48], art: 'warden', colour: '#4ad8ff', guard: 'front',
+    moves: {
+      shove: { name: 'SHOVE', acts: [{ k: 'hit', n: 12 }] },
+      about: { name: 'ABOUT TURN', acts: [{ k: 'face', to: 'back' }, { k: 'hit', n: 7 }] },
+      again: { name: 'ABOUT TURN', acts: [{ k: 'face', to: 'front' }, { k: 'block', n: 9 }] },
+    },
+    next: (t) => (['shove', 'about', 'shove', 'again'] as const)[t % 4],
+  },
+  lure: {
+    name: 'LURE', hp: [130, 130], art: 'lure', colour: '#ff9a4a', big: true,
+    moves: {
+      closer: { name: 'COME CLOSER', acts: [{ k: 'pin', n: 2 }, { k: 'open', n: 1 }, { k: 'block', n: 10 }] },
+      bite: { name: 'BITE', acts: [{ k: 'hit', n: 17 }, { k: 'stuck', n: 1 }] },
+      out: { name: 'LIGHT OUT', acts: [{ k: 'smudge', n: 2 }, { k: 'hit', n: 9 }, { k: 'power', n: 1 }] },
+    },
+    next: (t) => (['closer', 'bite', 'out'] as const)[t % 3],
+  },
+  face: {
+    name: 'FACE', hp: [225, 225], art: 'face', colour: '#4ac8e8', big: true, guard: 'front',
+    moves: {
+      beam: { name: 'BEAM', acts: [{ k: 'hit', n: 16 }] },
+      away: { name: 'TURNS AWAY', acts: [{ k: 'face', to: 'back' }, { k: 'block', n: 12 }, { k: 'power', n: 1 }] },
+      ball: { name: 'ROLLS UP', acts: [{ k: 'hit', n: 6, times: 3 }] },
+      back: { name: 'TURNS BACK', acts: [{ k: 'face', to: 'front' }, { k: 'hit', n: 9 }] },
+      mask: { name: 'THE MASK', acts: [{ k: 'power', n: 2 }, { k: 'block', n: 18 }] },
+      wall: { name: 'PRESSES A WALL', acts: [{ k: 'face', to: 'back' }, { k: 'hit', n: 13 }] },
+      shout: { name: 'SHOUTS', acts: [{ k: 'face', to: 'front' }, { k: 'hit', n: 5, times: 3 }, { k: 'power', n: 1 }] },
+    },
+    next: (t, h, _d, last) => {
+      if (h <= 0.5) return last === 'mask' || last === 'shout' ? 'wall' : last === 'wall' ? 'shout' : 'mask';
+      return (['beam', 'away', 'ball', 'back'] as const)[t % 4];
+    },
+  },
+  // ---- ACT 2: THE LIGHTHOUSE ----
+  eye: {
+    name: 'WATCHER', hp: [34, 38], art: 'eye', colour: '#ff9a3a', guard: 'front',
+    moves: {
+      stare: { name: 'STARES', acts: [{ k: 'pin', n: 2 }, { k: 'block', n: 5 }] },
+      seen: { name: 'SEEN YOU', acts: [{ k: 'hit', n: 14 }] },
+    },
+    next: (t) => (t % 2 ? 'seen' : 'stare'),
+  },
+  moth: {
+    name: 'MOTH', hp: [24, 27], art: 'moth', colour: '#ffe69a',
+    moves: {
+      flutter: { name: 'FLUTTERS', acts: [{ k: 'scramble', n: 2 }, { k: 'hit', n: 4 }] },
+      dust: { name: 'DUST', acts: [{ k: 'hit', n: 7 }, { k: 'dazed', n: 1 }] },
+    },
+    next: (_t, _h, d, last) => (last === 'dust' || roll(d) < 0.45 ? 'flutter' : 'dust'),
+  },
+  hollow: {
+    name: 'HOLLOW', hp: [32, 36], art: 'hollow', colour: '#9a5aff',
+    moves: {
+      through: { name: 'THROUGH YOU', acts: [{ k: 'hit', n: 7, through: true }] },
+      fade: { name: 'FADES', acts: [{ k: 'block', n: 12 }] },
+      take: { name: 'EMPTIES', acts: [{ k: 'hit', n: 9 }, { k: 'smudge', n: 1 }] },
+    },
+    next: (t) => (['through', 'fade', 'take'] as const)[t % 3],
+  },
+  burrower: {
+    name: 'BURROWER', hp: [40, 44], art: 'burrower', colour: '#d8904a',
+    moves: {
+      dig: { name: 'DIGS IN', acts: [{ k: 'block', n: 15 }, { k: 'power', n: 1 }] },
+      up: { name: 'COMES UP', acts: [{ k: 'hit', n: 16 }, { k: 'stuck', n: 1 }] },
+    },
+    next: (t) => (t % 2 ? 'up' : 'dig'),
+  },
+  index: {
+    name: 'INDEX', hp: [130, 130], art: 'index', colour: '#d8a060', big: true,
+    moves: {
+      look: { name: 'LOOKS YOU UP', acts: [{ k: 'pin', n: 2 }, { k: 'power', n: 1 }, { k: 'block', n: 8 }] },
+      file: { name: 'FILED UNDER U', acts: [{ k: 'hit', n: 10 }, { k: 'junk', n: 2 }] },
+      shut: { name: 'SLAMS SHUT', acts: [{ k: 'hit', n: 18 }, { k: 'stuck', n: 1 }] },
+    },
+    next: (t) => (['file', 'look', 'shut'] as const)[t % 3],
+  },
+  ray: {
+    name: 'RAY', hp: [245, 245], art: 'ray', colour: '#ffd23f', big: true,
+    moves: {
+      lid: { name: 'LID SHUT', acts: [{ k: 'block', n: 16 }, { k: 'power', n: 1 }] },
+      stare: { name: 'STARES', acts: [{ k: 'pin', n: 3 }, { k: 'hit', n: 9 }] },
+      sweep: { name: 'SWEEP', acts: [{ k: 'hit', n: 9, times: 2 }] },
+      flash: { name: 'FLASH', acts: [{ k: 'hit', n: 12 }, { k: 'drain', n: 1 }] },
+      dark: { name: 'LIGHTS OUT', acts: [{ k: 'smudge', n: 2 }, { k: 'block', n: 14 }, { k: 'power', n: 1 }] },
+      all: { name: 'EVERYTHING ON', acts: [{ k: 'hit', n: 5, times: 4 }, { k: 'power', n: 1 }] },
+      last: { name: 'ONE LAST LOOK', acts: [{ k: 'pin', n: 3 }, { k: 'hit', n: 14 }] },
+    },
+    next: (t, h, _d, last) => {
+      if (h <= 0.5) return last === 'dark' || last === 'last' ? 'all' : last === 'all' ? 'last' : 'dark';
+      return (['stare', 'sweep', 'lid', 'flash'] as const)[t % 4];
+    },
+  },
 } satisfies Record<string, EnemyDef>;
 export type EnemyId = keyof typeof DEFS;
 export const ENEMIES: Record<EnemyId, EnemyDef> = DEFS;
-
-export const EASY: readonly EnemyId[][] = [['drone', 'drone'], ['hopper'], ['jack'], ['mine', 'drone'], ['collector']];
-export const HARD: readonly EnemyId[][] = [['sentry', 'drone'], ['hopper', 'drone'], ['jack', 'mine'], ['drone', 'drone', 'mine'], ['collector', 'sentry'], ['hopper', 'collector']];
-export const MINIBOSS: readonly EnemyId[] = ['wrecker'];
-export const BOSS: readonly EnemyId[] = ['vertex'];

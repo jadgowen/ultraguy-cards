@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { type Run, buyCard, buyTool, cardPrice, drawBack, eat, go, moveOn, newRun, nodeAt, rubOut, settle, takeCard, takeTool, toolPrice, upToDate, ways } from '../src/game/run';
+import { type Run, buyCard, buyTool, cardPrice, drawBack, eat, go, moveOn, newRun, nodeAt, rubOut, settle, takeCard, takeTool, toolPrice, upToDate, VERSION, ways } from '../src/game/run';
 import { play, endTurn } from '../src/game/fight';
 import { botRun, botTurn } from './bot';
 
@@ -138,7 +138,7 @@ test('a save from before there was a book carries on', () => {
   for (const k of ['plays', 'most', 'blow', 'lost']) delete old.fight[k];
   delete old.fight.perks.rope;
   const now = upToDate(old)!;
-  expect(now.version).toBe(3);
+  expect(now.version).toBe(VERSION);
   expect(now.tally.fights).toBe(0);
   play(now.fight!, now.fight!.hand[0].uid, 0);
   expect(Object.values(now.fight!.plays)).toEqual([1]);

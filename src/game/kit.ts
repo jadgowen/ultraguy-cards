@@ -36,13 +36,13 @@ export interface Hard { life: number; power: number; bigPower: number; orange: n
 /** Each is on top of all the ones above it. */
 const DEEPER: readonly { says: string; add: Partial<Hard> }[] = [
   { says: 'Everyone in your way has 8% more life.', add: { life: 0.08 } },
-  { says: 'THE WRECKER and VERTEX start with 1 POWER.', add: { bigPower: 1 } },
+  { says: 'Anybody big starts with 1 POWER.', add: { bigPower: 1 } },
   { says: 'DOT’S oranges heal 10% less of your life.', add: { orange: 0.1 } },
   { says: 'Everyone starts with 1 POWER.', add: { power: 1 } },
   { says: 'RIVET charges a fifth more.', add: { price: 0.2 } },
   { says: 'Everyone has another 12% more life.', add: { life: 0.12 } },
   { says: 'You set out 10 life down.', add: { down: 10 } },
-  { says: 'THE WRECKER and VERTEX start with another POWER.', add: { bigPower: 1 } },
+  { says: 'Anybody big starts with another POWER.', add: { bigPower: 1 } },
   { says: 'Everyone has another 12% more life.', add: { life: 0.12 } },
   { says: 'Everyone starts with another POWER.', add: { power: 1 } },
 ];

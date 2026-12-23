@@ -29,7 +29,7 @@ export function paint(e: CardEl, c: Card, w: Words = {}): void {
   const f = frontOf(c), b = backOf(c);
   const set = (d: HTMLElement, cls: string, html: string) => { if (d.className !== cls) d.className = cls; if (d.dataset.html !== html) { d.innerHTML = html; d.dataset.html = html; } };
   set(e.front, `face front k-${f.kind} r-${CARDS[c.id].rarity}${c.fine ? ' fine' : ''}`, faceHtml(f, w, b));
-  set(e.rear, `face rear k-${b.kind}`, faceHtml(b, w, f));
+  set(e.rear, `face rear k-${b.kind}`, faceHtml(b, { ...w, rear: true }, f));
 }
 /** One side of one, by itself: what's on offer. */
 export function sideEl(s: Side, cls: string): HTMLDivElement {

@@ -31,7 +31,7 @@ const T = {
   aegis: { name: 'AEGIS SHELL', from: 'face', tier: 'rare', text: 'Start a turn with 4 SHIELD, if you haven’t lost life since your last one.' },
   // --- And what the neighbours bring with them ---
   key: { name: 'HAULER’S KEY', from: 'hauler', tier: 'common', text: 'Fights pay 8 more bolts.', by: 'miles' },
-  song: { name: 'WHALE SONG', from: 'whale', tier: 'uncommon', text: 'Start with 2 POWER against THE WRECKER and VERTEX.', by: 'coral' },
+  song: { name: 'WHALE SONG', from: 'whale', tier: 'uncommon', text: 'Start with 2 POWER against anybody big.', by: 'coral' },
   battery: { name: 'PIP’S BATTERY', from: 'pip', tier: 'uncommon', text: '1 more energy on the first turn of a fight.', by: 'plum' },
 } satisfies Record<string, ToolDef>;
 export type ToolId = keyof typeof T;

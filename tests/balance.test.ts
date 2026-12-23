@@ -1,37 +1,37 @@
 import { expect, test } from 'vitest';
-import { nodeAt } from '../src/game/run';
+import { BOARD, BOARD_IDS, FOLK_IDS, type Kit, bareKit } from '../src/game/kit';
+import { ACTS } from '../src/game/places';
 import { TOOL_IDS } from '../src/game/tools';
-import { botRun } from './bot';
+import { type Outcome, botRun } from './bot';
 
-// How hard it is, for a careful beginner. `npm run balance` prints where they got to, over many more runs.
-const full = !!process.env.BALANCE, RUNS = full ? 3000 : 200;
-test('a careful beginner wins some, and loses most', () => {
-  const all = Array.from({ length: RUNS }, (_, i) => botRun(i * 7919 + 1));
-  const won = all.filter((o) => o.won).length / RUNS;
-  if (full) {
-    console.log(`won ${(won * 100).toFixed(1)}%`);
-    for (let row = 0; row < 9; row++) {
-      const lost = all.filter((o) => !o.won && o.row === row);
-      console.log(`lost at stop ${row + 1}: ${lost.length}`, JSON.stringify(lost.reduce<Record<string, number>>((m, o) => { const k = nodeAt(o.run)!.foes.join('+'); m[k] = (m[k] ?? 0) + 1; return m; }, {})));
-    }
-    const by: Record<string, { n: number; cost: number; turns: number }> = {};
-    for (const o of all) {
-      let hp = 70, k = 0;
-      o.run.path.forEach((lane, row) => {
-        const n = o.run.map[row][lane];
-        if (n.stop === 'rest' || n.stop === 'shop') { hp = NaN; return; }
-        const m = (by[n.foes.join('+')] ??= { n: 0, cost: 0, turns: 0 }), left = o.left[k];
-        if (!Number.isNaN(hp)) { m.n++; m.cost += hp - left; m.turns += o.turns[k]; }
-        hp = left; k++;
-      });
-    }
-    for (const [k, m] of Object.entries(by)) console.log(k.padEnd(24), `costs ${(m.cost / m.n).toFixed(1)} life, ${(m.turns / m.n).toFixed(1)} turns (${m.n})`);
-    for (const t of TOOL_IDS) { const had = all.filter((o) => o.row === 8 && o.run.tools.includes(t)); console.log(t.padEnd(10), `beat VERTEX ${((100 * had.filter((o) => o.won).length) / had.length).toFixed(0)}% (${had.length})`); }
-    const none = all.filter((o) => o.row === 8 && !o.run.tools.length); console.log('no tool   ', `beat VERTEX ${((100 * none.filter((o) => o.won).length) / none.length).toFixed(0)}% (${none.length})`);
-    const shop = all.filter((o) => o.row >= 5);
-    console.log(`tools by the end: ${(shop.reduce((n, o) => n + o.run.tools.length, 0) / shop.length).toFixed(2)}`);
-    console.log('boss turns', (all.filter((o) => o.row === 8).reduce((a, o) => a + o.turns.at(-1)!, 0) / all.filter((o) => o.row === 8).length).toFixed(1));
+// How hard it is, for a careful beginner. `npm run balance` prints where they got to, over many more runs: with nothing
+// bought, half of everything, and all of it.
+const full = !!process.env.BALANCE;
+const kit = (part: number): Kit => ({ ...bareKit(), board: Object.fromEntries(BOARD_IDS.map((b) => [b, Math.round(BOARD[b].costs.length * part)])) as Kit['board'], folk: FOLK_IDS.slice(0, Math.round(FOLK_IDS.length * part)) });
+const pc = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(0)}%`;
+const mean = (l: number[]) => (l.reduce((a, b) => a + b, 0) / Math.max(1, l.length)).toFixed(1);
+/** How many got past act `a`. */
+const past = (all: Outcome[], a: number) => all.filter((o) => o.run.tally.bosses.length > a).length;
+const runs = (n: number, k: Kit) => Array.from({ length: n }, (_, i) => botRun(i * 7919 + 1, k));
+function report(name: string, all: Outcome[]): void {
+  console.log(`== ${name}: ${all.length} runs. Past each act: ${Array.from({ length: ACTS }, (_, a) => pc(past(all, a), all.length)).join(', ')}`);
+  const bouts = all.flatMap((o) => o.fights), key = (b: Outcome['fights'][number]) => `${b.act + 1} ${b.stop.padEnd(8)} ${b.foes}`;
+  for (const k of [...new Set(bouts.map(key))].sort()) {
+    const these = bouts.filter((b) => key(b) === k);
+    console.log(k.padEnd(38), `costs ${mean(these.map((b) => b.cost)).padStart(5)}, ${mean(these.map((b) => b.turns)).padStart(4)} turns, lost ${pc(these.filter((b) => !b.won).length, these.length).padStart(3)} of ${these.length}`);
   }
-  expect(won).toBeGreaterThan(0.2);
-  expect(won).toBeLessThan(0.65);
-});
+}
+test('a careful beginner gets past VERTEX sometimes', () => {
+  const all = runs(full ? 1500 : 150, kit(0));
+  if (full) report('nothing bought', all);
+  expect(past(all, 0) / all.length).toBeGreaterThan(0.2);
+  expect(past(all, 0) / all.length).toBeLessThan(0.65);
+}, 120000);
+test.runIf(full)('and with more behind them', () => {
+  report('half bought', runs(500, kit(0.5)));
+  const most = runs(500, kit(1));
+  report('all bought', most);
+  for (const t of TOOL_IDS) { const had = most.filter((o) => o.run.tools.includes(t)); console.log(t.padEnd(10), `finished ${pc(had.filter((o) => o.won).length, had.length)} (${had.length})`); }
+  const won = most.filter((o) => o.won).map((o) => o.run);
+  console.log('at the end: deck', mean(won.map((r) => r.deck.length)), 'tools', mean(won.map((r) => r.tools.length)));
+}, 120000);

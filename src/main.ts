@@ -1,11 +1,14 @@
 import './style.css';
 import { type NewStar, affordable, endRun, finished, kitOf, learn } from './game/career';
-import { type Run, newRun, nodeAt, settle } from './game/run';
+import type { EnemyId } from './game/enemies';
+import { startFight } from './game/fight';
+import { PLACES, type PlaceId } from './game/places';
+import { type Run, newRun, nodeAt, settle, travel } from './game/run';
 import { career, dropRun, loadRun, saveCareer, saveRun } from './save';
 import { Battle } from './ui/battle';
 import { board, book, ending, inkOf, layerPicker, starLines } from './ui/career';
 import { button, el } from './ui/dom';
-import { bolts, map, menu, rest, reward, shop, showCards, title, toolBar, toolbox } from './ui/screens';
+import { bolts, map, menu, rest, reward, shop, showCards, title, toolBar, toolbox, where } from './ui/screens';
 import { start, tune } from './ui/sound';
 
 const app = document.getElementById('app')!;
@@ -27,6 +30,7 @@ function put(screen: string, e: HTMLElement, at = 0): void {
 }
 function home(): void {
   const at = clear('title');
+  app.dataset.place = '';
   run = null;
   tune('title');
   put('title', title(loadRun(), { start: begin, resume: () => { start(); run = loadRun(); show(); }, board: toBoard, book: toBook }, inkOf(career.ink), affordable(career), finished(career),
@@ -71,6 +75,8 @@ function show(): void {
   }
   saveRun(r);
   saveCareer();
+  const p = PLACES[r.place];
+  app.dataset.place = r.place;
   const at = clear(st.k), bar = el('header', 'top');
   bar.append(
     el('div', 'hp', st.k === 'fight' ? `STOP ${r.path.length} OF ${r.map.length}` : `LIFE <b>${r.hp}</b>/${r.maxHp} ${bolts(r.bolts)}`),
@@ -81,16 +87,25 @@ function show(): void {
   app.append(bar);
   if (st.k === 'fight') {
     const stop = nodeAt(r)!.stop;
-    tune(stop === 'boss' ? 'boss_vertex' : stop === 'miniboss' ? 'boss' : 'chase');
+    tune(stop === 'boss' ? p.bossTune : stop === 'miniboss' ? 'boss' : p.tune);
     battle = new Battle(r.fight!, { changed: () => saveRun(r), done: () => show(), pile: showCards });
     app.append(battle.root);
     return;
   }
   tune('shop');
-  put(st.k, st.k === 'start' ? toolbox(r, show) : st.k === 'map' ? map(r, show) : st.k === 'reward' ? reward(r, show, starLines(learnt)) : st.k === 'shop' ? shop(r, show) : rest(r, show), at);
+  put(st.k, st.k === 'start' ? toolbox(r, show) : st.k === 'map' ? map(r, show) : st.k === 'where' ? where(r, show) : st.k === 'reward' ? reward(r, show, starLines(learnt)) : st.k === 'shop' ? shop(r, show) : rest(r, show), at);
 }
 
 addEventListener('pointerdown', start, { once: true });
 addEventListener('keydown', start, { once: true });
 home();
-if (import.meta.env.DEV) Object.assign(window, { game: { get run() { return run; }, career, show, home } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get run() { return run; }, career, show, home,
+  /** Straight into somewhere, or a fight there with whoever you like. */
+  at(place: PlaceId, ...foes: EnemyId[]) {
+    if (!run) begin();
+    const r = run!;
+    r.stage = { k: 'where', places: [place] };
+    travel(r, place);
+    if (foes.length) { r.path = [0]; r.map[0][0].foes = foes; r.stage = { k: 'fight' }; r.fight = startFight(r.deck, r.hp, r.maxHp, foes, r.dice, r.tools); }
+    show();
+  } } });

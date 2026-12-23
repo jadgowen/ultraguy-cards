@@ -2,7 +2,8 @@
 // it as it is). Pure.
 import { BACK_IDS, type BackId, CARDS, CARD_IDS, type Card, type CardId, type Rarity, STARTING_DECK, backFrom, backRarity } from './cards';
 import { type Kit, bareKit, hard } from './kit';
-import { BOSS, EASY, type EnemyId, HARD, MINIBOSS } from './enemies';
+import type { EnemyId } from './enemies';
+import { ACTS, PLACES, type PlaceId, placesIn } from './places';
 import { type Fight, startFight } from './fight';
 import { type Dice, below, pick, roll, shuffled } from './rng';
 import { TOOLS, TOOL_IDS, type ToolId } from './tools';
@@ -18,6 +19,8 @@ export type Stage =
   /** The toolbox, before you've set out. */
   | { k: 'start'; tools: ToolId[] }
   | { k: 'map' }
+  /** The act's over: where to next? */
+  | { k: 'where'; places: PlaceId[] }
   | { k: 'fight' }
   /** Null: had it, or left it. */
   | { k: 'reward'; bolts: number; cards: CardId[] | null; backs: BackId[] | null; tools: ToolId[] | null }
@@ -27,6 +30,7 @@ export type Stage =
   | { k: 'won' }
   /** `quit`: gave it up. */
   | { k: 'lost'; quit?: true };
+export interface Beaten { boss: EnemyId; hp: number; deck: number; tools: number; drawn: number; bought: number }
 export interface Run {
   version: number;
   dice: Dice;
@@ -40,48 +44,61 @@ export interface Run {
   /** Times left to look again. */
   looks: number;
   /** For the book. */
-  tally: { fights: number; minis: number; backs: number; bought: number; clean: number; blow: number; flips: number };
+  tally: { fights: number; minis: number; backs: number; bought: number; clean: number; blow: number; flips: number; /** Who's been beaten, and how you were when it happened. */ bosses: Beaten[] };
   uid: number;
+  place: PlaceId;
+  /** Stops behind you, in the places before this one. */
+  before: number;
   map: Node[][];
   /** The lanes you've taken, a row at a time. */
   path: number[];
   stage: Stage;
   fight: Fight | null;
 }
-export const VERSION = 3;
+export const VERSION = 4;
 
-/** Nine stops. The fifth has THE WRECKER in one lane; the sixth's always RIVET'S; the last before VERTEX is always DOT'S. */
-const ROWS = 9, SHOP_ROW = 5;
-function buildMap(d: Dice): Node[][] {
-  const map: Node[][] = [];
-  const easy = shuffled(d, EASY), hard = shuffled(d, HARD);
-  const wreckerLane = below(d, LANES), restLane = (wreckerLane + 1 + below(d, LANES - 1)) % LANES;
+/** Somebody big in one lane; RIVET'S, whichever way you go; DOT'S in one lane early, and in all of them before the end. */
+function buildMap(d: Dice, at: PlaceId): Node[][] {
+  const p = PLACES[at], map: Node[][] = [], easy = shuffled(d, p.easy), hard = shuffled(d, p.hard);
+  const miniLane = below(d, LANES), restLane = (miniLane + 1 + below(d, LANES - 1)) % LANES, mini = pick(d, p.minis);
   let e = 0, h = 0;
-  for (let row = 0; row < ROWS; row++) {
-    if (row === ROWS - 1) { map.push([{ stop: 'boss', lane: 1, to: [], foes: [...BOSS] }]); break; }
-    const early = row < 2;
+  for (let row = 0; row < p.rows; row++) {
+    if (row === p.rows - 1) { map.push([{ stop: 'boss', lane: 1, to: [], foes: [p.boss] }]); break; }
     map.push(Array.from({ length: LANES }, (_, lane): Node => {
-      const stop: Stop = row === ROWS - 2 || (row === 2 && lane === restLane) ? 'rest' : row === SHOP_ROW ? 'shop' : row === 4 && lane === wreckerLane ? 'miniboss' : 'fight';
-      const foes = stop === 'rest' || stop === 'shop' ? [] : stop === 'miniboss' ? MINIBOSS : early ? easy[e++ % easy.length] : hard[h++ % hard.length];
-      // Straight on, and maybe across. (From the row before DOT'S last stand, it all comes together)
-      const to = row === ROWS - 2 ? [0] : [lane];
-      if (row < ROWS - 2) for (const n of [lane - 1, lane + 1]) if (n >= 0 && n < LANES && roll(d) < 0.4) to.push(n);
+      const stop: Stop = row === p.rows - 2 || (row === p.rest && lane === restLane) ? 'rest' : row === p.shop ? 'shop' : row === p.mini && lane === miniLane ? 'miniboss' : 'fight';
+      const foes = stop === 'rest' || stop === 'shop' ? [] : stop === 'miniboss' ? [mini] : row < 2 ? easy[e++ % easy.length] : hard[h++ % hard.length];
+      // Straight on, and maybe across. (From the row before the last stand, it all comes together)
+      const to = row === p.rows - 2 ? [0] : [lane];
+      if (row < p.rows - 2) for (const n of [lane - 1, lane + 1]) if (n >= 0 && n < LANES && roll(d) < 0.4) to.push(n);
       return { stop, lane, to: to.sort(), foes: [...foes] };
     }));
   }
-  // However you've come, THE WRECKER can be got to, and got round
-  const before = map[3];
-  for (const n of before) for (const lane of [n.lane - 1, n.lane + 1]) if ((n.lane === wreckerLane || lane === wreckerLane) && lane >= 0 && lane < LANES && !n.to.includes(lane)) n.to = [...n.to, lane].sort();
+  // However you've come, the big one can be got to, and got round
+  for (const n of map[p.mini - 1]) for (const lane of [n.lane - 1, n.lane + 1]) if ((n.lane === miniLane || lane === miniLane) && lane >= 0 && lane < LANES && !n.to.includes(lane)) n.to = [...n.to, lane].sort();
   return map;
 }
+/** Off somewhere new. RIVET patches you up on the way (most of it). */
+export const PATCHED = 0.7;
+export function travel(r: Run, to: PlaceId): boolean {
+  if (r.stage.k !== 'where' || !r.stage.places.includes(to)) return false;
+  r.before += r.map.length;
+  r.place = to;
+  r.map = buildMap(r.dice, to);
+  r.path = [];
+  r.hp += Math.round((r.maxHp - r.hp) * PATCHED);
+  r.stage = { k: 'map' };
+  return true;
+}
+/** How many stops you've got to, all told. */
+export const stops = (r: Run): number => r.before + r.path.length;
 
 const makeCard = (r: Pick<Run, 'kit'>, uid: number, id: CardId): Card => ({ uid, id, back: null, ...(r.kit.fine.includes(id) && { fine: true as const }), ...(r.kit.board.pencil && { pad: r.kit.board.pencil }) });
-const noTally = (): Run['tally'] => ({ fights: 0, minis: 0, backs: 0, bought: 0, clean: 0, blow: 0, flips: 0 });
+const noTally = (): Run['tally'] => ({ fights: 0, minis: 0, backs: 0, bought: 0, clean: 0, blow: 0, flips: 0, bosses: [] });
 export function newRun(seed: number, kit: Kit = bareKit()): Run {
-  const dice: Dice = { seed: seed | 0 }, map = buildMap(dice), b = kit.board, life = LIFE + b.life * 4;
+  const dice: Dice = { seed: seed | 0 }, map = buildMap(dice, 'downtown'), b = kit.board, life = LIFE + b.life * 4;
   const r: Run = {
     version: VERSION, dice, hp: life - hard(kit.layer).down, maxHp: life, deck: STARTING_DECK.map((id, i) => makeCard({ kit }, i + 1, id)), uid: STARTING_DECK.length + 1, bolts: b.pocket * 15, tools: [],
-    kit, looks: b.look, tally: noTally(), map, path: [], stage: { k: 'map' }, fight: null,
+    kit, looks: b.look, tally: noTally(), place: 'downtown', before: 0, map, path: [], stage: { k: 'map' }, fight: null,
   };
   // The head start: an ordinary back each, on different sorts of card if it can
   const plain = BACK_IDS.filter((x) => backRarity(x) === 'common' && !backFrom(x));
@@ -135,12 +152,12 @@ export const offerTools = (r: Run, n: number): ToolId[] => shuffled(r.dice, TOOL
 // --- RIVET'S ---
 export const PRICE = {
   tool: { common: 55, uncommon: 75, rare: 95 },
-  card: { starter: 0, common: 20, uncommon: 32, rare: 50 },
+  card: { starter: 0, junk: 0, common: 20, uncommon: 32, rare: 50 },
   back: { common: 18, uncommon: 28, rare: 42 },
   rub: 35,
 };
 /** What a fight pays (about: a few bolts either way). */
-const PAY = { early: 14, fight: 20, miniboss: 35 };
+const PAY = { early: 14, fight: 20, miniboss: 35, boss: 45 };
 const asked = (r: Run, n: number): number => Math.round(n * hard(r.kit.layer).price * (1 - r.kit.board.regular * 0.1));
 export const toolPrice = (r: Run, t: ToolId): number => asked(r, PRICE.tool[TOOLS[t].tier]);
 export const cardPrice = (r: Run, c: CardId): number => asked(r, PRICE.card[CARDS[c].rarity]);
@@ -188,8 +205,8 @@ export function lookAgain(r: Run): boolean {
   else if (s.k === 'shop') { s.tools = offerTools(r, s.tools.length); s.cards = offerCards(r).slice(0, s.cards.length); s.backs = offerBacks(r).slice(0, s.backs.length); }
   else {
     if (!s.cards && !s.backs && !s.tools) return false;
-    const from = nodeAt(r)!.stop === 'miniboss' ? 'miniboss' : 'fight';
-    if (s.tools) s.tools = offerTools(r, 2);
+    const from = nodeAt(r)!.stop === 'fight' ? 'fight' : 'miniboss';
+    if (s.tools) s.tools = offerTools(r, s.tools.length);
     if (s.cards) s.cards = offerCards(r, from);
     if (s.backs) s.backs = offerBacks(r, from);
   }
@@ -207,15 +224,15 @@ export function settle(r: Run): void {
   const stop = nodeAt(r)!.stop, t = r.tally;
   t.blow = Math.max(t.blow, f.blow);
   t.flips = Math.max(t.flips, f.most);
-  if (f.over === 'won') { if (stop === 'miniboss') t.minis++; else if (stop === 'fight') t.fights++; if (!f.lost) t.clean++; }
+  if (f.over === 'won') { if (stop === 'miniboss') t.minis++; else if (stop === 'fight') t.fights++; else t.bosses.push({ boss: PLACES[r.place].boss, hp: r.hp, deck: r.deck.length, tools: r.tools.length, drawn: r.deck.filter((c) => c.back !== null).length, bought: t.bought }); if (!f.lost) t.clean++; }
   if (f.over === 'lost') r.stage = { k: 'lost' };
-  else if (stop === 'boss') r.stage = { k: 'won' };
+  else if (stop === 'boss' && PLACES[r.place].act === ACTS - 1) r.stage = { k: 'won' };
   else {
-    const from = stop === 'miniboss' ? 'miniboss' : 'fight';
+    const from = stop === 'fight' ? 'fight' : 'miniboss';
     if (r.tools.includes('sky')) r.hp = Math.min(r.maxHp, r.hp + 4);
-    const bolts = PAY[from === 'miniboss' ? from : rowOf(r) < 2 ? 'early' : 'fight'] - 2 + below(r.dice, 5) + (r.tools.includes('key') ? 8 : 0);
+    const bolts = PAY[stop === 'miniboss' || stop === 'boss' ? stop : rowOf(r) < 2 && !r.before ? 'early' : 'fight'] - 2 + below(r.dice, 5) + (r.tools.includes('key') ? 8 : 0);
     r.bolts += bolts;
-    r.stage = { bolts, tools: from === 'miniboss' ? offerTools(r, 2) : null, k: 'reward', cards: offerCards(r, from), backs: offerBacks(r, from) };
+    r.stage = { bolts, tools: stop === 'boss' ? offerTools(r, 3) : stop === 'miniboss' ? offerTools(r, 2) : null, k: 'reward', cards: offerCards(r, from), backs: offerBacks(r, from) };
   }
 }
 
@@ -244,7 +261,11 @@ export function drawBack(r: Run, b: BackId | null, uid?: number): boolean {
 }
 /** On from the reward, or RIVET'S, whatever's left on the table. */
 export function moveOn(r: Run): void {
-  if (r.stage.k === 'reward' || r.stage.k === 'shop') r.stage = { k: 'map' };
+  if (r.stage.k !== 'reward' && r.stage.k !== 'shop') return;
+  if (nodeAt(r)?.stop !== 'boss') { r.stage = { k: 'map' }; return; }
+  const there = shuffled(r.dice, placesIn(PLACES[r.place].act + 1)).slice(0, 2);
+  r.stage = { k: 'where', places: there };
+  if (there.length === 1) travel(r, there[0]);
 }
 export const orange = (r: Run): number => Math.min(r.maxHp - r.hp, Math.round(r.maxHp * (REST + r.kit.board.orchard * 0.08 - hard(r.kit.layer).orange) + 1e-9));
 export function eat(r: Run): boolean {
@@ -273,6 +294,12 @@ export function upToDate(r: Run): Run | null {
   if (r.version === 2) {
     Object.assign(r, { version: 3, kit: bareKit(), looks: 0, tally: { ...noTally(), fights: r.path.length - (r.fight ? 1 : 0) } });
     if (r.fight) { Object.assign(r.fight, { plays: {}, most: 0, blow: 0, lost: 0 }); r.fight.perks.rope = 0; }
+  }
+  // (3: when it was only DOWNTOWN)
+  if (r.version === 3) {
+    Object.assign(r, { version: 4, place: 'downtown', before: 0 });
+    r.tally.bosses = [];
+    if (r.fight) { Object.assign(r.fight, { pin: 0, smudge: 0, drain: 0, junk: 0, harder: { life: 1, power: 0, bigPower: 0 } }); for (const e of r.fight.foes) Object.assign(e, { guard: null, spikes: 0 }); }
   }
   return r.version === VERSION ? r : null;
 }

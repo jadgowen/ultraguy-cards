@@ -26,6 +26,7 @@ export class Battle {
   readonly root = el('div', 'battle');
   private readonly you: Body;
   private readonly foes: Body[];
+  private readonly line = el('div', 'foes');
   private readonly hand = el('div', 'hand');
   private readonly bubble = el('div', 'bubble');
   private readonly tip = el('div', 'tip');
@@ -45,17 +46,10 @@ export class Battle {
 
   constructor(private readonly f: Fight, private readonly hooks: Hooks) {
     this.you = this.body('you', 'ULTRAGUY', 'ultraguy', false);
-    this.foes = f.foes.map((e, i) => {
-      const d = ENEMIES[e.id], b = this.body('foe', d.name, d.art, !!d.big);
-      b.root.style.setProperty('--glow', d.colour);
-      b.root.addEventListener('click', () => this.tapFoe(i));
-      b.root.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse' && !this.drag) { this.aim = i; this.look(); if (this.picked === null) this.say(this.about(i)); } });
-      b.root.addEventListener('pointerleave', () => { if (this.picked === null) this.say(''); });
-      return b;
-    });
-    const arena = el('div', 'arena'), line = el('div', 'foes'), bar = el('div', 'controls');
-    line.append(...this.foes.map((b) => b.root));
-    arena.append(this.you.root, line);
+    this.foes = f.foes.map((_, i) => this.foe(i));
+    const arena = el('div', 'arena'), bar = el('div', 'controls');
+    this.line.append(...this.foes.map((b) => b.root));
+    arena.append(this.you.root, this.line);
     this.drawPile = button('', 'pile', () => hooks.pile('STILL TO DRAW', [...f.draw].sort((a, b) => a.uid - b.uid)));
     this.discardPile = button('', 'pile', () => hooks.pile('DISCARDED', f.discard));
     this.end = button('END TURN', 'end', () => void this.endTurn());
@@ -76,6 +70,14 @@ export class Battle {
   }
   destroy(): void { this.gone = true; this.listeners.abort(); this.root.remove(); }
 
+  private foe(i: number): Body {
+    const d = ENEMIES[this.f.foes[i].id], b = this.body('foe', d.name, d.art, !!d.big);
+    b.root.style.setProperty('--glow', d.colour);
+    b.root.addEventListener('click', () => this.tapFoe(i));
+    b.root.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse' && !this.drag) { this.aim = i; this.look(); if (this.picked === null) this.say(this.about(i)); } });
+    b.root.addEventListener('pointerleave', () => { if (this.picked === null) this.say(''); });
+    return b;
+  }
   private body(cls: string, name: string, art: string, big: boolean): Body {
     const root = el('div', `body ${cls}${big ? ' big' : ''}`);
     const intent = cls === 'foe' ? el('div', 'intent') : undefined;
@@ -102,6 +104,11 @@ export class Battle {
       const x = who === 'you' ? f.you : f.foes[who], b = this.at(who);
       this.setLife(who, x.hp, x.block);
       const m = (['power', 'open', 'dazed'] as const).filter((k) => x[k] > 0).map((k) => `<span class="mark m-${k}" title="${k.toUpperCase()}: ${GLOSSARY[k.toUpperCase()]}">${icon(k)}${x[k]}</span>`);
+      if (who !== 'you') {
+        const e = f.foes[who];
+        if (e.spikes) m.push(`<span class="mark" title="SPIKES: ${GLOSSARY.SPIKES}">${icon('spikes')}${e.spikes}</span>`);
+        if (e.guard) m.push(`<span class="mark m-guard" title="${GLOSSARY[e.guard === 'front' ? 'FRONTS' : 'BACKS']}">${icon('block')}${e.guard === 'front' ? 'FRONTS' : 'BACKS'}</span>`);
+      }
       if (who === 'you') {
         if (f.perks.aegis) m.push(`<span class="mark" title="Every turn starts with SHIELD">FIELD ${f.perks.aegis}</span>`);
         if (f.perks.spring) m.push(`<span class="mark" title="SHIELD for every card you turn over">HEELS ${f.perks.spring}</span>`);
@@ -139,6 +146,7 @@ export class Battle {
       void e.offsetWidth;
       e.style.opacity = '';
     }
+    for (const c of this.f.hand) this.cards.get(c.uid)?.classList.toggle('pinned', !!c.pin && !turning);
     for (const [uid, e] of this.cards) if (!this.shown.includes(uid)) { this.cards.delete(uid); this.toDiscard(e); }
     if (!turning) for (const c of this.f.hand) this.cards.get(c.uid)?.classList.toggle('over', c.over);
     this.look();
@@ -167,7 +175,7 @@ export class Battle {
     else if (c && !this.drag?.moved) {
       const other = otherSide(c), here = facing(c);
       const how = c.uid !== this.picked ? '' : !canPlay(f, c.uid) ? 'Not enough energy.' : aimed(here) && alive(f).length > 1 ? 'Now tap who it’s for.' : 'Tap it again to play it.';
-      this.say(`<h4>↻ OTHER SIDE: ${other.name} (${other.cost})</h4><p>${marked(describe(other, { fight: f, uid: c.uid }))}</p>${meanings(here, other)}${how ? `<p class="how">${how}</p>` : ''}`);
+      this.say(`<h4>↻ OTHER SIDE: ${other.name} (${other.cost})</h4>${c.pin ? `<p class="how">PINNED: ${GLOSSARY.PINNED}</p>` : ''}<p>${marked(describe(other, { fight: f, uid: c.uid, rear: !c.over }))}</p>${meanings(here, other)}${how ? `<p class="how">${how}</p>` : ''}`);
     } else this.say('');
     this.layout();
   }
@@ -180,7 +188,10 @@ export class Battle {
     const e = this.f.foes[i];
     if (e.hp <= 0 || this.f.over) return '';
     const m = (['power', 'open', 'dazed'] as const).filter((k) => e[k] > 0).map((k) => `<p><em>${k.toUpperCase()} ${e[k]}</em> ${GLOSSARY[k.toUpperCase()]}</p>`).join('');
-    return `<h4>${ENEMIES[e.id].name}</h4><p>${marked(intentWords(this.f, e))}</p>${m}`;
+    const said = intentWords(this.f, e), means = ['PINNED', 'GLITCH', 'GLITCHES'].filter((w) => new RegExp(`\\b${w}\\b`).test(said)).map((w) => `<p><em>${w}</em> ${GLOSSARY[w]}</p>`).join('');
+    const always = (e.guard ? `<p><em>${e.guard === 'front' ? 'FRONTS' : 'BACKS'} GLANCE OFF</em> ${GLOSSARY[e.guard === 'front' ? 'FRONTS' : 'BACKS']}</p>` : '') + (e.spikes ? `<p><em>SPIKES ${e.spikes}</em> ${GLOSSARY.SPIKES}</p>` : '');
+    const left = ENEMIES[e.id].leaves ? `<p>Comes apart into ${ENEMIES[e.id].leaves!.length}.</p>` : '';
+    return `<h4>${ENEMIES[e.id].name}</h4><p>${marked(said)}</p>${means}${always}${m}${left}`;
   }
   private layout(): void {
     const W = this.hand.clientWidth, H = this.root.clientHeight, n = this.shown.length;
@@ -293,7 +304,7 @@ export class Battle {
   private async play(uid: number, at?: number): Promise<void> {
     const c = this.f.hand.find((h) => h.uid === uid);
     if (!c || this.busy) return;
-    const side = facing(c), was = c.over;
+    const side = facing(c), was = c.over, stays = !!c.pin;
     if (!play(this.f, uid, at)) return;
     this.hooks.changed();
     this.picked = this.over = null;
@@ -307,7 +318,7 @@ export class Battle {
     e.classList.remove('can', 'picked');
     e.style.transform = `translate(${W / 2 - e.offsetWidth / 2}px, ${-e.offsetHeight * 0.75}px) scale(1.05)`;
     sfx('whoosh', 0.5);
-    setTimeout(() => e.classList.toggle('over', !was), 170);
+    if (!stays) setTimeout(() => e.classList.toggle('over', !was), 170);
     setTimeout(() => (side.erase ? e.classList.add('erased') : this.toDiscard(e)), 620);
     if (side.erase) setTimeout(() => e.remove(), 1100);
     if (side.kind === 'attack') {
@@ -329,7 +340,9 @@ export class Battle {
     if (!endTurn(this.f)) return;
     this.hooks.changed();
     if (kept.tips === 1) this.nextTip(2);
-    this.shown = [];
+    // (Whatever's been deleted goes first; then the rest)
+    const culled = this.f.events.filter((e) => e.t === 'cull').map((e) => (e as { uid: number }).uid);
+    this.shown = this.shown.filter((u) => culled.includes(u));
     this.syncHand();
     await this.act();
   }
@@ -368,7 +381,7 @@ export class Battle {
           b.sprite.animate([{ translate: '0', filter: 'brightness(3)' }, { translate: `${e.who === 'you' ? -10 : 10}px 0` }, { translate: '0' }], { duration: 220 });
           if (e.who === 'you' && e.n >= 10) this.root.animate([{ translate: '0' }, { translate: '-8px 4px' }, { translate: '7px -4px' }, { translate: '0' }], { duration: 260 });
         }
-        if (e.who !== 'you' && this.f.foes[e.who].id === 'vertex' && e.hp <= this.f.foes[e.who].maxHp / 2) lastStand();
+        if (e.who !== 'you' && ENEMIES[this.f.foes[e.who].id].big && e.hp <= this.f.foes[e.who].maxHp / 2) lastStand();
         return 150;
       }
       case 'block': {
@@ -409,6 +422,35 @@ export class Battle {
         sfx('ready', 0.3, 1.3);
         return 170;
       }
+      case 'join': {
+        this.foes.push(this.foe(e.who));
+        for (const b of this.foes) if (b.root.classList.contains('dead')) b.root.classList.add('gone');
+        const b = this.foes[e.who], x = this.f.foes[e.who];
+        this.line.append(b.root);
+        this.setLife(e.who, x.maxHp, 0);
+        b.sprite.animate([{ scale: '0.2' }, { scale: '1.15' }, { scale: '1' }], { duration: 300 });
+        sfx('land', 0.6);
+        return 160;
+      }
+      case 'pin': this.cards.get(e.uid)?.classList.add('pinned'); sfx('zap', 0.3); return 90;
+      case 'smudge': {
+        const c = this.cards.get(e.uid), h = this.f.hand.find((x) => x.uid === e.uid);
+        if (c && h) { paint(c, h, { fight: this.f, uid: h.uid }); c.animate([{ filter: 'blur(5px) brightness(1.8)' }, { filter: 'none' }], { duration: 420 }); }
+        sfx('glitch', 0.5);
+        return 130;
+      }
+      case 'cull': {
+        const c = this.cards.get(e.uid);
+        if (c) { c.classList.add('erased'); this.cards.delete(e.uid); setTimeout(() => c.remove(), 500); }
+        this.shown = this.shown.filter((u) => u !== e.uid);
+        this.pop(this.you, 'DELETED', 'p-cull');
+        sfx('glitch', 0.8, 0.8);
+        return 240;
+      }
+      case 'junk': this.pop(this.you, e.n === 1 ? 'A GLITCH' : `${e.n} GLITCHES`, 'p-dazed'); sfx('glitch', 0.5); return 200;
+      case 'drain': this.pop(this.you, `${e.n} LESS ENERGY`, 'p-dazed'); this.energy.innerHTML = `<b>${this.f.energy}</b>`; sfx('zap', 0.5); return 200;
+      case 'spikes': this.pop(this.foes[e.who], `SPIKES ${e.n}`, 'p-dazed'); sfx('deflect', 0.4); return 180;
+      case 'face': this.pop(this.foes[e.who], e.to === 'front' ? 'FRONTS GLANCE OFF' : 'BACKS GLANCE OFF', 'p-dazed'); this.foes[e.who].sprite.animate([{ transform: 'rotateY(0)' }, { transform: 'rotateY(360deg)' }], { duration: 400 }); sfx('door', 0.5); return 260;
       case 'shuffle': sfx('whoosh', 0.4, 0.8); return 60;
       case 'turn': {
         // (Your SHIELD's gone, and what they're doing next is up)

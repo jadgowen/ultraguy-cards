@@ -1,15 +1,16 @@
 // What's printed on a card, and what a foe's about to do, written from what they really do. `**` round a number that isn't
 // what's on the card any more (`up` or `down`). Pure.
 import { type Fx, type Side } from './cards';
-import { type Fight, type Foe, baseDamage, baseShield, damage, moveOf } from './fight';
+import { ENEMIES, type EnemyId } from './enemies';
+import { type Fight, type Foe, baseDamage, baseShield, cardDamage, damage, moveOf } from './fight';
 
 const times = (n?: number) => (n && n > 1 ? ` ${n} times` : '');
 const cards = (n: number) => (n === 1 ? 'a card' : `${n} cards`);
 
-export interface Words { fight?: Fight; uid?: number; at?: number }
+export interface Words { fight?: Fight; uid?: number; at?: number; /** It's the back that's being read. */ rear?: boolean }
 function number(fx: Extract<Fx, { k: 'dmg' }>, w: Words, cost: number): string {
   if (!w.fight) return String(fx.n);
-  const now = damage(baseDamage(w.fight, fx, cost, w.uid), w.fight.you, w.at === undefined ? undefined : w.fight.foes[w.at]);
+  const now = cardDamage(baseDamage(w.fight, fx, cost, w.uid), w.fight.you, w.at === undefined ? undefined : w.fight.foes[w.at], !!w.rear);
   return now === fx.n ? String(now) : `{${now > fx.n ? '+' : '-'}${now}}`;
 }
 function line(fx: Fx, w: Words, cost: number): string {
@@ -47,19 +48,29 @@ export const GLOSSARY: Record<string, string> = {
   DAZED: 'Deals a quarter less damage.',
   POWER: 'That much more damage, every hit.',
   ERASED: 'Out of your deck until the fight’s over.',
+  SPIKES: 'Every attack on it does that much back to you.',
+  PINNED: 'Won’t turn over, next time it’s played.',
+  FRONTS: 'Fronts do half damage to it.',
+  BACKS: 'Backs do half damage to it.',
+  GLITCH: 'Costs 1, does nothing, and it’s gone. Or turn it over: it’s only a BLANK.',
+  GLITCHES: 'Cost 1, do nothing, and they’re gone. Or turn one over: it’s only a BLANK.',
   BLANK: 'A back nobody has drawn on yet.',
   BLANKS: 'Backs nobody has drawn on yet.',
 };
 
-export interface Intent { icon: 'hit' | 'block' | 'power' | 'bad' | 'stuck'; label: string }
+export interface Intent { icon: 'hit' | 'block' | 'power' | 'bad' | 'stuck' | 'cut' | 'spikes' | 'cull' | 'face'; label: string }
 /** The badge over its head. */
 export function intents(f: Fight, e: Foe): Intent[] {
   return moveOf(e).acts.flatMap((a): Intent[] => {
     switch (a.k) {
-      case 'hit': return [{ icon: 'hit', label: `${damage(a.n, e, f.you)}${a.times ? `×${a.times}` : ''}` }];
+      case 'hit': return [{ icon: a.through ? 'cut' : 'hit', label: `${damage(a.n, e, f.you)}${a.times ? `×${a.times}` : ''}` }];
       case 'block': return [{ icon: 'block', label: String(a.n) }];
       case 'power': return [{ icon: 'power', label: `+${a.n}` }];
-      case 'open': case 'dazed': case 'scramble': return [{ icon: 'bad', label: '' }];
+      case 'rally': return [{ icon: 'power', label: `+${a.n}` }];
+      case 'spikes': return [{ icon: 'spikes', label: String(a.n) }];
+      case 'cull': return [{ icon: 'cull', label: String(a.n) }];
+      case 'face': return [{ icon: 'face', label: '' }];
+      case 'open': case 'dazed': case 'scramble': case 'pin': case 'smudge': case 'junk': case 'drain': case 'call': return [{ icon: 'bad', label: '' }];
       case 'stuck': return [{ icon: 'stuck', label: '' }];
       case 'gone': return [];
     }
@@ -68,13 +79,22 @@ export function intents(f: Fight, e: Foe): Intent[] {
 export function intentWords(f: Fight, e: Foe): string {
   const said = moveOf(e).acts.map((a) => {
     switch (a.k) {
-      case 'hit': return `hit you for ${damage(a.n, e, f.you)}${times(a.times)}`;
+      case 'hit': return `hit you for ${damage(a.n, e, f.you)}${times(a.times)}${a.through ? ', straight through your SHIELD' : ''}`;
       case 'block': return `gain ${a.n} SHIELD`;
       case 'power': return `gain ${a.n} POWER`;
       case 'open': return `leave you OPEN for ${a.n}`;
       case 'dazed': return `leave you DAZED for ${a.n}`;
       case 'scramble': return `turn over ${a.n} cards in your next hand`;
       case 'stuck': return `get stuck: OPEN for ${a.n}`;
+      case 'pin': return `leave ${a.n} cards in your next hand PINNED`;
+      case 'smudge': return `rub out the backs of ${a.n === 1 ? 'a card' : `${a.n} cards`} in your next hand`;
+      case 'cull': return `delete ${a.n === 1 ? 'a card' : `${a.n} cards`} you leave in your hand`;
+      case 'junk': return `put ${a.n === 1 ? 'a GLITCH' : `${a.n} GLITCHES`} in your discards`;
+      case 'drain': return `leave you with ${a.n} less energy next turn`;
+      case 'spikes': return `have SPIKES ${a.n}`;
+      case 'face': return `turn round, so ${a.to === 'front' ? 'FRONTS' : 'BACKS'} glance off it`;
+      case 'rally': return `give them all ${a.n} POWER`;
+      case 'call': return `call for ${ENEMIES[a.id as EnemyId].name}`;
       case 'gone': return 'be gone';
     }
   });

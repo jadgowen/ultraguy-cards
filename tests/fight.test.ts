@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { type BackId, type Card, type CardId, CARDS, BACKS, facing } from '../src/game/cards';
 import type { ToolId } from '../src/game/tools';
-import type { EnemyId } from '../src/game/enemies';
-import { type Fight, canPlay, choose, endTurn, play, startFight } from '../src/game/fight';
+import { ENEMIES, type EnemyId } from '../src/game/enemies';
+import { type Fight, alive, canPlay, choose, endTurn, play, startFight } from '../src/game/fight';
 import { describe as print } from '../src/game/words';
 
 /** A fight with exactly this in hand (five or fewer cards: they're all drawn). */
@@ -226,4 +226,66 @@ test('POWERS are used up', () => {
   play(f, 1);
   expect(f.erased.map((c) => c.uid)).toEqual([1]);
   expect(f.you.power).toBe(3);
+});
+describe('tricks on the two sides of a card', () => {
+  const on = (f: ReturnType<typeof fight>, id: keyof typeof ENEMIES, move: string) => { f.foes[0].id = id; f.foes[0].move = move; return f; };
+  test('something facing you takes half from fronts, and all of it from backs', () => {
+    const f = fight(['shot', 'shot'], ['wrecker']), hp = f.foes[0].hp;
+    f.foes[0].guard = 'front';
+    f.hand[1].back = 'second'; f.hand[1].over = true;
+    play(f, f.hand[0].uid, 0);
+    expect(hp - f.foes[0].hp).toBe(3);
+    play(f, f.hand[0].uid, 0);
+    expect(hp - f.foes[0].hp).toBe(12);
+  });
+  test('SPIKES hit back, once for each attack', () => {
+    const f = fight(['rapid'], ['wrecker']);
+    f.foes[0].spikes = 4;
+    play(f, 1, 0);
+    expect(f.you.maxHp - f.you.hp).toBe(4);
+  });
+  test('PINNED cards stay the way up they are, once', () => {
+    const f = fight(['shot'], ['wrecker']);
+    on(f, 'ray', 'stare');
+    endTurn(f);
+    expect(f.hand[0].pin).toBe(true);
+    play(f, 1, 0);
+    expect([f.discard[0].over, f.discard[0].pin]).toEqual([false, undefined]);
+  });
+  test('a back that is rubbed out is only rubbed out for the fight', () => {
+    const f = fight(['shot'], ['wrecker']);
+    f.hand[0].back = 'second';
+    on(f, 'ray', 'dark');
+    endTurn(f);
+    expect(f.hand[0].back).toBe(null);
+  });
+  test('GLITCHES go in, and are gone once played', () => {
+    const f = fight(['guard'], ['wrecker']);
+    on(f, 'index', 'file');
+    endTurn(f);
+    expect([...f.hand, ...f.draw, ...f.discard].filter((c) => c.id === 'glitch').length).toBe(2);
+    const g = f.hand.find((c) => c.id === 'glitch')!;
+    play(f, g.uid);
+    expect(f.erased.map((c) => c.id)).toEqual(['glitch']);
+    expect(f.plays.glitch).toBe(undefined);
+  });
+  test('straight through a SHIELD', () => {
+    const f = fight(['guard'], ['wrecker']);
+    play(f, 1);
+    on(f, 'hollow', 'through');
+    const hp = f.you.hp;
+    endTurn(f);
+    expect(hp - f.you.hp).toBe(7);
+  });
+  test('a splitter comes apart, and it is not over till the halves are', () => {
+    const f = fight(['shot', 'shot', 'shot'], ['splitter']);
+    f.foes[0].hp = 1;
+    play(f, 1, 0);
+    expect(f.over).toBe(null);
+    expect(alive(f).length).toBe(2);
+    for (const i of alive(f)) f.foes[i].hp = 1;
+    play(f, 2, 1);
+    play(f, 3, 2);
+    expect(f.over).toBe('won');
+  });
 });

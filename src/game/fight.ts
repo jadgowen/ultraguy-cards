@@ -1,6 +1,6 @@
 // A fight, a turn at a time. Everything here's plain data, so it can be saved in the middle and played by a bot. What
 // happens is reported as `events`, in order, for the screen to act out (src/ui/battle.ts). Pure.
-import { type Card, type CardId, type Fx, type Held, type Perk, aimed, facing } from './cards';
+import { CARDS, type Card, type CardId, type Fx, type Held, type Perk, aimed, facing } from './cards';
 import { ENEMIES, type EnemyId, type Move } from './enemies';
 import { type Dice, below, pick, shuffled } from './rng';
 import type { ToolId } from './tools';
@@ -10,7 +10,8 @@ export const ENERGY = 3, HAND = 5, HAND_MOST = 10;
 export const PATIENCE = 15;
 
 export interface Fighter { hp: number; maxHp: number; block: number; open: number; dazed: number; power: number }
-export interface Foe extends Fighter { id: EnemyId; turn: number; move: string }
+/** `guard`: which side of a card half glances off it. `spikes`: what it does back to every attack. */
+export interface Foe extends Fighter { id: EnemyId; turn: number; move: string; guard: 'front' | 'back' | null; spikes: number }
 export type Who = 'you' | number;
 /** `hp` and `block` are what's left after it, so the screen can count down as it goes. */
 export type FightEvent =
@@ -25,6 +26,11 @@ export type FightEvent =
   | { t: 'flip'; uid: number }
   | { t: 'draw'; uid: number }
   | { t: 'shuffle' }
+  | { t: 'pin' | 'smudge' | 'cull'; uid: number }
+  | { t: 'junk' | 'drain'; n: number }
+  | { t: 'face'; who: number; to: 'front' | 'back' }
+  | { t: 'spikes'; who: number; n: number }
+  | { t: 'join'; who: number }
   | { t: 'tool'; id: ToolId }
   | { t: 'turn' };
 
@@ -39,6 +45,13 @@ export interface Fight {
   flips: number;
   /** How many of your next hand come turned over. */
   scramble: number;
+  /** The same: how many come PINNED, or with their backs rubbed out; and how much less energy there'll be. */
+  pin: number;
+  smudge: number;
+  drain: number;
+  /** How many GLITCHES there've been. */
+  junk: number;
+  harder: Harder;
   hand: Held[];
   draw: Held[];
   discard: Held[];
@@ -58,23 +71,25 @@ export interface Fight {
   events: FightEvent[];
 }
 
+export interface Harder { life: number; power: number; bigPower: number }
 const fighter = (hp: number, maxHp: number): Fighter => ({ hp, maxHp, block: 0, open: 0, dazed: 0, power: 0 });
 
-export function startFight(deck: readonly Card[], hp: number, maxHp: number, foes: readonly EnemyId[], dice: Dice, tools: readonly ToolId[] = [], harder: { life: number; power: number; bigPower: number } = { life: 1, power: 0, bigPower: 0 }): Fight {
+export function startFight(deck: readonly Card[], hp: number, maxHp: number, foes: readonly EnemyId[], dice: Dice, tools: readonly ToolId[] = [], harder: Harder = { life: 1, power: 0, bigPower: 0 }): Fight {
   const f: Fight = {
-    dice, you: fighter(hp, maxHp), foes: [], perks: { aegis: 0, spring: 0, sketch: 0, rope: 0 }, energy: 0, turn: 0, flips: 0, scramble: 0,
+    dice, you: fighter(hp, maxHp), foes: [], perks: { aegis: 0, spring: 0, sketch: 0, rope: 0 }, energy: 0, turn: 0, flips: 0, scramble: 0, pin: 0, smudge: 0, drain: 0, junk: 0, harder: { life: harder.life, power: harder.power, bigPower: harder.bigPower },
     hand: [], draw: shuffled(dice, deck.map((c) => ({ ...c, over: false }))), discard: [], erased: [], choosing: 0, over: null, events: [],
     tools: [...tools], tally: { attacks: 0, played: 0, hurt: false, dashed: false }, plays: {}, most: 0, blow: 0, lost: 0,
   };
-  for (const id of foes) {
-    const [lo, hi] = ENEMIES[id].hp, life = Math.round((lo + below(dice, hi - lo + 1)) * harder.life);
-    f.foes.push({ ...fighter(life, life), power: harder.power + (ENEMIES[id].big ? harder.bigPower : 0), id, turn: 0, move: ENEMIES[id].next(0, 1, dice, null) });
-  }
+  for (const id of foes) join(f, id);
   beginTurn(f);
   if (using(f, 'lantern')) for (const i of alive(f)) status(f, i, 'dazed', 1);
   if (using(f, 'vantage')) for (const i of alive(f)) status(f, i, 'open', 2);
   if (foes.some((id) => ENEMIES[id].big) && using(f, 'song')) status(f, 'you', 'power', 2);
   return f;
+}
+function join(f: Fight, id: EnemyId): void {
+  const d = ENEMIES[id], [lo, hi] = d.hp, life = Math.round((lo + below(f.dice, hi - lo + 1)) * f.harder.life);
+  f.foes.push({ ...fighter(life, life), power: f.harder.power + (d.big ? f.harder.bigPower : 0), id, turn: 0, move: d.next(0, 1, f.dice, null), guard: d.guard ?? null, spikes: d.spikes ?? 0 });
 }
 /** Whether you've got it; and if so, it's doing its thing. */
 function using(f: Fight, id: ToolId): boolean {
@@ -93,6 +108,11 @@ export function damage(n: number, from: Fighter, to?: Fighter): number {
   if (to && to.open > 0) d *= 1.5;
   return Math.max(0, Math.floor(d));
 }
+/** And from one side of a card, at something that might be facing it. */
+export function cardDamage(n: number, from: Fighter, to: Foe | undefined, rear: boolean): number {
+  const d = damage(n, from, to);
+  return to?.guard === (rear ? 'back' : 'front') ? Math.floor(d / 2) : d;
+}
 /** What's on a side's damage in this hand (not counting the card itself). `cost`: the side's. */
 export function baseDamage(f: Fight, fx: Extract<Fx, { k: 'dmg' }>, cost: number, uid?: number): number {
   const by = fx.per === 'backs' ? f.hand.filter((c) => c.over && c.uid !== uid).length : fx.per === 'flips' ? f.flips : 0;
@@ -102,11 +122,11 @@ export function baseDamage(f: Fight, fx: Extract<Fx, { k: 'dmg' }>, cost: number
 /** The same, for SHIELD. */
 export const baseShield = (f: Fight, fx: Extract<Fx, { k: 'block' }>, uid?: number): number => fx.n + (fx.per ? f.hand.filter((c) => c.over && c.uid !== uid).length * (fx.more ?? 0) : 0);
 
-function hurt(f: Fight, who: Who, n: number): void {
+function hurt(f: Fight, who: Who, n: number, through = false): void {
   const to = who === 'you' ? f.you : f.foes[who];
   if (to.hp <= 0) return;
-  if (who === 'you' && n > to.block && !f.tally.dashed && using(f, 'clip')) { f.tally.dashed = true; return; }
-  const blocked = Math.min(to.block, n);
+  if (who === 'you' && (through || n > to.block) && n > 0 && !f.tally.dashed && using(f, 'clip')) { f.tally.dashed = true; return; }
+  const blocked = through ? 0 : Math.min(to.block, n);
   to.block -= blocked;
   to.hp = Math.max(0, to.hp - (n - blocked));
   if (who === 'you' && n > blocked) { f.tally.hurt = true; f.lost += n - blocked; }
@@ -114,8 +134,9 @@ function hurt(f: Fight, who: Who, n: number): void {
   f.events.push({ t: 'hit', who, n: n - blocked, blocked, hp: to.hp, block: to.block });
   if (to.hp > 0) return;
   f.events.push({ t: 'die', who });
-  if (who === 'you') f.over = 'lost';
-  else if (!alive(f).length && !f.over) f.over = 'won';
+  if (who === 'you') { f.over = 'lost'; return; }
+  for (const id of ENEMIES[f.foes[who].id].leaves ?? []) { join(f, id as EnemyId); f.events.push({ t: 'join', who: f.foes.length - 1 }); }
+  if (!alive(f).length && !f.over) f.over = 'won';
 }
 function shield(f: Fight, who: Who, n: number): void {
   const to = who === 'you' ? f.you : f.foes[who];
@@ -159,6 +180,7 @@ function beginTurn(f: Fight): void {
   f.energy = ENERGY;
   f.you.block = 0;
   f.events.push({ t: 'turn' });
+  if (f.drain) { f.energy = Math.max(1, f.energy - f.drain); f.events.push({ t: 'drain', n: f.drain }); f.drain = 0; }
   if (left && using(f, 'rail')) f.energy += left;
   if (f.turn === 1 && using(f, 'battery')) f.energy++;
   if (f.perks.aegis) shield(f, 'you', f.perks.aegis);
@@ -168,6 +190,10 @@ function beginTurn(f: Fight): void {
   // (Somebody else's doing: it doesn't count as you turning them over)
   for (const c of shuffled(f.dice, f.hand).slice(0, f.scramble)) { c.over = !c.over; f.events.push({ t: 'flip', uid: c.uid }); }
   f.scramble = 0;
+  for (const c of shuffled(f.dice, f.hand.filter((h) => h.back !== null)).slice(0, f.smudge)) { c.back = null; f.events.push({ t: 'smudge', uid: c.uid }); }
+  f.smudge = 0;
+  for (const c of shuffled(f.dice, f.hand).slice(0, f.pin)) { c.pin = true; f.events.push({ t: 'pin', uid: c.uid }); }
+  f.pin = 0;
 }
 
 export function canPlay(f: Fight, uid: number): boolean {
@@ -181,27 +207,29 @@ export function play(f: Fight, uid: number, at?: number): boolean {
   const i = f.hand.findIndex((h) => h.uid === uid), c = f.hand[i], side = facing(c);
   if (aimed(side) && (at === undefined || !(f.foes[at]?.hp > 0))) return false;
   f.energy -= side.cost;
-  f.plays[c.id] = (f.plays[c.id] ?? 0) + 1;
+  if (CARDS[c.id].rarity !== 'junk') f.plays[c.id] = (f.plays[c.id] ?? 0) + 1;
+  const spiky = side.kind !== 'attack' ? 0 : (side.fx.some((x) => x.k === 'dmg' && x.all) ? alive(f) : [at!]).reduce((n, t) => n + (f.foes[t]?.spikes ?? 0), 0);
   f.hand.splice(i, 1);
   for (const fx of side.fx) {
     if (f.over) break;
-    effect(f, fx, side.cost, at);
+    effect(f, fx, side.cost, c.over, at);
   }
+  if (spiky && !f.over) hurt(f, 'you', spiky);
   if (side.kind === 'attack' && ++f.tally.attacks % 3 === 0 && !f.over && using(f, 'blade')) for (const t of alive(f)) hurt(f, t, 6);
-  if (side.kind === 'blank' && f.perks.sketch && !f.over) hurt(f, pick(f.dice, alive(f)), f.perks.sketch);
-  turnOver(f, c);
+  if (side.kind === 'blank' && c.id !== 'glitch' && f.perks.sketch && !f.over) hurt(f, pick(f.dice, alive(f)), f.perks.sketch);
+  if (c.pin) delete c.pin; else turnOver(f, c);
   // (The double jump)
   if (++f.tally.played === 1 && !side.erase && !f.over && f.hand.length < HAND_MOST && using(f, 'boots')) { f.hand.push(c); f.events.push({ t: 'draw', uid: c.uid }); }
   else (side.erase ? f.erased : f.discard).push(c);
   return true;
 }
 
-function effect(f: Fight, fx: Fx, cost: number, at?: number): void {
+function effect(f: Fight, fx: Fx, cost: number, rear: boolean, at?: number): void {
   const targets = 'all' in fx && fx.all ? alive(f) : at !== undefined ? [at] : [];
   switch (fx.k) {
     case 'dmg': {
       const n = baseDamage(f, fx, cost);
-      for (let k = 0; k < (fx.times ?? 1); k++) for (const t of targets) hurt(f, t, damage(n, f.you, f.foes[t]));
+      for (let k = 0; k < (fx.times ?? 1); k++) for (const t of targets) hurt(f, t, cardDamage(n, f.you, f.foes[t], rear));
       break;
     }
     case 'block': shield(f, 'you', baseShield(f, fx)); break;
@@ -233,6 +261,10 @@ export function choose(f: Fight, uid: number): boolean {
 /** Your turn's over: they all do what they said they would, and it's yours again. */
 export function endTurn(f: Fight): boolean {
   if (f.over || f.choosing) return false;
+  // (What's left showing in your hand, somebody might have been waiting for)
+  const cull = alive(f).reduce((n, i) => n + moveOf(f.foes[i]).acts.reduce((k, a) => k + (a.k === 'cull' ? a.n : 0), 0), 0);
+  for (const c of shuffled(f.dice, f.hand).slice(0, cull)) { f.hand = f.hand.filter((h) => h !== c); f.erased.push(c); f.events.push({ t: 'cull', uid: c.uid }); }
+  for (const c of f.hand) delete c.pin;
   f.discard.push(...f.hand);
   f.hand = [];
   if (f.you.dazed) f.you.dazed--;
@@ -241,16 +273,26 @@ export function endTurn(f: Fight): boolean {
   for (const e of f.foes) e.block = 0;
   for (const i of alive(f)) {
     const e = f.foes[i];
+    e.spikes = ENEMIES[e.id].spikes ?? 0;
     f.events.push({ t: 'act', who: i, move: e.move });
     for (const a of moveOf(e).acts) {
       if (f.over) return true;
       switch (a.k) {
-        case 'hit': for (let k = 0; k < (a.times ?? 1); k++) hurt(f, 'you', damage(a.n, e, f.you)); break;
+        case 'hit': for (let k = 0; k < (a.times ?? 1); k++) hurt(f, 'you', damage(a.n, e, f.you), a.through); break;
         case 'block': shield(f, i, a.n); break;
         case 'power': status(f, i, 'power', a.n); break;
         case 'stuck': status(f, i, 'open', a.n); break;
         case 'open': case 'dazed': status(f, 'you', a.k, a.n); break;
         case 'scramble': f.scramble += a.n; break;
+        case 'pin': f.pin += a.n; break;
+        case 'smudge': f.smudge += a.n; break;
+        case 'drain': f.drain += a.n; break;
+        case 'cull': break; // (done, before any of this)
+        case 'junk': for (let k = 0; k < a.n; k++) f.discard.push({ uid: 9000 + f.junk++, id: 'glitch', back: null, over: false }); f.events.push({ t: 'junk', n: a.n }); break;
+        case 'spikes': e.spikes += a.n; f.events.push({ t: 'spikes', who: i, n: a.n }); break;
+        case 'face': e.guard = a.to; f.events.push({ t: 'face', who: i, to: a.to }); break;
+        case 'rally': for (const t of alive(f)) status(f, t, 'power', a.n); break;
+        case 'call': if (alive(f).length < 4) { join(f, a.id as EnemyId); f.events.push({ t: 'join', who: f.foes.length - 1 }); } break;
         case 'gone': e.hp = 0; f.events.push({ t: 'die', who: i }); break;
       }
     }
@@ -260,7 +302,7 @@ export function endTurn(f: Fight): boolean {
   if (f.turn >= PATIENCE) for (const i of alive(f)) status(f, i, 'power', 1);
   if (wasOpen) f.you.open--;
   f.foes.forEach((e, i) => {
-    if (e.hp <= 0) return;
+    if (e.hp <= 0 || !before[i]) return; // (or only just turned up)
     if (before[i].open) e.open--;
     if (before[i].dazed) e.dazed--;
     e.turn++;

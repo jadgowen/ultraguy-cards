@@ -24,7 +24,7 @@ export type Fx =
 
 export type Perk = 'aegis' | 'spring' | 'sketch' | 'rope';
 export type Kind = 'attack' | 'skill' | 'power' | 'blank';
-export type Rarity = 'starter' | 'common' | 'uncommon' | 'rare';
+export type Rarity = 'starter' | 'common' | 'uncommon' | 'rare' | 'junk';
 
 export interface Side {
   name: string;
@@ -38,7 +38,7 @@ export interface Side {
 }
 /** `from`: somebody who has to come home first. */
 export interface CardDef { front: Side; rarity: Rarity; from?: FolkId }
-export interface BackDef { side: Side; rarity: Exclude<Rarity, 'starter'>; from?: FolkId }
+export interface BackDef { side: Side; rarity: Exclude<Rarity, 'starter' | 'junk'>; from?: FolkId }
 
 const card = (rarity: Rarity, name: string, cost: number, kind: Kind, art: string, fx: Fx[], erase?: true): CardDef => ({ rarity, front: { name, cost, kind, fx, art, ...(erase && { erase }) } });
 const back = (rarity: BackDef['rarity'], name: string, cost: number, kind: Kind, art: string, fx: Fx[], erase?: true): BackDef => ({ rarity, side: { name, cost, kind, fx, art, ...(erase && { erase }) } });
@@ -75,6 +75,8 @@ const FRONTS = {
   crystal: card('rare', 'FOCUS CRYSTAL', 0, 'skill', 'crystal', [{ k: 'energy', n: 2 }, { k: 'draw', n: 1 }], true),
   spring: card('rare', 'SPRING HEELS', 1, 'power', 'spring', [{ k: 'perk', what: 'spring', n: 1 }], true),
   sketch: card('rare', 'ROUGH SKETCH', 1, 'power', 'pencil', [{ k: 'perk', what: 'sketch', n: 4 }], true),
+  // --- Nobody's idea of a card. (Turn it over, and it's only a BLANK) ---
+  glitch: card('junk', 'GLITCH', 1, 'skill', 'glitch', [], true),
   // --- And whoever's come home ---
   percy: { ...card('uncommon', 'PERCY', 0, 'skill', '@percy', [{ k: 'draw', n: 1 }, { k: 'flip', n: 2 }]), from: 'percy' },
   coral: { ...card('uncommon', 'CORAL', 1, 'skill', '@coral', [{ k: 'block', n: 5, per: 'backs', more: 3 }]), from: 'coral' },
@@ -85,7 +87,7 @@ const FRONTS = {
 } satisfies Record<string, CardDef>;
 export type CardId = keyof typeof FRONTS;
 export const CARDS: Record<CardId, CardDef> = FRONTS;
-export const CARD_IDS = Object.keys(FRONTS) as CardId[];
+export const CARD_IDS = (Object.keys(FRONTS) as CardId[]).filter((c) => FRONTS[c].rarity !== 'junk');
 
 /** Nobody's finished it yet. */
 export const BLANK: Side = { name: 'BLANK', cost: 0, kind: 'blank', fx: [{ k: 'block', n: 2 }], art: 'blank' };
@@ -148,7 +150,11 @@ function blankOf(pad: number): Side {
   return softer.get(pad)!;
 }
 /** The same, in a fight: which way up it is. */
-export interface Held extends Card { over: boolean }
+export interface Held extends Card {
+  over: boolean;
+  /** Won't turn over, the next time it's played. */
+  pin?: true;
+}
 
 export const backOf = (c: Card): Side => (c.back === null ? blankOf(c.pad ?? 0) : c.back === 'trace' ? frontOf(c) : BACKS[c.back].side);
 export const facing = (c: Held): Side => (c.over ? backOf(c) : frontOf(c));

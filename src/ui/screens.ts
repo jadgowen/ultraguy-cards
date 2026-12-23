@@ -1,7 +1,8 @@
 // Everything that isn't a fight: the title, the way there, what you've won, DOT'S, and how it ended.
 import { BACKS, type BackId, CARDS, type Card, type Held, type CardId, type Side, backOf, frontOf } from '../game/cards';
 import { ENEMIES } from '../game/enemies';
-import { type Node, type Run, canDraw, drawBack, eat, go, moveOn, nodeAt, orange, rowOf, rubOut, takeCard, takeTool, ways, backPrice, lookAgain, rubPrice, buyCard, buyTool, cardPrice, toolPrice } from '../game/run';
+import { type Node, type Run, canDraw, drawBack, eat, go, moveOn, nodeAt, orange, rowOf, rubOut,  takeCard, takeTool, travel, ways, backPrice, lookAgain, rubPrice, buyCard, buyTool, cardPrice, toolPrice } from '../game/run';
+import { ACTS, PLACES } from '../game/places';
 import { TOOLS, type ToolId } from '../game/tools';
 import { kept } from '../save';
 import { icon, portrait } from './art';
@@ -61,7 +62,8 @@ export function help(): void {
       <p>You've 3 energy a turn. A card's cost is in its corner. What they're about to do is over their heads: tap one to read it.</p>
       <p>Tap a card, then who it's for; or tap it again; or drag it there. The strip along the bottom of a card says what's on its other side.</p>
       <p>Fights pay in bolts. RIVET takes bolts for cards, backs, and <b>tools</b>: rules that last the whole run. Your tools are along the top: tap them to see what they do.</p>
-      <p>Nine stops, with VERTEX at the last. Lose, and it's back to the start with a clean deck.</p>
+      <p>One place after another, each with a lieutenant at the end of it. Lose, and it's back to the start with a clean deck.</p>
+      <p><b>Some of them play tricks on your cards.</b> FRONTS GLANCE OFF means a card's front only does half; so turn it over. PINNED cards don't turn over when they're played. Tap anybody to see what they're up to.</p>
       <p><b>But not from nothing.</b> Every run earns INK, won or lost. Spend it at the DRAWING BOARD on things that last: upgrades, and neighbours who bring new cards with them. THE BOOK has everything there is to do.</p>
       <p class="keys">On a keyboard: 1 to 0 pick a card, Enter plays it, left and right choose who at, E ends your turn.</p>`), el('div', 'meanings', meanings(...Object.values(CARDS).map((c) => c.front), backOf({ uid: 0, id: 'shot', back: null }))));
   });
@@ -93,7 +95,7 @@ export function title(saved: Run | null, go: Doors, ink: string, can: number, do
   s.append(el('div', 'city'));
   const logo = el('div', 'logo', '<div class="flipper"><h1><span>ULTRAGUY</span></h1></div><h2>DOUBLE SIDED</h2><p>Everything’s got a back now. <br>Most of them are blank.</p>');
   const list = el('div', 'list');
-  if (saved) list.append(button(`CONTINUE <small>stop ${Math.max(1, saved.path.length)} of ${saved.map.length}, ${saved.fight?.you.hp ?? saved.hp} life</small>`, 'main', go.resume));
+  if (saved) list.append(button(`CONTINUE <small>${PLACES[saved.place].name}, stop ${Math.max(1, saved.path.length)} of ${saved.map.length}, ${saved.fight?.you.hp ?? saved.hp} life</small>`, 'main', go.resume));
   const begin = button(saved ? 'NEW RUN' : 'START', saved ? 'plain' : 'main', () => {
     if (saved && !begin.dataset.sure) { begin.dataset.sure = '1'; begin.innerHTML = 'LOSE THAT RUN? TAP AGAIN'; return; }
     go.start();
@@ -121,7 +123,7 @@ export function toolBar(r: Run): HTMLElement {
 
 export const stopName = (n: Node): string => (n.stop === 'rest' ? 'DOT’S' : n.stop === 'shop' ? 'RIVET’S' : n.stop === 'fight' ? n.foes.map((f) => ENEMIES[f].name).join(' + ') : ENEMIES[n.foes[0]].name);
 export function map(r: Run, went: () => void): HTMLElement {
-  const s = el('div', 'screen map'), box = el('div', 'way'), open = ways(r), next = r.path.length;
+  const s = el('div', 'screen map'), box = el('div', 'way'), open = ways(r), next = r.path.length, p = PLACES[r.place];
   const place = (row: number, lane: number) => ({ along: (row + 0.5) / r.map.length, across: r.map[row].length === 1 ? 0.5 : (lane + 0.5) / 3 });
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   box.append(svg);
@@ -147,7 +149,20 @@ export function map(r: Run, went: () => void): HTMLElement {
     }))).join('');
   };
   new ResizeObserver(lines).observe(box);
-  s.append(el('div', 'head', `<h2>${next ? 'WHERE TO NEXT?' : 'DOWNTOWN'}</h2><p>${next ? `${r.map.length - next} to go.` : 'VERTEX is on the water tower. Pick a way up.'}</p>`), box);
+  s.append(el('div', 'head', `<h2>${next ? 'WHERE TO NEXT?' : p.name}</h2><p>${next ? `${r.map.length - next} to go.` : p.line}</p>`), box);
+  return s;
+}
+
+/** An act's over: which way now? */
+export function where(r: Run, went: () => void): HTMLElement {
+  const s = el('div', 'screen where'), st = r.stage;
+  if (st.k !== 'where') return s;
+  const row = el('div', 'shelf');
+  for (const id of st.places) {
+    const p = PLACES[id];
+    row.append(button(`${portrait(ENEMIES[p.boss].art)}<h3>${p.name}</h3><p>${p.line}</p><span class="who-else">${[...new Set(p.hard.flat())].map((f) => `<span title="${ENEMIES[f].name}">${portrait(ENEMIES[f].art)}</span>`).join('')}</span>`, 'ware place', () => { if (travel(r, id)) { sfx('whoosh'); went(); } }));
+  }
+  s.append(standing('hauler'), el('div', 'head', `<h2>THE HAULER</h2><p>“Get in. You look terrible. I’ll see to that on the way.”</p><p class="note">Act ${PLACES[r.place].act + 2} of ${ACTS}. RIVET patches up most of what you’ve lost.</p>`), row);
   return s;
 }
 
@@ -199,7 +214,7 @@ const offer = (cards: HTMLElement[], tap: (i: number) => void): HTMLElement => {
 export function reward(r: Run, changed: () => void, learnt = ''): HTMLElement {
   const s = el('div', 'screen reward'), st = r.stage;
   if (st.k !== 'reward') return s;
-  s.append(el('div', 'head', `<h2>${nodeAt(r)!.stop === 'miniboss' ? 'THE WRECKER’S WRECKED' : 'THAT’S THEM'}</h2><p>${st.tools ? 'It had a couple of things on it. ' : ''}${st.cards || st.backs ? 'Take a card, and draw a back.' : 'On you go.'}</p><p class="paid">${bolts(st.bolts)} picked up</p>${learnt}`));
+  s.append(el('div', 'head', `<h2>${nodeAt(r)!.stop === 'boss' ? PLACES[r.place].down : nodeAt(r)!.stop === 'miniboss' ? `${ENEMIES[nodeAt(r)!.foes[0]].name}’S HAD IT` : 'THAT’S THEM'}</h2><p>${nodeAt(r)!.stop === 'boss' ? `${PLACES[r.place].after} ` : st.tools ? 'It had a couple of things on it. ' : ''}${st.cards || st.backs ? 'Take a card, and draw a back.' : 'On you go.'}</p><p class="paid">${bolts(st.bolts)} picked up</p>${learnt}`));
   const two = el('div', 'halves');
   const half = (name: string, note: string, inside: HTMLElement | null, meaning: string) => {
     const h = el('section', inside ? '' : 'had', `<h3>${name}</h3><p>${note}</p>`);
@@ -241,7 +256,7 @@ export function rest(r: Run, changed: () => void): HTMLElement {
       rubWhich(r, changed);
     }),
   );
-  s.append(el('div', 'city'), standing('dot'), el('div', 'head', `<h2>DOT’S</h2><p>“${rowOf(r) === r.map.length - 2 ? 'That’s VERTEX up there. Sit down a minute first.' : 'You look like you could do with an orange.'}”</p><p class="note">One thing, then on.</p>`), list);
+  s.append(el('div', 'city'), standing('dot'), el('div', 'head', `<h2>DOT’S</h2><p>“${rowOf(r) === r.map.length - 2 ? PLACES[r.place].dot : 'You look like you could do with an orange.'}”</p><p class="note">One thing, then on.</p>`), list);
   return s;
 }
 
