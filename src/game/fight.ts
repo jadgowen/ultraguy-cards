@@ -175,7 +175,7 @@ function hurt(f: Fight, who: Who, n: number, through = false): void {
   if (who === 'you') { f.over = 'lost'; return; }
   for (const id of ENEMIES[f.foes[who].id].leaves ?? []) { join(f, id as EnemyId); f.events.push({ t: 'join', who: f.foes.length - 1 }); }
   if (!alive(f).length && !f.over) f.over = 'won';
-  if (!f.over && using(f, 'half')) { f.energy++; f.events.push({ t: 'energy', n: 1 }); }
+  if (!f.over && using(f, 'half')) { f.energy++; f.events.push({ t: 'energy', n: 1 }); drawCards(f, 1); }
 }
 function shield(f: Fight, who: Who, n: number): void {
   const to = who === 'you' ? f.you : f.foes[who];
@@ -255,9 +255,9 @@ function beginTurn(f: Fight): void {
   if (f.perks.dynamo) spark(f, f.perks.dynamo);
   const plate = f.perks.aegis + f.perks.plate * f.perks.turret;
   if (plate) shield(f, 'you', plate);
-  if (!f.tally.hurt && using(f, 'aegis')) shield(f, 'you', 4);
+  if (!f.tally.hurt && using(f, 'aegis')) shield(f, 'you', 3);
   f.tally.hurt = false;
-  drawCards(f, HEROES[f.hero].hand + (f.harder.hand ?? 0) + f.perks.rope + (f.tools.includes('eye') ? 1 : 0) + (f.turn === 1 && using(f, 'rayline') ? 3 : 0) + (f.tally.empty && using(f, 'bobbin') ? 2 : 0));
+  drawCards(f, HEROES[f.hero].hand + (f.harder.hand ?? 0) + f.perks.rope + (f.tools.includes('eye') ? 1 : 0) + (f.turn === 1 && using(f, 'rayline') ? 3 : 0) + (f.tally.empty && using(f, 'bobbin') ? 3 : 0));
   if ((f.scramble || f.smudge || f.pin) && using(f, 'dish')) f.scramble = f.smudge = f.pin = 0;
   // (Somebody else's doing: it doesn't count as you turning them over)
   for (const c of shuffled(f.dice, f.hand).slice(0, f.scramble)) { c.over = !c.over; f.events.push({ t: 'flip', uid: c.uid }); }

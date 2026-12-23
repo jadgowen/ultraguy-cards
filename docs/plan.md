@@ -125,5 +125,8 @@ blank, and a run is you deciding what goes on them.
 26. **A FIRST RUN, SMOOTHED OUT.** A hint the first time you've a sticker in a fight, and the first time there's a dare. A sticker you've found takes up
     one line, so the new backs start on the screen on a phone, not below it.
 
+27. **EVERY BACK AND TOOL, WEIGHED.** Eleven backs that hardly helped are better (HOOK, TIDE POOL, SELF PORTRAIT, MISFIRE and the rest). CUT-OUT costs 2 to play. HAULER'S KEY, BOBBIN'S
+    THREAD and THE OTHER HALF do more; AEGIS SHELL gives 3, not 4; CLIP DASH is rare, so it costs more.
+
 ## Next, roughly in order
-27. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+28. Whatever playtesting turns up (`docs/playtest.md` has what to look for).

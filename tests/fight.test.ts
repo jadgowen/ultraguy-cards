@@ -170,11 +170,19 @@ describe('tools', () => {
   });
   test('AEGIS SHELL comes back once you have gone a turn without a scratch', () => {
     const f = fight(['guard'], W, 70, ['aegis']);
-    expect(f.you.block).toBe(4);
+    expect(f.you.block).toBe(3);
     endTurn(f); // SWING gets through
     expect(f.you.block).toBe(0);
     endTurn(f); // WAY BACK does not
-    expect(f.you.block).toBe(4);
+    expect(f.you.block).toBe(3);
+  });
+  test('THE OTHER HALF: an energy and a card for each one down', () => {
+    const f = fight(['shot', 'shot', 'shot', 'shot', 'shot', 'shot', 'shot'], ['drone', 'drone'], 70, ['half']);
+    f.foes[0].hp = 1;
+    f.foes[0].block = 0;
+    const had = f.hand.length, e = f.energy;
+    play(f, f.hand[0].uid, 0);
+    expect([f.hand.length, f.energy]).toEqual([had, e]); // (one played, one drawn; one spent, one back)
   });
   test('CLIP DASH: the first that would hurt, and only that', () => {
     const f = fight(['guard'], W, 70, ['clip']);

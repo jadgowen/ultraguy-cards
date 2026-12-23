@@ -313,7 +313,7 @@ export function settle(r: Run): void {
   else {
     const from = stop === 'fight' ? 'fight' : 'miniboss';
     if (r.tools.includes('sky')) r.hp = Math.min(r.maxHp, r.hp + 4);
-    const bolts = Math.round((1 - hard(r.kit.layer).pay) * PAY[stop === 'miniboss' || stop === 'boss' ? stop : rowOf(r) < 2 && !r.before ? 'early' : 'fight']) - 2 + below(r.dice, 5) + (r.tools.includes('key') ? 8 : 0);
+    const bolts = Math.round((1 - hard(r.kit.layer).pay) * PAY[stop === 'miniboss' || stop === 'boss' ? stop : rowOf(r) < 2 && !r.before ? 'early' : 'fight']) - 2 + below(r.dice, 5) + (r.tools.includes('key') ? 12 : 0);
     r.bolts += bolts;
     r.stage = { bolts, tools: stop === 'boss' ? offerTools(r, 3 + r.kit.board.shelf) : stop === 'miniboss' ? offerTools(r, 2) : null, k: 'reward', cards: offerCards(r, from), backs: offerBacks(r, from) };
     const dare = f.dare && DARES[f.dare];
