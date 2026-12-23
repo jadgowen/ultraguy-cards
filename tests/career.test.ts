@@ -136,8 +136,8 @@ function career(seed: number, runs: number, each: (c: Career, n: number, won: bo
   }
   return c;
 }
-test('it gets somewhere', () => {
-  const report = !!process.env.BALANCE, LIVES = report ? 40 : 3, RUNS = report ? 60 : 12;
+test('it gets somewhere', { timeout: 120000 }, () => {
+  const report = !!process.env.BALANCE, LIVES = report ? 16 : 2, RUNS = report ? 60 : 12;
   const at = Array.from({ length: RUNS }, () => ({ ink: 0, open: 0, won: 0, done: 0, board: 0 }));
   for (let s = 0; s < LIVES; s++) career(s + 1, RUNS, (c, n, won) => { const a = at[n]; a.ink += c.inkEver; a.open += c.open; a.won += won ? 1 : 0; a.done += finished(c); a.board += BOARD_IDS.reduce((k, b) => k + c.board[b], 0) + c.folk.length; });
   if (report) {

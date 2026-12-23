@@ -331,6 +331,127 @@ const DEFS = {
       return (['stare', 'sweep', 'lid', 'flash'] as const)[t % 4];
     },
   },
+  // ---- ACT 3: BEHIND THE WORLD ----
+  heavy: {
+    name: 'HEAVY', hp: [62, 68], art: 'heavy', colour: '#ffb84a',
+    moves: {
+      wind: { name: 'WINDS UP', acts: [{ k: 'power', n: 2 }, { k: 'block', n: 10 }] },
+      swing: { name: 'HEAVY', acts: [{ k: 'hit', n: 19 }] },
+      back: { name: 'BACKHAND', acts: [{ k: 'hit', n: 7, times: 2 }] },
+    },
+    next: (t) => (['back', 'wind', 'swing'] as const)[t % 3],
+  },
+  strider: {
+    name: 'STRIDER', hp: [48, 52], art: 'strider', colour: '#ff5a4a',
+    moves: {
+      stride: { name: 'STRIDES OVER', acts: [{ k: 'hit', n: 10 }, { k: 'open', n: 1 }] },
+      lance: { name: 'RED LINE', acts: [{ k: 'hit', n: 7, through: true }] },
+      stand: { name: 'STANDS BY', acts: [{ k: 'block', n: 14 }, { k: 'power', n: 1 }] },
+    },
+    next: (t) => (['stride', 'lance', 'stand'] as const)[t % 3],
+  },
+  bulwark: {
+    name: 'BULWARK', hp: [50, 54], art: 'bulwark', colour: '#ff9a3a', guard: 'back',
+    moves: {
+      hold: { name: 'HOLDS THE LINE', acts: [{ k: 'block', n: 14 }, { k: 'rally', n: 1 }] },
+      eyes: { name: 'THREE EYES', acts: [{ k: 'hit', n: 4, times: 3 }] },
+      about: { name: 'ABOUT TURN', acts: [{ k: 'face', to: 'front' }, { k: 'hit', n: 9 }] },
+      again: { name: 'ABOUT TURN', acts: [{ k: 'face', to: 'back' }, { k: 'hit', n: 9 }] },
+    },
+    next: (t) => (['eyes', 'about', 'hold', 'eyes', 'again', 'hold'] as const)[t % 6],
+  },
+  thumper: {
+    name: 'THUMPER', hp: [46, 50], art: 'thumper', colour: '#a07aff',
+    moves: {
+      thump: { name: 'THUMP', acts: [{ k: 'hit', n: 11 }, { k: 'drain', n: 1 }] },
+      drop: { name: 'DROPS', acts: [{ k: 'hit', n: 18 }, { k: 'stuck', n: 1 }] },
+      rise: { name: 'GOES UP', acts: [{ k: 'block', n: 12 }] },
+    },
+    next: (t) => (['thump', 'rise', 'drop'] as const)[t % 3],
+  },
+  rammer: {
+    name: 'RAMMER', hp: [48, 52], art: 'rammer', colour: '#ff8a4a',
+    moves: {
+      paw: { name: 'PAWS THE GROUND', acts: [{ k: 'spikes', n: 5 }, { k: 'block', n: 8 }] },
+      ram: { name: 'RAM', acts: [{ k: 'hit', n: 20 }] },
+      toss: { name: 'TOSSES YOU', acts: [{ k: 'hit', n: 9 }, { k: 'scramble', n: 2 }] },
+    },
+    next: (t) => (['toss', 'paw', 'ram'] as const)[t % 3],
+  },
+  moon: {
+    name: 'LISTENER', hp: [42, 46], art: 'moon', colour: '#9ab8ff',
+    moves: {
+      hear: { name: 'HEARS YOU', acts: [{ k: 'pin', n: 2 }, { k: 'block', n: 10 }] },
+      tell: { name: 'TELLS', acts: [{ k: 'hit', n: 9 }, { k: 'smudge', n: 1 }, { k: 'rally', n: 1 }] },
+      hum: { name: 'HUMS', acts: [{ k: 'hit', n: 12 }] },
+    },
+    next: (t) => (['hum', 'hear', 'tell'] as const)[t % 3],
+  },
+  hatch: {
+    name: 'HATCH', hp: [46, 50], art: 'hatch', colour: '#e8ecff',
+    moves: {
+      open: { name: 'SOMETHING COMES OUT', acts: [{ k: 'call', id: 'needle' }, { k: 'block', n: 8 }] },
+      suck: { name: 'SOMETHING GOES IN', acts: [{ k: 'cull', n: 1 }, { k: 'hit', n: 12 }] },
+    },
+    next: (t) => (t % 4 === 1 ? 'open' : 'suck'),
+  },
+  cursor: {
+    name: 'CURSOR', hp: [180, 180], art: 'cursor', colour: '#ffffff', big: true,
+    moves: {
+      select: { name: 'SELECTS', acts: [{ k: 'pin', n: 3 }, { k: 'power', n: 1 }, { k: 'block', n: 10 }] },
+      click: { name: 'DOUBLE CLICK', acts: [{ k: 'hit', n: 10, times: 2 }] },
+      drag: { name: 'DRAGS', acts: [{ k: 'scramble', n: 3 }, { k: 'hit', n: 12 }] },
+      del: { name: 'DELETE', acts: [{ k: 'cull', n: 2 }, { k: 'hit', n: 14 }] },
+    },
+    next: (t) => (['click', 'select', 'del', 'drag'] as const)[t % 4],
+  },
+  zfight: {
+    name: 'Z-FIGHT', hp: [170, 170], art: 'zfight', colour: '#ff4ad0', big: true, guard: 'front',
+    moves: {
+      one: { name: 'THE PINK ONE’S IN FRONT', acts: [{ k: 'face', to: 'back' }, { k: 'hit', n: 8, times: 2 }] },
+      two: { name: 'THE BLUE ONE’S IN FRONT', acts: [{ k: 'face', to: 'front' }, { k: 'hit', n: 9, through: true }] },
+      both: { name: 'THEY BOTH ARE', acts: [{ k: 'power', n: 1 }, { k: 'block', n: 12 }, { k: 'smudge', n: 1 }] },
+    },
+    next: (t) => (['one', 'two', 'both'] as const)[t % 3],
+  },
+  tessellate: {
+    name: 'TESSELLATE', hp: [165, 165], art: 'tessellate', colour: '#ffe040', big: true,
+    moves: {
+      more: { name: 'REPEATS', acts: [{ k: 'call', id: 'tile' }, { k: 'block', n: 10 }] },
+      spin: { name: 'SPINS', acts: [{ k: 'hit', n: 5, times: 4 }] },
+      fit: { name: 'FITS TOGETHER', acts: [{ k: 'rally', n: 1 }, { k: 'hit', n: 12 }] },
+    },
+    next: (t) => (['more', 'spin', 'fit'] as const)[t % 3],
+  },
+  tile: {
+    name: 'ANOTHER ONE', hp: [20, 23], art: 'tessellate', colour: '#ffe040',
+    moves: { nip: { name: 'NIP', acts: [{ k: 'hit', n: 6 }] }, fit: { name: 'SLOTS IN', acts: [{ k: 'block', n: 6 }, { k: 'hit', n: 3 }] } },
+    next: (t) => (t % 2 ? 'fit' : 'nip'),
+  },
+  // It was a camera, all along. What you leave unseen in your hand, it deletes
+  cull: {
+    name: 'CULL', hp: [390, 390], art: 'cull', colour: '#ff2a6a', big: true,
+    moves: {
+      frame: { name: 'FRAMES YOU', acts: [{ k: 'pin', n: 2 }, { k: 'hit', n: 15 }] },
+      cull: { name: 'CULLS', acts: [{ k: 'cull', n: 2 }, { k: 'hit', n: 7 }, { k: 'block', n: 14 }] },
+      take: { name: 'TAKE ONE', acts: [{ k: 'hit', n: 9, times: 2 }] },
+      strike: { name: 'STRIKES THE SET', acts: [{ k: 'smudge', n: 2 }, { k: 'power', n: 2 }, { k: 'block', n: 18 }] },
+      track: { name: 'TRACKING SHOT', acts: [{ k: 'hit', n: 5, times: 4 }] },
+      zoom: { name: 'ZOOMS IN', acts: [{ k: 'cull', n: 2 }, { k: 'hit', n: 13, through: true }] },
+      reverse: { name: 'REVERSE ANGLE', acts: [{ k: 'scramble', n: 3 }, { k: 'hit', n: 14 }] },
+      final: { name: 'FINAL CUT', acts: [{ k: 'power', n: 2 }, { k: 'block', n: 20 }, { k: 'junk', n: 2 }] },
+      all: { name: 'CULLS EVERYTHING', acts: [{ k: 'cull', n: 5 }, { k: 'hit', n: 12 }] },
+      close: { name: 'CLOSE-UP', acts: [{ k: 'hit', n: 20 }, { k: 'stuck', n: 2 }] },
+      wide: { name: 'WIDE SHOT', acts: [{ k: 'hit', n: 7, times: 3 }] },
+    },
+    // Three takes: what it does in each goes round
+    next: (t, h, _d, last) => {
+      const round = (...m: string[]) => m[(m.indexOf(last ?? '') + 1) % m.length];
+      if (h <= 1 / 3) return ['all', 'close', 'wide', 'final'].includes(last ?? '') ? round('all', 'close', 'wide') : 'final';
+      if (h <= 2 / 3) return ['strike', 'track', 'zoom', 'reverse'].includes(last ?? '') ? round('track', 'zoom', 'reverse') : 'strike';
+      return (['take', 'frame', 'cull'] as const)[t % 3];
+    },
+  },
 } satisfies Record<string, EnemyDef>;
 export type EnemyId = keyof typeof DEFS;
 export const ENEMIES: Record<EnemyId, EnemyDef> = DEFS;

@@ -50,6 +50,12 @@ const P = {
     hard: [['eye', 'moth'], ['hollow', 'moth'], ['burrower', 'moth'], ['sentry', 'hollow'], ['eye', 'sentry'], ['burrower', 'hollow']],
     minis: ['index'], boss: 'ray', tune: 'climb', bossTune: 'boss_ray', dot: 'If it stares, stare back. That’s what I’d do.', down: 'RAY WENT OUT', after: 'It’s dark. It’s a lot better.',
   },
+  behind: {
+    name: 'BEHIND THE WORLD', line: 'It’s all sticks and backs of things. CULL’s in the middle of it.', act: 2, rows: 7, mini: 3, shop: 2, rest: 1,
+    easy: [['strider'], ['heavy'], ['rammer'], ['hatch'], ['thumper']],
+    hard: [['heavy', 'moon'], ['bulwark', 'thumper'], ['strider', 'moon'], ['rammer', 'hollow'], ['hatch', 'eye'], ['bulwark', 'strider']],
+    minis: ['cursor', 'zfight', 'tessellate'], boss: 'cull', tune: 'mission9', bossTune: 'finalboss', dot: 'It deletes whatever nobody’s looking at. So don’t leave anything lying about in your hand.', down: 'CULL WAS SEEN', after: 'Nobody had ever looked back at it before.',
+  },
 } satisfies Record<string, Place>;
 export type PlaceId = keyof typeof P;
 export const PLACES: Record<PlaceId, Place> = P;

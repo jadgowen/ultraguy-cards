@@ -95,6 +95,8 @@ const N = {
   edge: { name: 'BLUNTED', text: 'Beat EDGE, in MERIDIAN CITY.', ink: 25, done: (r) => beat(r, (b) => b.boss === 'edge') },
   face: { name: 'FACED DOWN', text: 'Beat FACE, at THE REEF.', ink: 25, done: (r) => beat(r, (b) => b.boss === 'face') },
   ray: { name: 'LIGHTS OUT', text: 'Beat RAY, at THE LIGHTHOUSE.', ink: 25, done: (r) => beat(r, (b) => b.boss === 'ray') },
+  cull: { name: 'THE LIGHT WENT OUT', text: 'Beat CULL, BEHIND THE WORLD.', ink: 60, done: won },
+  minis: { name: 'BIG GAME', text: 'Beat somebody big in every act of a run.', ink: 40, done: (r) => r.tally.minis >= 3 },
   clean: { name: 'NOT A SCRATCH', text: 'Win three fights in a run without losing any life in them.', ink: 10, done: (r) => r.tally.clean >= 3 },
   blow: { name: 'THAT’LL DO IT', text: 'Hit something for 40 in one go.', ink: 15, done: (r) => r.tally.blow >= 40 },
   flips: { name: 'PAGE TURNER', text: 'Turn over 12 cards in a turn.', ink: 15, done: (r) => r.tally.flips >= 12 },

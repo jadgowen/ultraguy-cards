@@ -34,8 +34,11 @@ blank, and a run is you deciding what goes on them.
    tricks on the two sides of your cards: GLANCING off fronts or backs, PINNING cards so they don't turn over, rubbing out
    backs for the fight, SPIKES, hits that go straight through a SHIELD, GLITCHES. Where's what: `src/game/places.ts`.
 
+5. **Act 3: BEHIND THE WORLD, and CULL.** Seven stops, seven new machines, one of three big ones (CURSOR, Z-FIGHT, TESSELLATE).
+   CULL goes in three takes, and deletes cards you leave in your hand (for the fight). Beating it is what winning is now, and what
+   opens a layer. For the bot: 4% with nothing bought, about 25% with half, 43% with all of it.
+
 ## Next, roughly in order
-5. **Events** on the map (the Creator's notes; the neighbours, each with something to swap).
-6. **Act 3** behind the world, and **CULL** at the end of it all, deleting whatever you leave unseen in your hand.
+6. **Events** on the map (the Creator's notes; the neighbours, each with something to swap).
 7. **Other heroes**: Rivet, Pip, each with their own starting deck, unlocked from the book.
-8. More cards, tools, lieutenants, and things to spend ink on.
+8. More cards, tools, lieutenants, and things to spend ink on (it runs out at about run 13).
