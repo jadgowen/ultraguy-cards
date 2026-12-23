@@ -9,11 +9,11 @@ const T = {
   foil: { name: 'FOIL SHIELD', art: 'guard', fx: [{ k: 'block', n: 12 }] },
   cross: { name: 'BIG RED X', art: 'cross', fx: [{ k: 'dmg', n: 16 }] },
   bolt: { name: 'LIGHTNING BOLT', art: 'zap', fx: [{ k: 'dmg', n: 8, all: true }] },
-  target: { name: 'BULLSEYE', art: 'bullseye', fx: [{ k: 'open', n: 3 }] },
+  target: { name: 'BULLSEYE', art: 'bullseye', fx: [{ k: 'dmg', n: 6 }, { k: 'open', n: 3 }] },
   smiley: { name: 'SMILEY', art: 'smiley', fx: [{ k: 'dazed', n: 1, all: true }] },
-  flames: { name: 'FLAMES', art: 'overdrive', fx: [{ k: 'power', n: 2 }] },
-  wayup: { name: 'THIS WAY UP', art: 'wayup', fx: [{ k: 'flipHand' }, { k: 'draw', n: 1 }] },
-  sheet: { name: 'A FRESH SHEET', art: 'page', fx: [{ k: 'draw', n: 3 }] },
+  flames: { name: 'FLAMES', art: 'overdrive', fx: [{ k: 'power', n: 3 }] },
+  wayup: { name: 'THIS WAY UP', art: 'wayup', fx: [{ k: 'flipHand' }, { k: 'draw', n: 2 }, { k: 'energy', n: 1 }] },
+  sheet: { name: 'A FRESH SHEET', art: 'page', fx: [{ k: 'draw', n: 3 }, { k: 'energy', n: 1 }] },
 } satisfies Record<string, { name: string; art: string; fx: Fx[] }>;
 export type StickerId = keyof typeof T;
 export const STICKERS: Record<StickerId, Side> = Object.fromEntries(Object.entries(T).map(([id, s]) => [id, { ...s, cost: 0, kind: 'skill' }])) as unknown as Record<StickerId, Side>;

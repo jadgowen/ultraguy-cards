@@ -110,5 +110,8 @@ blank, and a run is you deciding what goes on them.
     RIVET sells one. With them: STICKER ALBUM on the board, SOMEBODY'S ALBUM on the way, an odd rule, and a note. Everyone in your way has 8% more
     life to make up for it. The red number knows about A DEEP BREATH now.
 
+22. **EVERYBODY**, in THE BOOK: all 56 of them, in shadow till you've beaten them. Then tap one to read all it does. A note for the lot. And the stickers
+    weighed: BULLSEYE deals 6 as well, FLAMES gives 3 POWER, THIS WAY UP draws 2 and gives 1 energy, A FRESH SHEET gives 1 energy.
+
 ## Next, roughly in order
-22. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+23. Whatever playtesting turns up (`docs/playtest.md` has what to look for).

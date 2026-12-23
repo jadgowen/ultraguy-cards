@@ -10,7 +10,7 @@ import { PAGES } from './pages';
 import { type Beaten, type Run, nodeAt, seenOff, stops } from './run';
 import { EVENT_IDS, type EventId } from './events';
 import { ENEMIES, type EnemyId } from './enemies';
-import type { PlaceId } from './places';
+import { EVERYBODY, type PlaceId } from './places';
 
 export interface Past { hero: HeroId; layer: number; end: 'desk' | 'won' | 'lost' | 'quit'; place: PlaceId; stop: number; of: number; /** Who got you. */ foe?: EnemyId; day?: string; own?: true }
 export interface Career {
@@ -22,6 +22,8 @@ export interface Career {
   folk: FolkId[];
   plays: Partial<Record<CardId, number>>;
   notes: NoteId[];
+  /** Who you've beaten, and how often. */
+  foes: Partial<Record<EnemyId, number>>;
   /** Everything that's ever happened to you. */
   seen: EventId[];
   /** Who you're set to be; whose second decks you've drawn up; and who's set to use theirs. */
@@ -48,7 +50,7 @@ export interface Career {
   best: number;
 }
 export function newCareer(): Career {
-  return { version: 1, ink: 0, inkEver: 0, board: bareKit().board, folk: [], plays: {}, notes: [], seen: [], hero: 'ultraguy', seconds: [], second: [], open: 0, layer: 0, deepest: -1, days: {}, pages: 0, desk: -1, log: [], odd: [], runs: 0, wins: 0, best: 0 };
+  return { version: 1, ink: 0, inkEver: 0, board: bareKit().board, folk: [], plays: {}, notes: [], foes: {}, seen: [], hero: 'ultraguy', seconds: [], second: [], open: 0, layer: 0, deepest: -1, days: {}, pages: 0, desk: -1, log: [], odd: [], runs: 0, wins: 0, best: 0 };
 }
 /** Whoever was playing before there was a book hasn't been playing for nothing. */
 export function fromBefore(runs: number, wins: number, best: number): Career {
@@ -110,6 +112,7 @@ export interface NewStar { id: CardId; stars: number; ink: number }
 /** A fight's over: everything played in it, you know a little better. */
 export function learn(c: Career, f: Fight): NewStar[] {
   const out: NewStar[] = [];
+  for (const e of f.foes) if (e.hp <= 0) c.foes[e.id] = (c.foes[e.id] ?? 0) + 1;
   for (const id of Object.keys(f.plays) as CardId[]) {
     const was = starsOf(c, id);
     c.plays[id] = (c.plays[id] ?? 0) + f.plays[id]!;
@@ -159,6 +162,7 @@ const N = {
   folk: { name: 'FULL HOUSE', text: 'Bring everybody home.', ink: 30, done: (_r, c) => c.folk.length === FOLK_IDS.length },
   stars: { name: 'BY HEART', text: 'Ten cards with three stars.', ink: 30, done: (_r, c) => CARD_IDS.filter((id) => starsOf(c, id) === STARS.length).length >= 10 },
   events: { name: 'IT TAKES ALL SORTS', text: 'See everything that can happen on the way.', ink: 60, done: (_r, c) => c.seen.length === EVENT_IDS.length },
+  foes: { name: 'BEEN INTRODUCED', text: 'Beat everybody there is, at least once.', ink: 80, done: (_r, c) => EVERYBODY.every((e) => c.foes[e]) },
   pages: { name: 'ALL TWELVE', text: 'Find every page of the notebook. There’s one for every lieutenant you beat.', ink: 40, done: (_r, c) => c.pages >= PAGES.length },
   desk: { name: 'FRONT AND BACK', text: 'Finish THE LAST PAGE, on THE DESK.', ink: 150, done: desk },
   day: { name: 'ONE OF THOSE DAYS', text: 'Beat a lieutenant in a run of the day.', ink: 20, done: (r) => !!r.kit.day && beat(r) },
@@ -211,6 +215,6 @@ export function endRun(c: Career, r: Run): Receipt {
 /** How much of the book's finished, 0 to 1. It does get there. */
 export function finished(c: Career): number {
   const ranks = BOARD_IDS.reduce((n, b) => n + BOARD[b].costs.length, 0), has = BOARD_IDS.reduce((n, b) => n + c.board[b], 0);
-  const parts = [[has + c.seconds.length, ranks + HERO_IDS.length], [c.folk.length, FOLK_IDS.length], [c.notes.length, NOTE_IDS.length], [c.pages, PAGES.length], [c.deepest + 1, LAYERS.length + 1], [CARD_IDS.reduce((n, id) => n + starsOf(c, id), 0), CARD_IDS.length * STARS.length]];
+  const parts = [[has + c.seconds.length, ranks + HERO_IDS.length], [c.folk.length, FOLK_IDS.length], [c.notes.length, NOTE_IDS.length], [EVERYBODY.filter((e) => c.foes[e]).length, EVERYBODY.length], [c.pages, PAGES.length], [c.deepest + 1, LAYERS.length + 1], [CARD_IDS.reduce((n, id) => n + starsOf(c, id), 0), CARD_IDS.length * STARS.length]];
   return parts.reduce((n, [a, b]) => n + a / b, 0) / parts.length;
 }

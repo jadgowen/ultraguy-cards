@@ -1,4 +1,7 @@
 import { PAGES } from '../src/game/pages';
+import { EVERYBODY } from '../src/game/places';
+import { ENEMIES } from '../src/game/enemies';
+import { moveWords } from '../src/game/words';
 import { describe, expect, test } from 'vitest';
 import { CARDS, CARD_IDS, backOf, frontOf } from '../src/game/cards';
 import { met, secret, type Career, NOTE_IDS, affordable, bringHome, canBe, drawUp, endRun, finished, folkCost, fromBefore, kitOf, learn, newCareer, rankCost, swapDeck, upgrade } from '../src/game/career';
@@ -144,6 +147,7 @@ test('the book can be finished', () => {
   for (const b of BOARD_IDS) while (rankCost(c, b) !== null) { c.ink = 999; upgrade(c, b); }
   c.folk = [...FOLK_IDS]; c.notes = [...NOTE_IDS]; c.deepest = LAYERS.length; c.seconds = [...HERO_IDS]; c.pages = PAGES.length;
   for (const id of CARD_IDS) c.plays[id] = 60;
+  for (const e of EVERYBODY) c.foes[e] = 1;
   expect(finished(c)).toBe(1);
 });
 test('playing before there was a book counts for something', () => {
@@ -188,4 +192,12 @@ test('CULL isn’t mentioned till he’s turned up', () => {
   expect(secret(c, 'desk')).toBe(false);
   c.notes.push('desk');
   expect([met(c).length, secret(c, 'again')]).toEqual([4, false]);
+});
+test('everybody can be met, and has something to say for themselves', () => {
+  const c = newCareer();
+  for (let s = 0; s < 40; s++) botRun(s, { ...full(), roam: true, desk: true }, (f) => { learn(c, f); for (const e of f.foes) expect(EVERYBODY).toContain(e.id); });
+  expect(Object.keys(c.foes).length).toBeGreaterThan(30);
+  for (const id of EVERYBODY) for (const m of Object.values(ENEMIES[id].moves)) expect(moveWords(m)).not.toMatch(/undefined|NaN/);
+  expect(new Set(EVERYBODY).size).toBe(EVERYBODY.length);
+  expect(EVERYBODY.at(-1)).toBe('page');
 });

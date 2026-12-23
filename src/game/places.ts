@@ -1,6 +1,6 @@
 // Where a run goes: an act at a time, each somewhere with its own machines, somebody big part of the way, and a lieutenant at
 // the end. Pure data.
-import type { EnemyId } from './enemies';
+import { ENEMIES, type EnemyId } from './enemies';
 
 export interface Place {
   name: string;
@@ -92,3 +92,15 @@ export const PLACE_IDS = Object.keys(P) as PlaceId[];
 /** (Not counting THE DESK: you've won by then) */
 export const ACTS = PLACES.desk.act;
 export const placesIn = (act: number): PlaceId[] => PLACE_IDS.filter((p) => PLACES[p].act === act);
+
+/** Everybody you could run into, in about the order you'd do it: and whoever they call for, or come apart into. */
+export const EVERYBODY: readonly EnemyId[] = (() => {
+  const all = new Set<EnemyId>(), meet = (id: EnemyId): void => {
+    if (all.has(id)) return;
+    all.add(id);
+    for (const x of ENEMIES[id].leaves ?? []) meet(x as EnemyId);
+    for (const m of Object.values(ENEMIES[id].moves)) for (const a of m.acts) if (a.k === 'call') meet(a.id as EnemyId);
+  };
+  for (const p of Object.values(PLACES).sort((a, b) => a.act - b.act)) for (const id of [...p.easy.flat(), ...p.hard.flat(), ...p.minis, p.boss]) meet(id);
+  return [...all];
+})();

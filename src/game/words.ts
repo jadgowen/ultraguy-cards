@@ -1,7 +1,7 @@
 // What's printed on a card, and what a foe's about to do, written from what they really do. `**` round a number that isn't
 // what's on the card any more (`up` or `down`). Pure.
 import { type Fx, type Per, type Side } from './cards';
-import { ENEMIES, type EnemyId } from './enemies';
+import { ENEMIES, type EnemyId, type Move } from './enemies';
 import { type Fight, type Foe, baseDamage, baseShield, cardDamage, damage, moveOf, alive } from './fight';
 
 const times = (n?: number) => (n && n > 1 ? ` ${n} times` : '');
@@ -116,10 +116,12 @@ export function coming(f: Fight): number {
   }
   return cost;
 }
-export function intentWords(f: Fight, e: Foe): string {
-  const said = moveOf(e).acts.map((a) => {
+export const intentWords = (f: Fight, e: Foe): string => moveWords(moveOf(e), (n) => damage(n, e, f.you));
+/** What it comes to, whoever's doing it. */
+export function moveWords(m: Move, hits: (n: number) => number = (n) => n): string {
+  const said = m.acts.map((a) => {
     switch (a.k) {
-      case 'hit': return `hit you for ${damage(a.n, e, f.you)}${times(a.times)}${a.through ? ', straight through your SHIELD' : ''}`;
+      case 'hit': return `hit you for ${hits(a.n)}${times(a.times)}${a.through ? ', straight through your SHIELD' : ''}`;
       case 'block': return `gain ${a.n} SHIELD`;
       case 'power': return a.n < 0 ? `lose ${-a.n} POWER` : `gain ${a.n} POWER`;
       case 'mist': return `gain ${a.n} MIST`;
@@ -140,5 +142,5 @@ export function intentWords(f: Fight, e: Foe): string {
       case 'gone': return 'be gone';
     }
   });
-  return `${moveOf(e).name}: it'll ${said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said[0]}.`;
+  return `${m.name}: it'll ${said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said[0]}.`;
 }

@@ -6,10 +6,11 @@ import { deckOf, score } from '../game/daily';
 import type { Kit } from '../game/kit';
 import { TWISTS, TWIST_IDS, type TwistId } from '../game/twists';
 import { HEROES, type HeroId, SECOND_COST } from '../game/heroes';
-import { ENEMIES } from '../game/enemies';
+import { ENEMIES, type EnemyId } from '../game/enemies';
 import { BOARD, BOARD_IDS, FOLK, FOLK_IDS, type FolkId, LAYERS } from '../game/kit';
 import { PAGES } from '../game/pages';
-import { PLACES } from '../game/places';
+import { EVERYBODY, PLACES } from '../game/places';
+import { moveWords } from '../game/words';
 import { type Run, nodeAt, rowOf, seenOff } from '../game/run';
 import { TOOLS, TOOL_IDS } from '../game/tools';
 import { icon, portrait } from './art';
@@ -95,6 +96,14 @@ function move(): void {
     box.append(el('p', '', 'Your game’s kept in this browser and nowhere else. To carry on somewhere else (a phone, say): copy it here, send it to yourself, and paste it there.'), out, line, said, into);
   });
 }
+/** Somebody you've beaten, and everything they do. */
+function about(id: EnemyId, times: number): void {
+  const e = ENEMIES[id], says = Object.values(e.moves).map((m) => moveWords(m));
+  overlay(e.name, (box) => {
+    const always = [e.guard ? `${e.guard === 'front' ? 'FRONTS' : 'BACKS'} glance off it, to begin with.` : '', e.spikes ? `Always has SPIKES ${e.spikes}.` : '', e.leaves ? `Comes apart into ${e.leaves.map((l) => ENEMIES[l as EnemyId].name).join(' and ')}.` : ''].filter(Boolean);
+    box.append(standing(e.art), el('p', 'note', `${e.hp[0] === e.hp[1] ? e.hp[0] : `${e.hp[0]} to ${e.hp[1]}`} life, or a bit more. Beaten ${times === 1 ? 'once' : `${times} times`}.`), el('div', 'help', [...always, ...says].map((t) => `<p>${marked(t)}</p>`).join('')));
+  });
+}
 export function book(c: Career, leave: () => void): HTMLElement {
   const s = el('div', 'screen board'), done = finished(c);
   s.append(el('div', 'head', `<h2>THE BOOK</h2><p>${done >= 1 ? 'Finished. Every page, front and back.' : `${Math.floor(done * 100)}% finished.`}</p><div class="progress"><i style="width:${done * 100}%"></i></div><p class="note">${c.runs} ${c.runs === 1 ? 'run' : 'runs'}, ${c.wins} won.${Object.keys(c.days).length ? ` Runs of the day: ${Object.keys(c.days).length}.` : ''} Furthest: stop ${c.best}.${c.deepest > 0 ? ` Deepest win: layer ${c.deepest}.` : ''}</p>`));
@@ -102,6 +111,13 @@ export function book(c: Career, leave: () => void): HTMLElement {
   for (const n of NOTE_IDS) { if (secret(c, n)) { notes.append(el('div', 'note-page shut', '<b>?</b>')); continue; } const got = c.notes.includes(n); notes.append(el('div', `note-page${got ? ' got' : ''}`, `<b>${got ? '✓ ' : ''}${NOTES[n].name}</b><span>${NOTES[n].text}</span>${got ? '' : inkOf(NOTES[n].ink)}`)); }
   const sights = el('div', 'notes');
   for (const e of EVENT_IDS) { const got = c.seen.includes(e); sights.append(el('div', `note-page${got ? ' got' : ' shut'}`, `<b>${got ? EVENTS[e].name : '?'}</b>`)); }
+  const folk = el('div', 'shelf'), beaten = EVERYBODY.filter((e) => c.foes[e]);
+  for (const id of EVERYBODY) {
+    const n = c.foes[id], hidden = !n && (id === 'cull' || id === 'page'), b = button(`${hidden ? '<div class="what">?</div>' : portrait(ENEMIES[id].art)}<h4>${n ? ENEMIES[id].name : '?'}</h4>`, `folk met${n ? '' : ' unmet'}`, () => about(id, n!));
+    b.disabled = !n;
+    if (!n) b.setAttribute('aria-label', 'Somebody you haven’t beaten yet');
+    folk.append(b);
+  }
   const layers = el('div', 'notes');
   LAYERS.forEach((l, i) => layers.append(el('div', `note-page${c.deepest > i ? ' got' : c.open > i ? '' : ' shut'}`, `<b>${c.deepest > i ? '✓ ' : ''}LAYER ${i + 1}</b><span>${l}</span>`)));
   const cards = el('div', 'grid');
@@ -117,6 +133,7 @@ export function book(c: Career, leave: () => void): HTMLElement {
     section(`THE NOTEBOOK: ${c.pages} OF ${PAGES.length}`, `Somebody drew all this. You find a page of theirs with every lieutenant you beat.${c.pages >= PAGES.length ? ' That’s all of them: next time you beat CULL, look behind it.' : ''}`, pageList(0, c.pages, true)),
     section('LAYERS', 'Win on the deepest you’ve got, and the next one opens. Each adds to all the ones above it, and pays 15% more ink.', layers),
     section(`THINGS THAT HAVE HAPPENED: ${c.seen.length} OF ${EVENT_IDS.length}`, 'It’s marked with a ? on the way.', sights),
+    section(`EVERYBODY: ${beaten.length} OF ${EVERYBODY.length}`, 'Beat them once, and you can tap one to see all they do.', folk),
     section('CARDS', 'Play a card, either side up, and you get to know it. Three stars, and its front’s a little better for good.', cards));
   if (c.log.length) {
     const past = el('div', 'log');
