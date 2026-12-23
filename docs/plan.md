@@ -82,5 +82,8 @@ blank, and a run is you deciding what goes on them.
    of the day: it'd give the ending away.
    - THE LAST PAGE gets bored of BLANKS at turn 15, or you could've stood there handing it them for ever.
 
+   - Random play (30,000 steps, 43 endings, everybody, three sizes) turned up two faults, now fixed: a fight took keys before it was on
+     the screen, and every opening hand was dealt twice over itself.
+
 ## Next, roughly in order
 15. Whatever playtesting turns up.

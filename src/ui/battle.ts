@@ -60,7 +60,8 @@ export class Battle {
   private picked: number | null = null;
   private over: number | null = null;
   private aim = 0;
-  private busy = false;
+  /** Nothing to be touched: it's acting something out (or it's not been drawn yet) */
+  private busy = true;
   private gone = false;
   private drag: { uid: number; id: number; x: number; y: number; moved: boolean; was: boolean } | null = null;
   private readonly listeners = new AbortController();
@@ -87,7 +88,7 @@ export class Battle {
     const fresh = f.events.length > 0;
     if (fresh && kept.tips === 3) { kept.tips = 4; keep(); } // (they've won one, so they know)
     this.shown = fresh ? [] : f.hand.map((c) => c.uid);
-    requestAnimationFrame(() => { this.refresh(); this.showTip(); if (fresh) void this.act(); });
+    requestAnimationFrame(() => { if (this.gone) return; this.busy = false; this.refresh(fresh); this.showTip(); if (fresh) void this.act(); });
   }
   destroy(): void { this.gone = true; this.listeners.abort(); this.root.remove(); }
 
@@ -118,8 +119,8 @@ export class Battle {
     b.bar.classList.toggle('shielded', block > 0);
   }
 
-  /** Everything as it really is. */
-  private refresh(): void {
+  /** Everything as it really is. (But for the hand, if it's still to be dealt) */
+  private refresh(undealt = false): void {
     const f = this.f;
     for (const who of ['you', ...f.foes.map((_, i) => i)] as Who[]) {
       const x = who === 'you' ? f.you : f.foes[who], b = this.at(who);
@@ -153,7 +154,7 @@ export class Battle {
     this.end.disabled = this.busy || !!f.over || f.choosing > 0;
     this.end.classList.toggle('ready', !f.hand.some((c) => canPlay(f, c.uid)));
     this.root.classList.toggle('choosing', f.choosing > 0);
-    this.shown = f.hand.map((c) => c.uid);
+    this.shown = undealt ? [] : f.hand.map((c) => c.uid);
     this.syncHand();
   }
   private syncHand(turning?: Map<number, number>): void {
