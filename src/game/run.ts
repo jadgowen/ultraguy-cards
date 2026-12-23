@@ -1,6 +1,7 @@
 // A run: your deck, your life, the way there, and what you're in the middle of. All of it plain data (src/save.ts keeps
 // it as it is). Pure.
 import { BACK_IDS, type BackId, CARDS, CARD_IDS, type Card, type CardId, type Rarity, PERKS, backFrom, backHero, backRarity } from './cards';
+import { DARES, DARE_IDS } from './dares';
 import { type EventId, happen } from './events';
 import { HEROES } from './heroes';
 import { type Kit, bareKit, hard } from './kit';
@@ -26,7 +27,7 @@ export type Stage =
   | { k: 'where'; places: PlaceId[] }
   | { k: 'fight' }
   /** Null: had it, or left it. */
-  | { k: 'reward'; bolts: number; cards: CardId[] | null; backs: BackId[] | null; tools: ToolId[] | null; /** One you found: in your pocket already, unless it's `spare` (no room). */ sticker?: StickerId; spare?: true }
+  | { k: 'reward'; bolts: number; cards: CardId[] | null; backs: BackId[] | null; tools: ToolId[] | null; /** One you found: in your pocket already, unless it's `spare` (no room). */ sticker?: StickerId; spare?: true; /** What a dare paid. */ dared?: number }
   | { k: 'rest'; backs: BackId[] }
   /** What's still on the shelf, and whether he'll still rub one out for you. */
   | { k: 'shop'; tools: ToolId[]; cards: CardId[]; backs: BackId[]; rub: boolean; sticker?: StickerId | null }
@@ -52,7 +53,7 @@ export interface Run {
   /** Second winds left. */
   wind: number;
   /** For the book. */
-  tally: { fights: number; minis: number; backs: number; bought: number; clean: number; blow: number; flips: number; /** The most stickers in one fight. */ stuck: number; /** Who's been beaten, and how you were when it happened. */ bosses: Beaten[] };
+  tally: { fights: number; minis: number; backs: number; bought: number; clean: number; blow: number; flips: number; /** The most stickers in one fight. */ stuck: number; /** Dares done. */ dares?: number; /** Who's been beaten, and how you were when it happened. */ bosses: Beaten[] };
   uid: number;
   /** What's happened to you. */
   seen: EventId[];
@@ -155,6 +156,8 @@ export function ways(r: Run): number[] {
   return at ? at.to : r.map[0].map((_, i) => i);
 }
 
+/** How many fights come with a dare. */
+const DARED = 0.35;
 /** Off you go. */
 export function go(r: Run, i: number): boolean {
   if (r.stage.k !== 'map' || !ways(r).includes(i)) return false;
@@ -168,6 +171,8 @@ export function go(r: Run, i: number): boolean {
     r.fight = startFight(r.deck, r.hp, r.maxHp, n.foes, r.dice, r.tools, against(r.kit), r.kit.hero);
     r.fight.wind = r.wind;
     r.fight.stickers = [...r.stickers];
+    // (Not on the way out of the door)
+    if (n.stop === 'fight' && (r.before || rowOf(r) > 0) && roll(r.dice) < DARED) r.fight.dare = pick(r.dice, DARE_IDS);
     r.dice = r.fight.dice;
   }
   return true;
@@ -311,6 +316,8 @@ export function settle(r: Run): void {
     const bolts = Math.round((1 - hard(r.kit.layer).pay) * PAY[stop === 'miniboss' || stop === 'boss' ? stop : rowOf(r) < 2 && !r.before ? 'early' : 'fight']) - 2 + below(r.dice, 5) + (r.tools.includes('key') ? 8 : 0);
     r.bolts += bolts;
     r.stage = { bolts, tools: stop === 'boss' ? offerTools(r, 3 + r.kit.board.shelf) : stop === 'miniboss' ? offerTools(r, 2) : null, k: 'reward', cards: offerCards(r, from), backs: offerBacks(r, from) };
+    const dare = f.dare && DARES[f.dare];
+    if (dare && dare.how(f, true) === 'done') { r.bolts += dare.bolts; t.dares = (t.dares ?? 0) + 1; Object.assign(r.stage, { dared: dare.bolts }); }
     if (stop === 'miniboss' || (stop === 'fight' && (odd(r.kit, 'stuck') || roll(r.dice) < LEFT))) { const s = aSticker(r); Object.assign(r.stage, { sticker: s, ...(!gainSticker(r, s) && { spare: true }) }); }
   }
 }

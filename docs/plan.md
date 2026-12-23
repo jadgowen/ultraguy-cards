@@ -113,5 +113,8 @@ blank, and a run is you deciding what goes on them.
 22. **EVERYBODY**, in THE BOOK: all 56 of them, in shadow till you've beaten them. Then tap one to read all it does. A note for the lot. And the stickers
     weighed: BULLSEYE deals 6 as well, FLAMES gives 3 POWER, THIS WAY UP draws 2 and gives 1 energy, A FRESH SHEET gives 1 energy.
 
+23. **DARES.** A third of ordinary fights come with one ("Win in 3 turns", "Don't play a BLANK"), for 15 to 25 bolts. Nothing happens if you
+    don't. Six of them, and a note for doing three in a run.
+
 ## Next, roughly in order
-23. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+24. Whatever playtesting turns up (`docs/playtest.md` has what to look for).

@@ -28,6 +28,7 @@ scripts/ship.sh "What changed, in a line"   # check, commit, push, deploy, and w
   - `heroes.ts`: who you can be, and what's different about them.
   - `events.ts`: things that happen on the way, and what each choice does.
   - `fight.ts`: a fight, a turn at a time. Reports what happened as `events`.
+  - `dares.ts`: what some fights dare you to do.
   - `stickers.ts`: the stickers, which work once.
   - `tools.ts`: the tools (relics): who they came off, and what they say they do. What they really do is in `fight.ts`.
   - `run.ts`: the map, rewards, bolts, RIVET'S and his prices, DOT'S, and what stage a run's at.

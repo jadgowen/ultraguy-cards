@@ -67,6 +67,7 @@ export function help(): void {
       <p>Tap a card, then who it's for; or tap it again; or drag it there. The strip along the bottom of a card says what's on its other side.</p>
       <p>Fights pay in bolts. RIVET takes bolts for cards, backs, and <b>tools</b>: rules that last the whole run. Your tools are along the top: tap them to see what they do.</p>
       <p><b>Stickers</b> work once. You find them after fights, and can carry three. In a fight, tap one to see what it does, and again to peel it off. It costs no energy.</p>
+      <p>Some fights come with a <b>dare</b>. Do it, and win, and it pays. Nothing happens if you don't.</p>
       <p>One place after another, each with a lieutenant at the end of it. Lose, and it's back to the start with a clean deck.</p>
       <p><b>Some of them play tricks on your cards.</b> FRONTS GLANCE OFF means a card's front only does half; so turn it over. PINNED cards don't turn over when they're played. Tap anybody to see what they're up to.</p>
       <p><b>But not from nothing.</b> Every run earns INK, won or lost. Spend it at the DRAWING BOARD on things that last: upgrades, and neighbours who bring new cards with them. THE BOOK has everything there is to do.</p>
@@ -239,7 +240,7 @@ const offer = (cards: HTMLElement[], tap: (i: number) => void): HTMLElement => {
 export function reward(r: Run, changed: () => void, learnt = ''): HTMLElement {
   const s = el('div', 'screen reward'), st = r.stage;
   if (st.k !== 'reward') return s;
-  s.append(el('div', 'head', `<h2>${nodeAt(r)!.stop === 'boss' ? PLACES[r.place].down : nodeAt(r)!.stop === 'miniboss' ? `${ENEMIES[nodeAt(r)!.foes[0]].name}’S HAD IT` : 'THAT’S THEM'}</h2><p>${nodeAt(r)!.stop === 'boss' ? `${PLACES[r.place].after} ` : st.tools ? 'It had a couple of things on it. ' : ''}${st.cards || st.backs ? 'Take a card, and draw a back.' : 'On you go.'}</p><p class="paid">${bolts(st.bolts)} picked up</p>${learnt}`));
+  s.append(el('div', 'head', `<h2>${nodeAt(r)!.stop === 'boss' ? PLACES[r.place].down : nodeAt(r)!.stop === 'miniboss' ? `${ENEMIES[nodeAt(r)!.foes[0]].name}’S HAD IT` : 'THAT’S THEM'}</h2><p>${nodeAt(r)!.stop === 'boss' ? `${PLACES[r.place].after} ` : st.tools ? 'It had a couple of things on it. ' : ''}${st.cards || st.backs ? 'Take a card, and draw a back.' : 'On you go.'}</p><p class="paid">${bolts(st.bolts)} picked up${st.dared ? `, and ${bolts(st.dared)} for the dare` : ''}</p>${learnt}`));
   const two = el('div', 'halves');
   const half = (name: string, note: string, inside: HTMLElement | null, meaning: string) => {
     const h = el('section', inside ? '' : 'had', `<h3>${name}</h3><p>${note}</p>`);

@@ -5,6 +5,7 @@ import { type Held, PERKS, type Perk, aimed, facing, otherSide } from '../game/c
 import { ENEMIES } from '../game/enemies';
 import { type Fight, type FightEvent, type Who, alive, canPeel, canPlay, choose, endTurn, peel, play } from '../game/fight';
 import { STICKERS } from '../game/stickers';
+import { DARES } from '../game/dares';
 import { TOOLS } from '../game/tools';
 import { GLOSSARY, coming, describe, intentWords, intents } from '../game/words';
 import { keep, kept } from '../save';
@@ -54,6 +55,7 @@ export class Battle {
   private readonly tip = el('div', 'tip');
   private readonly energy = el('div', 'energy');
   private readonly stuck = el('div', 'stuck');
+  private readonly dare = el('div', 'dare');
   /** The sticker you've got hold of. */
   private held: number | null = null;
   private readonly drawPile: HTMLButtonElement;
@@ -80,6 +82,7 @@ export class Battle {
     this.discardPile = button('', 'pile', () => hooks.pile('DISCARDED', f.discard));
     this.end = button('END TURN', 'end', () => void this.endTurn());
     bar.append(this.energy, this.drawPile, this.discardPile, this.stuck, this.end);
+    if (f.dare) this.root.append(this.dare);
     this.root.append(el('div', 'city'), arena, this.tip, bar, this.hand, this.bubble);
     this.root.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('.arena, .city') && !e.target.closest('.foe')) { this.held = null; this.pick(null); } });
     const on = { signal: this.listeners.signal };
@@ -157,6 +160,7 @@ export class Battle {
     this.discardPile.innerHTML = `<b>${f.discard.length}</b> DISCARDED`;
     this.end.disabled = this.busy || !!f.over || f.choosing > 0;
     this.end.classList.toggle('ready', !f.hand.some((c) => canPlay(f, c.uid)));
+    this.dared();
     this.stickers();
     this.root.classList.toggle('choosing', f.choosing > 0);
     this.shown = undealt ? [] : f.hand.map((c) => c.uid);
@@ -191,6 +195,14 @@ export class Battle {
     setTimeout(() => e.remove(), 350);
   }
 
+  private dared(): void {
+    const f = this.f, d = f.dare && DARES[f.dare];
+    if (!d) return;
+    const how = d.how(f, f.over === 'won'), was = this.dare.dataset.how, at = how === 'open' && 'at' in d ? d.at?.(f) : '';
+    this.dare.innerHTML = `<b>${how === 'done' ? '✓ DARE DONE' : how === 'failed' ? '✗ DARE' : 'DARE'}</b> <span>${marked(d.text)}</span> <small>${icon('bolt')}${d.bolts}${at ? `, ${at}` : ''}</small>`;
+    this.dare.dataset.how = how;
+    if (was === 'open' && how === 'done') { sfx('checkpoint', 0.7); this.dare.animate([{ scale: '1' }, { scale: '1.15' }, { scale: '1' }], { duration: 350 }); }
+  }
   private stickers(): void {
     const f = this.f, s = this.held === null ? null : STICKERS[f.stickers[this.held]];
     this.stuck.replaceChildren(...f.stickers.map((id, i) => {

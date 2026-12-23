@@ -2,6 +2,7 @@
 // happens is reported as `events`, in order, for the screen to act out (src/ui/battle.ts). Pure.
 import { CARDS, type Card, type CardId, type Fx, type Held, PERKS, type Per, type Perk, aimed, facing } from './cards';
 import { ENEMIES, type EnemyId, type Move } from './enemies';
+import type { DareId } from './dares';
 import { HEROES, type HeroId } from './heroes';
 import { type Dice, below, pick, shuffled } from './rng';
 import { STICKERS, type StickerId } from './stickers';
@@ -82,6 +83,10 @@ export interface Fight {
   blow: number;
   /** Life lost. */
   lost: number;
+  /** What you've been dared to do; and what some of those go by: BLANKS played, and the most cards in a turn. */
+  dare?: DareId;
+  blanks?: number;
+  many?: number;
   /** You've to turn over this many of your hand before anything else. */
   choosing: number;
   /** (Or to DELETE them) */
@@ -289,6 +294,8 @@ export function play(f: Fight, uid: number, at?: number): boolean {
   if (side.kind === 'skill' && ++f.tally.skills % 3 === 0 && !f.over && using(f, 'tile')) hurt(f, pick(f.dice, alive(f)), 10);
   if (side.kind === 'blank' && !f.tally.blanks++ && !f.over && using(f, 'snips')) drawCards(f, 2);
   if (side.kind === 'blank' && c.id !== 'glitch' && f.perks.sketch && !f.over) hurt(f, pick(f.dice, alive(f)), f.perks.sketch);
+  if (side.kind === 'blank') f.blanks = (f.blanks ?? 0) + 1;
+  f.many = Math.max(f.many ?? 0, f.tally.played + 1);
   if (c.pin) delete c.pin; else turnOver(f, c);
   // (The double jump)
   if (++f.tally.played === 1 && !side.erase && !f.over && f.hand.length < HAND_MOST && using(f, 'boots')) { f.hand.push(c); f.events.push({ t: 'draw', uid: c.uid }); }
