@@ -24,6 +24,7 @@ scripts/ship.sh "What changed, in a line"   # check, commit, push, deploy, and w
   - `places.ts`: where a run goes, act by act: who's there, who's in charge of it, what plays.
   - `daily.ts`, `twists.ts`: the run of the day, and its odd rules.
   - `pages.ts`: the Creator's notebook.
+  - `carry.ts`: a whole game as a line of text, to move it.
   - `heroes.ts`: who you can be, and what's different about them.
   - `events.ts`: things that happen on the way, and what each choice does.
   - `fight.ts`: a fight, a turn at a time. Reports what happened as `events`.

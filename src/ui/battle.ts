@@ -5,14 +5,15 @@ import { type Held, PERKS, type Perk, aimed, facing, otherSide } from '../game/c
 import { ENEMIES } from '../game/enemies';
 import { type Fight, type FightEvent, type Who, alive, canPlay, choose, endTurn, play } from '../game/fight';
 import { TOOLS } from '../game/tools';
-import { GLOSSARY, describe, intentWords, intents } from '../game/words';
+import { GLOSSARY, coming, describe, intentWords, intents } from '../game/words';
 import { keep, kept } from '../save';
 import { HEROES } from '../game/heroes';
 import { art, icon, portrait } from './art';
 import { type CardEl, cardEl, marked, meanings, paint } from './cardView';
-import { button, el, wait } from './dom';
+import { button, el, wait as pause } from './dom';
 import { lastStand, sfx } from './sound';
 
+const wait = (ms: number): Promise<void> => pause(kept.quick ? ms * 0.45 : ms);
 const TIPS = [
   'Tap a card, then who it’s for. (Or drag it there.)',
   'It turned over! Its back’s BLANK: that’s the side you’ll draw next time.',
@@ -20,7 +21,7 @@ const TIPS = [
   'Win, and you get to draw something on one of those backs.',
 ];
 
-interface Body { root: HTMLElement; sprite: HTMLElement; bar: HTMLElement; life: HTMLElement; shield: HTMLElement; marks: HTMLElement; intent?: HTMLElement }
+interface Body { root: HTMLElement; sprite: HTMLElement; bar: HTMLElement; life: HTMLElement; shield: HTMLElement; marks: HTMLElement; intent?: HTMLElement; coming: HTMLElement }
 export interface Hooks { changed(): void; done(): void; pile(title: string, cards: readonly Held[]): void }
 
 /** What lasts all fight: what it's called, what the badge says, and what that means. */
@@ -99,12 +100,12 @@ export class Battle {
   private body(cls: string, name: string, art: string, big: boolean): Body {
     const root = el('div', `body ${cls}${big ? ' big' : ''}`);
     const intent = cls === 'foe' ? el('div', 'intent') : undefined;
-    const sprite = el('div', 'sprite', portrait(art)), under = el('div', 'under'), bar = el('div', 'bar'), life = el('span', 'life'), shield = el('div', 'shield'), marks = el('div', 'marks');
+    const sprite = el('div', 'sprite', portrait(art)), under = el('div', 'under'), bar = el('div', 'bar'), life = el('span', 'life'), shield = el('div', 'shield'), marks = el('div', 'marks'), coming = el('div', 'coming');
     bar.append(el('i'), life);
-    under.append(shield, bar);
+    under.append(shield, bar, coming);
     if (intent) root.append(intent);
     root.append(sprite, el('div', 'who', name), under, marks);
-    return { root, sprite, bar, life, shield, marks, intent };
+    return { root, sprite, bar, life, shield, marks, intent, coming };
   }
   private at(who: Who): Body { return who === 'you' ? this.you : this.foes[who]; }
   private setLife(who: Who, hp: number, block: number): void {
@@ -138,6 +139,10 @@ export class Battle {
       b.root.classList.toggle('dead', x.hp <= 0);
       if (b.intent && who !== 'you') b.intent.innerHTML = x.hp > 0 && !f.over ? intents(f, f.foes[who]).map((i) => `<span class="n-${i.icon}">${icon(i.icon)}${i.label}</span>`).join('') : '';
     }
+    const hit = f.over ? 0 : coming(f);
+    this.you.coming.textContent = hit ? `−${hit}` : '';
+    this.you.coming.title = 'What you’d lose if you ended your turn now';
+    this.you.coming.classList.toggle('dire', hit >= f.you.hp);
     this.energy.innerHTML = `<b>${f.energy}</b>`;
     this.energy.classList.toggle('none', f.energy === 0);
     this.drawPile.innerHTML = `<b>${f.draw.length}</b> TO DRAW`;
@@ -381,6 +386,7 @@ export class Battle {
     const events = this.f.events.splice(0);
     this.busy = true;
     this.end.disabled = true;
+    this.you.coming.textContent = '';
     this.say('');
     const turning = new Map<number, number>();
     for (const e of events) if (e.t === 'flip') turning.set(e.uid, (turning.get(e.uid) ?? 0) + 1);

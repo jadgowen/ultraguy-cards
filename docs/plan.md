@@ -72,5 +72,9 @@ blank, and a run is you deciding what goes on them.
    - Lifted, after measuring what every card's worth to the bot: THE WALKER, BIG SWING, COMBO, PLUM, SPARE CELL. CULL's 420 life now.
    - `tests/saves.json`: runs saved by every version there's been. Add two whenever VERSION goes up.
 
+13. **Comforts.** A red number by your life: what it'd cost to end your turn now (`coming` in words.ts, tested against what really
+   happens). FIGHTS: QUICK, in the menu. The last dozen runs, in the book. And MOVE YOUR GAME, at the bottom of the book: the lot, as a
+   line of text, to paste into another browser (`src/game/carry.ts`).
+
 ## Next, roughly in order
-13. Whatever playtesting turns up.
+14. CULL, to play as, for whoever finishes the last page.

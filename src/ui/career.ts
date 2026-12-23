@@ -17,6 +17,7 @@ import { marked, meanings, sideEl } from './cardView';
 import { button, el } from './dom';
 import { overlay, showCards, standing, stopName, toolEl } from './screens';
 import { sfx } from './sound';
+import { carryIn, carryOut } from '../save';
 
 export const inkOf = (n: number): string => `<span class="bolts ink">${icon('ink')}${n}</span>`;
 export const starry = (n: number): string => `<span class="stars" aria-label="${n} of ${STARS.length} stars">${'★'.repeat(n)}<i>${'★'.repeat(STARS.length - n)}</i></span>`;
@@ -81,6 +82,19 @@ function pageList(from: number, to: number, rest = false): HTMLElement {
   PAGES.forEach((p, i) => { if (i >= from && i < to) d.append(el('div', 'leaf', `<b>${i + 1}. ${p.name}</b><p>${p.text}</p>`)); else if (rest && i >= to) d.append(el('div', 'leaf torn', `<b>${i + 1}.</b>`)); });
   return d;
 }
+/** Out of this browser, or into it. */
+function move(): void {
+  overlay('MOVE YOUR GAME', (box) => {
+    const out = button('COPY THIS GAME', 'main', () => { void navigator.clipboard.writeText(carryOut()).then(() => { out.textContent = 'COPIED'; sfx('checkpoint', 0.5); }, () => { line.value = carryOut(); line.select(); out.textContent = 'COULDN’T: COPY IT FROM THE BOX'; }); });
+    const line = el('textarea'), said = el('p', 'note', 'That’d go in place of the game that’s here now, for good.');
+    line.rows = 3; line.placeholder = 'Paste it here'; line.spellcheck = false; line.setAttribute('aria-label', 'A game copied from somewhere else');
+    const into = button('BRING THIS ONE IN', 'plain', () => {
+      if (!into.dataset.sure) { into.dataset.sure = '1'; into.textContent = 'IN PLACE OF THIS ONE? TAP AGAIN'; return; }
+      if (carryIn(line.value)) location.reload(); else { delete into.dataset.sure; into.textContent = 'BRING THIS ONE IN'; said.textContent = 'That’s not a game, or it’s not all of one.'; }
+    });
+    box.append(el('p', '', 'Your game’s kept in this browser and nowhere else. To carry on somewhere else (a phone, say): copy it here, send it to yourself, and paste it there.'), out, line, said, into);
+  });
+}
 export function book(c: Career, leave: () => void): HTMLElement {
   const s = el('div', 'screen board'), done = finished(c);
   s.append(el('div', 'head', `<h2>THE BOOK</h2><p>${done >= 1 ? 'Finished. Every page, front and back.' : `${Math.floor(done * 100)}% finished.`}</p><div class="progress"><i style="width:${done * 100}%"></i></div><p class="note">${c.runs} ${c.runs === 1 ? 'run' : 'runs'}, ${c.wins} won.${Object.keys(c.days).length ? ` Runs of the day: ${Object.keys(c.days).length}.` : ''} Furthest: stop ${c.best}.${c.deepest > 0 ? ` Deepest win: layer ${c.deepest}.` : ''}</p>`));
@@ -101,7 +115,13 @@ export function book(c: Career, leave: () => void): HTMLElement {
     section(`THE NOTEBOOK: ${c.pages} OF ${PAGES.length}`, `Somebody drew all this. You find a page of theirs with every lieutenant you beat.${c.pages >= PAGES.length ? ' That’s all of them: next time you beat CULL, look behind it.' : ''}`, pageList(0, c.pages, true)),
     section('LAYERS', 'Win on the deepest you’ve got, and the next one opens. Each adds to all the ones above it, and pays 15% more ink.', layers),
     section(`THINGS THAT HAVE HAPPENED: ${c.seen.length} OF ${EVENT_IDS.length}`, 'It’s marked with a ? on the way.', sights),
-    section('CARDS', 'Play a card, either side up, and you get to know it. Three stars, and its front’s a little better for good.', cards), button('DONE', 'main', leave));
+    section('CARDS', 'Play a card, either side up, and you get to know it. Three stars, and its front’s a little better for good.', cards));
+  if (c.log.length) {
+    const past = el('div', 'log');
+    for (const p of c.log) past.append(el('div', `past ${p.end}`, `<span class="disc">${portrait(p.hero)}</span><span><b>${p.end === 'desk' ? 'Finished the last page' : p.end === 'won' ? 'Beat CULL' : p.end === 'quit' ? 'Put it down' : p.foe ? `${ENEMIES[p.foe].name} got you` : 'Lost'}</b><br>${PLACES[p.place].name}, stop ${p.stop} of ${p.of}. ${p.day ? 'A run of the day.' : p.layer ? `Layer ${p.layer}.` : 'The top layer.'}</span>`));
+    s.append(section('THE LAST FEW RUNS', 'Newest first.', past));
+  }
+  s.append(button('MOVE YOUR GAME', 'plain', move), button('DONE', 'main', leave));
   return s;
 }
 

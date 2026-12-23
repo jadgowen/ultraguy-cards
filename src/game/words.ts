@@ -2,7 +2,7 @@
 // what's on the card any more (`up` or `down`). Pure.
 import { type Fx, type Per, type Side } from './cards';
 import { ENEMIES, type EnemyId } from './enemies';
-import { type Fight, type Foe, baseDamage, baseShield, cardDamage, damage, moveOf } from './fight';
+import { type Fight, type Foe, baseDamage, baseShield, cardDamage, damage, moveOf, alive } from './fight';
 
 const times = (n?: number) => (n && n > 1 ? ` ${n} times` : '');
 const cards = (n: number) => (n === 1 ? 'a card' : `${n} cards`);
@@ -88,6 +88,26 @@ export function intents(f: Fight, e: Foe): Intent[] {
       case 'gone': return [];
     }
   });
+}
+/** What all that'd cost you, if you ended your turn now: SHIELD, POWER and the rest of it counted. (TURRETS might get somebody first) */
+export function coming(f: Fight): number {
+  let shield = f.you.block, cost = 0, dodge = f.tools.includes('clip') && !f.tally.dashed;
+  const you = { ...f.you }, foes = alive(f).map((i) => ({ ...f.foes[i] }));
+  for (const e of foes) {
+    for (const a of moveOf(e).acts) {
+      if (a.k === 'power') e.power += a.n;
+      else if (a.k === 'rally') for (const x of foes) x.power += a.n;
+      else if (a.k === 'open') you.open += a.n;
+      else if (a.k === 'hit') for (let k = 0; k < (a.times ?? 1); k++) {
+        const n = damage(a.n, e, you);
+        if (dodge && n > (a.through ? 0 : shield)) { dodge = false; continue; }
+        const off = a.through ? 0 : Math.min(shield, n);
+        shield -= off;
+        cost += n - off;
+      }
+    }
+  }
+  return cost;
 }
 export function intentWords(f: Fight, e: Foe): string {
   const said = moveOf(e).acts.map((a) => {

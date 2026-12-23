@@ -77,6 +77,11 @@ button small { display: block; font: 700 13px/1.25 ui-rounded, system-ui, sans-s
 .rear .foot { color: #6e6c78; }
 .r-uncommon { box-shadow: inset 0 0 0 0.2em #bfe9ff; } .r-rare { box-shadow: inset 0 0 0 0.22em var(--gold); }
 
+/* What's coming, past runs, and moving house */
+.coming { position: absolute; left: calc(100% + 5px); top: 50%; translate: 0 -50%; font: 900 15px/1 'Arial Black', system-ui, sans-serif; color: #ff9a8a; text-shadow: 0 2px 0 var(--ink); white-space: nowrap; } .coming.dire { color: #fff; background: #d8232f; border-radius: 6px; padding: 3px 5px; animation: dire 0.7s ease-in-out infinite alternate; } @keyframes dire { to { scale: 1.15; } }
+.log { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .past { display: flex; align-items: center; gap: 10px; width: min(330px, 100%); padding: 7px 10px; text-align: left; font-size: 13px; line-height: 1.3; background: #232c62; border-radius: 12px; } .past .disc { flex: none; width: 44px; } .past.won, .past.desk { background: #5a4712; } .past.desk .disc { border-color: var(--gold); }
+.inside textarea { width: min(420px, 100%); padding: 8px; font: 13px/1.3 ui-monospace, monospace; color: var(--ink); background: #f6efdc; border: 3px solid var(--ink); border-radius: 10px; resize: none; }
+
 /* THE LAST PAGE, and the notebook it's out of */
 .portrait.drawn { background: none; position: relative; } .portrait.drawn > svg { width: 100%; height: 100%; overflow: visible; }
 .traced { position: absolute; left: 27%; right: 24%; top: 37%; bottom: 27%; display: grid; place-items: center; rotate: 2deg; } .traced .drawing { width: 100%; height: 100%; } .traced .portrait { height: 100%; width: auto; filter: grayscale(1) contrast(0.8) opacity(0.75); }

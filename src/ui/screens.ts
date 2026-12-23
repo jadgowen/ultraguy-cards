@@ -7,7 +7,7 @@ import { type Node, type Run, canDraw, drawBack, eat, go, goHome, moveOn, nodeAt
 import { ACTS, PLACES } from '../game/places';
 import { GLOSSARY } from '../game/words';
 import { TOOLS, type ToolId } from '../game/tools';
-import { kept } from '../save';
+import { keep, kept } from '../save';
 import { icon, portrait } from './art';
 import { cardEl, marked, meanings, sideEl } from './cardView';
 import { button, el } from './dom';
@@ -62,12 +62,13 @@ export function help(): void {
     box.append(el('div', 'help', `
       <p><b>Every card has two sides.</b> Play it, and it turns over: next time you draw it, you get the other side.</p>
       <p><b>The backs start out BLANK</b>, and a blank hardly does anything. Win fights, and draw something better on them.</p>
-      <p>You've 3 energy a turn. A card's cost is in its corner. What they're about to do is over their heads: tap one to read it.</p>
+      <p>You've 3 energy a turn. A card's cost is in its corner. What they're about to do is over their heads: tap one to read it. The red number by your life is what it'd cost you to end your turn as things stand.</p>
       <p>Tap a card, then who it's for; or tap it again; or drag it there. The strip along the bottom of a card says what's on its other side.</p>
       <p>Fights pay in bolts. RIVET takes bolts for cards, backs, and <b>tools</b>: rules that last the whole run. Your tools are along the top: tap them to see what they do.</p>
       <p>One place after another, each with a lieutenant at the end of it. Lose, and it's back to the start with a clean deck.</p>
       <p><b>Some of them play tricks on your cards.</b> FRONTS GLANCE OFF means a card's front only does half; so turn it over. PINNED cards don't turn over when they're played. Tap anybody to see what they're up to.</p>
       <p><b>But not from nothing.</b> Every run earns INK, won or lost. Spend it at the DRAWING BOARD on things that last: upgrades, and neighbours who bring new cards with them. THE BOOK has everything there is to do.</p>
+      <p>Two saves? THE BOOK, right at the bottom, can move your game from one browser to another.</p>
       <p class="keys">On a keyboard: 1 to 0 pick a card, Enter plays it, left and right choose who at, E ends your turn.</p>`), el('div', 'meanings', meanings(...Object.values(CARDS).map((c) => c.front), backOf({ uid: 0, id: 'shot', back: null }))));
   });
 }
@@ -82,7 +83,8 @@ export function menu(leave: () => void, abandon: (() => void) | null): void {
   overlay('PAUSED', (box, shut) => {
     const list = el('div', 'list');
     sounds(list);
-    list.append(button('HOW TO PLAY', 'plain', () => { shut(); help(); }), button('SAVE AND LEAVE', 'plain', () => { shut(); leave(); }));
+    const quick = button(`FIGHTS: ${kept.quick ? 'QUICK' : 'NORMAL SPEED'}`, 'plain', () => { kept.quick = !kept.quick; keep(); quick.textContent = `FIGHTS: ${kept.quick ? 'QUICK' : 'NORMAL SPEED'}`; });
+    list.append(quick, button('HOW TO PLAY', 'plain', () => { shut(); help(); }), button('SAVE AND LEAVE', 'plain', () => { shut(); leave(); }));
     if (abandon) {
       const b = button('GIVE UP THIS RUN', 'plain bad', () => { if (b.dataset.sure) { shut(); abandon(); } else { b.dataset.sure = '1'; b.textContent = 'SURE? TAP AGAIN'; } });
       list.append(b);
