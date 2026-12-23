@@ -6,7 +6,7 @@ engine; built in rounds, like the others.
 **Every card has two sides.** Play one and it turns over: next time you draw it, you get its back. The backs start out
 BLANK, and you win something to draw on one after every fight.
 
-Live at https://jadgowen.github.io/ultraguy-cards/.
+Live at https://cards.ultraguy.net/.
 
 ```bash
 npm install
