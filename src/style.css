@@ -100,7 +100,7 @@ button small { display: block; font: 700 13px/1.25 ui-rounded, system-ui, sans-s
 .intent { min-height: 32px; display: flex; gap: 5px; margin-bottom: 2px; }
 .intent span { background: #0a0e20d0; border-radius: 9px; padding: 3px 8px; font-size: 17px; white-space: nowrap; } .intent .n-hit { color: #ffb3a8; }
 .target .sprite { filter: drop-shadow(0 0 7px var(--glow)); } .aimed .under { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 9px; }
-.pop { position: absolute; top: 28%; z-index: 20; font: 900 24px/1 'Arial Black', system-ui, sans-serif; white-space: nowrap; pointer-events: none; text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); animation: pop 0.9s ease-out forwards; }
+.pop { --dx: 0px; position: absolute; top: 28%; z-index: 20; font: 900 24px/1 'Arial Black', system-ui, sans-serif; white-space: nowrap; pointer-events: none; text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); animation: pop 0.9s ease-out forwards; }
 .p-hit { font-size: 36px; color: #ff6a55; } .p-block { color: #8cc4ff; } .p-heal { color: #7df0a0; } .p-power { color: var(--gold); font-size: 18px; } .p-open, .p-dazed { color: #e0a8ff; font-size: 18px; } .p-name { font-size: 16px; top: 8%; }
 @keyframes pop { 0% { transform: translate(var(--dx), 10px) scale(0.5); } 20% { transform: translate(var(--dx), -10px) scale(1.15); } 70% { opacity: 1; } 100% { transform: translate(var(--dx), -56px); opacity: 0; } }
 .controls { display: flex; align-items: center; gap: 10px; padding: 4px 14px 8px; }
@@ -198,6 +198,7 @@ button small { display: block; font: 700 13px/1.25 ui-rounded, system-ui, sans-s
 @media (max-aspect-ratio: 1/1) {
   .battle { --lunge: 0 44px; }
   .arena { flex-direction: column-reverse; align-items: stretch; justify-content: space-between; padding: 4px 12px 0; }
+  .body.you .pop:not(.p-hit, .p-block) { left: 0; font-size: 18px; }
   .foes { justify-content: center; } .body { --s: min(27cqh, 27cqw); } .body.big { --s: min(28cqh, 58cqw); } .body.you { --s: min(22cqh, 34cqw); align-self: flex-start; }
   .tip { font-size: 13px; padding: 4px 10px; } .pile { padding: 4px 7px; font-size: 11px; }
   .controls { padding-inline: 10px; gap: 7px; } .end { padding-inline: 13px; }

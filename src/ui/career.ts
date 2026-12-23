@@ -1,8 +1,8 @@
 // Between runs: the Drawing Board (what ink buys), the Book (what you've done, and what there is to do), and how a run ended.
 import { BACKS, BACK_IDS, CARDS, CARD_IDS, type CardId, backFrom, frontOf } from '../game/cards';
-import { type Career, NOTES, NOTE_IDS, type NewStar, type Receipt, STARS, affordable, bringHome, canBe, finished, folkCost, known, rankCost, starsOf, upgrade } from '../game/career';
+import { type Career, NOTES, NOTE_IDS, type NewStar, type Receipt, STARS, affordable, bringHome, canBe, drawUp, heroOf, swapDeck, finished, folkCost, known, rankCost, starsOf, upgrade } from '../game/career';
 import { EVENTS, EVENT_IDS } from '../game/events';
-import { HEROES, HERO_IDS } from '../game/heroes';
+import { HEROES, HERO_IDS, type HeroId, SECOND_COST } from '../game/heroes';
 import { ENEMIES } from '../game/enemies';
 import { BOARD, BOARD_IDS, FOLK, FOLK_IDS, type FolkId, LAYERS } from '../game/kit';
 import { PLACES } from '../game/places';
@@ -35,9 +35,25 @@ export function board(c: Career, changed: () => void, leave: () => void): HTMLEl
     const here = c.folk.includes(f);
     folk.append(button(`${portrait(f)}<h4>${FOLK[f].name}</h4>${here ? '<p class="full">Home</p>' : `<span class="price">${inkOf(cost!)}</span>`}`, `ware folk${here ? ' whole' : ''}`, () => visit(c, f, changed)));
   }
+  const decks = el('div', 'shelf');
+  for (const h of HERO_IDS) { const got = c.seconds.includes(h); decks.append(button(`${portrait(h)}<h4>${HEROES[h].second.name}</h4>${got ? '<p class="full">Drawn up</p>' : `<span class="price">${inkOf(SECOND_COST)}</span>`}`, `ware folk${got ? ' whole' : ''}`, () => lookOver(c, h, changed))); }
   const section = (name: string, note: string, inside: HTMLElement) => { const x = el('section', '', `<h3>${name}</h3><p>${note}</p>`); x.append(inside); return x; };
-  s.append(section('UPGRADES', 'Yours for good.', ranks), section('NEIGHBOURS', cost === null ? 'Everybody’s home.' : 'Bring somebody home, and what they’ve got starts turning up in your runs. Tap one to see what that is.', folk), button('DONE', 'main', leave));
+  s.append(section('UPGRADES', 'Yours for good.', ranks), section('NEIGHBOURS', cost === null ? 'Everybody’s home.' : 'Bring somebody home, and what they’ve got starts turning up in your runs. Tap one to see what that is.', folk), section('SECOND DECKS', 'Another ten or so cards to set out with. Swap between them on the title.', decks), button('DONE', 'main', leave));
   return s;
+}
+/** What's in it, and what it costs. */
+function lookOver(c: Career, h: HeroId, changed: () => void): void {
+  const d = HEROES[h].second;
+  overlay(d.name, (box, shut) => {
+    const g = el('div', 'grid');
+    for (const id of d.deck) g.append(cardOf(id, starsOf(c, id) === STARS.length));
+    box.append(el('p', 'note', `${HEROES[h].name}’S other deck. ${d.says}`), g);
+    if (c.seconds.includes(h)) return;
+    const b = button(`DRAW IT UP ${inkOf(SECOND_COST)}`, 'main', () => { if (drawUp(c, h)) { sfx('ready'); shut(); changed(); } });
+    b.disabled = SECOND_COST > c.ink || !canBe(c, h);
+    box.append(b);
+    if (!canBe(c, h)) box.append(el('p', 'note', HEROES[h].how));
+  });
 }
 /** Who they are, and what they bring. */
 function visit(c: Career, f: FolkId, changed: () => void): void {
@@ -90,6 +106,8 @@ export function heroPicker(c: Career, changed: () => void): HTMLElement {
     row.append(b);
   }
   p.append(row, said);
+  const h = heroOf(c);
+  if (c.seconds.includes(h)) p.append(button(`${c.second.includes(h) ? HEROES[h].second.name : 'THE FIRST DECK'} <small>tap for ${c.second.includes(h) ? 'the first deck' : HEROES[h].second.name}</small>`, 'plain', () => { swapDeck(c, h); sfx('whoosh', 0.5); changed(); }));
   return p;
 }
 /** How deep to go. */

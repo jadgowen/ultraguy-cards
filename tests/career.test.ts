@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import { CARDS, CARD_IDS, backOf, frontOf } from '../src/game/cards';
-import { type Career, NOTE_IDS, affordable, bringHome, endRun, finished, folkCost, fromBefore, kitOf, learn, newCareer, rankCost, upgrade } from '../src/game/career';
-import { startFight } from '../src/game/fight';
-import { HERO_IDS } from '../src/game/heroes';
+import { type Career, NOTE_IDS, affordable, bringHome, canBe, drawUp, endRun, finished, folkCost, fromBefore, kitOf, learn, newCareer, rankCost, swapDeck, upgrade } from '../src/game/career';
+import { endTurn, startFight } from '../src/game/fight';
+import { HERO_IDS, SECOND_COST } from '../src/game/heroes';
 import { BOARD_IDS, FOLK_IDS, LAYERS, type Kit, bareKit } from '../src/game/kit';
 import { lookAgain, newRun, offerBacks, offerCards, offerTools, orange, settle, go, takeTool, toolPrice } from '../src/game/run';
 import { describe as print } from '../src/game/words';
 import { botRun } from './bot';
 
-const full = (layer = 0): Kit => ({ hero: 'ultraguy', layer, board: { life: 5, look: 3, pocket: 3, orchard: 2, head: 3, regular: 2, pencil: 2, toolbox: 2 }, folk: [...FOLK_IDS], fine: ['shot', 'guard', 'charge', 'turn'] });
+const full = (layer = 0): Kit => ({ hero: 'ultraguy', layer, board: { life: 5, look: 3, pocket: 3, orchard: 2, head: 3, regular: 2, pencil: 2, toolbox: 2, shelf: 1, blanket: 2, picnic: 1, wind: 1 }, folk: [...FOLK_IDS], fine: ['shot', 'guard', 'charge', 'turn'] });
 
 describe('the Drawing Board', () => {
   test('costs ink, goes up in rank, and stops', () => {
@@ -107,6 +107,24 @@ test('layers: harder, as it says', () => {
   settle(r);
   expect(r.tally.fights).toBe(1);
 });
+test('a second deck, and a second wind', () => {
+  const c = newCareer();
+  c.ink = 500;
+  expect([drawUp(c, 'rivet'), drawUp(c, 'ultraguy'), drawUp(c, 'ultraguy')]).toEqual([false, true, false]);
+  expect(newRun(1, kitOf(c)).deck.filter((x) => x.id === 'papercut').length).toBe(3);
+  swapDeck(c, 'ultraguy');
+  expect(newRun(1, kitOf(c)).deck.some((x) => x.id === 'papercut')).toBe(false);
+  const r = newRun(1, full());
+  takeTool(r, null);
+  go(r, 0);
+  const f = r.fight!;
+  f.you.hp = 1; f.tools = [];
+  for (let i = 0; i < 20 && f.wind; i++) endTurn(f);
+  expect([f.wind, f.over, f.you.hp > 0]).toEqual([0, null, true]);
+  f.over = 'won';
+  settle(r);
+  expect(r.wind).toBe(0);
+});
 test('who you can be', () => {
   const c = newCareer();
   c.hero = 'rivet';
@@ -123,7 +141,7 @@ test('the book can be finished', () => {
   const c = newCareer();
   expect(finished(c)).toBe(0);
   for (const b of BOARD_IDS) while (rankCost(c, b) !== null) { c.ink = 999; upgrade(c, b); }
-  c.folk = [...FOLK_IDS]; c.notes = [...NOTE_IDS]; c.deepest = LAYERS.length;
+  c.folk = [...FOLK_IDS]; c.notes = [...NOTE_IDS]; c.deepest = LAYERS.length; c.seconds = [...HERO_IDS];
   for (const id of CARD_IDS) c.plays[id] = 60;
   expect(finished(c)).toBe(1);
 });
@@ -143,7 +161,7 @@ function career(seed: number, runs: number, each: (c: Career, n: number, won: bo
     endRun(c, o.run);
     each(c, n, o.won);
     for (;;) {
-      const next = [...BOARD_IDS.map((b) => ({ n: rankCost(c, b) ?? Infinity, go: () => upgrade(c, b) })), { n: folkCost(c) ?? Infinity, go: () => bringHome(c, FOLK_IDS.find((f) => !c.folk.includes(f))!) }].sort((a, b) => a.n - b.n)[0];
+      const next = [...BOARD_IDS.map((b) => ({ n: rankCost(c, b) ?? Infinity, go: () => upgrade(c, b) })), { n: folkCost(c) ?? Infinity, go: () => bringHome(c, FOLK_IDS.find((f) => !c.folk.includes(f))!) }, { n: HERO_IDS.some((h) => canBe(c, h) && !c.seconds.includes(h)) ? SECOND_COST : Infinity, go: () => drawUp(c, HERO_IDS.find((h) => canBe(c, h) && !c.seconds.includes(h))!) }].sort((a, b) => a.n - b.n)[0];
       if (next.n > c.ink) break;
       next.go();
     }
@@ -153,12 +171,12 @@ function career(seed: number, runs: number, each: (c: Career, n: number, won: bo
 test('it gets somewhere', { timeout: 120000 }, () => {
   const report = !!process.env.BALANCE, LIVES = report ? 16 : 2, RUNS = report ? 60 : 12;
   const at = Array.from({ length: RUNS }, () => ({ ink: 0, open: 0, won: 0, done: 0, board: 0 }));
-  for (let s = 0; s < LIVES; s++) career(s + 1, RUNS, (c, n, won) => { const a = at[n]; a.ink += c.inkEver; a.open += c.open; a.won += won ? 1 : 0; a.done += finished(c); a.board += BOARD_IDS.reduce((k, b) => k + c.board[b], 0) + c.folk.length; });
+  for (let s = 0; s < LIVES; s++) career(s + 1, RUNS, (c, n, won) => { const a = at[n]; a.ink += c.inkEver; a.open += c.open; a.won += won ? 1 : 0; a.done += finished(c); a.board += BOARD_IDS.reduce((k, b) => k + c.board[b], 0) + c.folk.length + c.seconds.length; });
   if (report) {
-    for (const n of [0, 1, 2, 4, 7, 11, 15, 19, 24, 29, 39, 49, 59]) { const a = at[n]; console.log(`after run ${String(n + 1).padStart(2)}: ink ${(a.ink / LIVES).toFixed(0).padStart(5)}, bought ${(a.board / LIVES).toFixed(1).padStart(4)} of 28, layer ${(a.open / LIVES).toFixed(1)}, book ${((100 * a.done) / LIVES).toFixed(0)}%`); }
+    for (const n of [0, 1, 2, 4, 7, 11, 15, 19, 24, 29, 39, 49, 59]) { const a = at[n]; console.log(`after run ${String(n + 1).padStart(2)}: ink ${(a.ink / LIVES).toFixed(0).padStart(5)}, bought ${(a.board / LIVES).toFixed(1).padStart(4)} of 36, layer ${(a.open / LIVES).toFixed(1)}, book ${((100 * a.done) / LIVES).toFixed(0)}%`); }
     const W = (k: Kit) => { let w = 0; for (let i = 0; i < 400; i++) if (botRun(i * 7919 + 1, k).won) w++; return `${(w / 4).toFixed(0)}%`; };
     console.log('nothing bought:', [0, 1, 2, 5].map((l) => `L${l} ${W({ ...bareKit(), layer: l })}`).join(', '));
-    console.log('everything bought:', [0, 2, 4, 5, 6, 7, 8, 9, 10].map((l) => `L${l} ${W(full(l))}`).join(', '));
+    console.log('everything bought:', [0, 2, 4, 5, 6, 7, 8, 10, 12, 14].map((l) => `L${l} ${W(full(l))}`).join(', '));
   }
   expect(at[RUNS - 1].board / LIVES).toBeGreaterThan(6);
 });

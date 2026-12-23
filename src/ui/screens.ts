@@ -251,13 +251,13 @@ function rubWhich(r: Run, changed: () => void): void {
 export function rest(r: Run, changed: () => void): HTMLElement {
   const s = el('div', 'screen rest'), st = r.stage;
   if (st.k !== 'rest') return s;
-  const list = el('div', 'list'), n = orange(r);
+  const list = el('div', 'list'), n = orange(r), more = r.kit.board.picnic && n ? `, and heal ${Math.round(n / 3)}` : '';
   list.append(
     button(n ? `HAVE AN ORANGE <small>heal ${n}</small>` : 'HAVE AN ORANGE <small>you’re fine, but it’s a nice orange</small>', 'main', () => { eat(r); sfx('pickup'); changed(); }),
-    button('DRAW A BACK <small>one of three, on a card of yours</small>', 'main', () => {
+    button(`DRAW A BACK <small>one of three, on a card of yours${more}</small>`, 'main', () => {
       const shut = overlay('DRAW WHICH?', (box) => box.append(offer(st.backs.map(backEl), (i) => drawOn(r, st.backs[i], () => { shut(); changed(); })), el('div', 'meanings', meanings(...st.backs.map((b) => backSide(b))))), 'BACK');
     }),
-    button('RUB ONE OUT <small>a card’s gone from your deck for good</small>', 'main', () => {
+    button(`RUB ONE OUT <small>a card’s gone from your deck for good${more}</small>`, 'main', () => {
       rubWhich(r, changed);
     }),
   );

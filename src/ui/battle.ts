@@ -415,6 +415,7 @@ export class Battle {
       case 'build': this.pop(this.you, e.n === 1 ? 'TURRET UP' : `${e.n} TURRETS UP`, 'p-tool'); sfx('land', 0.5, 1.2); return 170;
       case 'spark': this.pop(this.you, `SPARK +${e.n}`, 'p-power'); sfx('zap', 0.4, 1.4); return 90;
       case 'shot': this.you.marks.querySelector('.m-turret')?.animate([{ scale: '1' }, { scale: '1.4' }, { scale: '1' }], { duration: 140 }); sfx('shoot', 0.35, 1.3); return 30;
+      case 'wind': this.setLife('you', e.hp, 0); this.pop(this.you, 'SECOND WIND', 'p-heal'); this.you.sprite.animate([{ filter: 'brightness(4)' }, { filter: 'none' }], { duration: 700 }); sfx('ready', 1); return 700;
       case 'energy': this.energy.innerHTML = `<b>${this.f.energy}</b>`; this.energy.animate([{ scale: '1' }, { scale: '1.4' }, { scale: '1' }], { duration: 300 }); sfx('checkpoint', 0.4); return 120;
       case 'die': {
         const b = this.at(e.who);
@@ -484,7 +485,7 @@ export class Battle {
   }
   private pop(b: Body, text: string, cls: string): void {
     const e = el('div', `pop ${cls}`, text);
-    e.style.setProperty('--dx', `${Math.round(Math.random() * 36 - 18)}px`);
+    if (!/[A-Z]{4}/.test(text)) e.style.setProperty('--dx', `${Math.round(Math.random() * 36 - 18)}px`);
     b.root.append(e);
     setTimeout(() => e.remove(), 900);
   }

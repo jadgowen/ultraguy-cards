@@ -52,7 +52,11 @@ blank, and a run is you deciding what goes on them.
    some cards do something WHENEVER THEY'RE TURNED OVER, played or not. For the bot, nothing bought and then everything:
    ULTRAGUY 7% and 56%, RIVET 12% and 70%, PIP 12% and 68%.
 
+9. **More to spend ink on.** Four more upgrades (A LONGER SHELF, A BLANKET IN THE CAB, STAY A WHILE, SECOND WIND), a second deck for
+   everybody (120 ink each, swapped on the title), and four deeper layers, 14 in all, with GLITCHES and thinner pay down there.
+   For the bot, everything's bought by about run 16, and it's at layer 10 by run 25. With all of it: 90% on the top layer, 46%
+   on layer 5, 4% on 10, 1% on 14.
+
 ## Next, roughly in order
-9. More to spend ink on (it runs out at about run 12), and other decks to set out with.
 10. More places and lieutenants, so that no act's always the same.
 11. A run of the day.

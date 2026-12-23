@@ -2,7 +2,7 @@
 // notes, layers. All of it can be seen, none of it's luck, and there's an end to it. Pure.
 import { CARDS, CARD_IDS, type CardId } from './cards';
 import type { Fight } from './fight';
-import { HERO_IDS, type HeroId } from './heroes';
+import { HERO_IDS, SECOND_COST, type HeroId } from './heroes';
 import { BOARD, BOARD_IDS, type BoardId, FOLK_COSTS, FOLK_IDS, type FolkId, type Kit, LAYERS, bareKit } from './kit';
 import { type Beaten, type Run, stops } from './run';
 import { EVENT_IDS, type EventId } from './events';
@@ -19,8 +19,10 @@ export interface Career {
   notes: NoteId[];
   /** Everything that's ever happened to you. */
   seen: EventId[];
-  /** Who you're set to be. */
+  /** Who you're set to be; whose second decks you've drawn up; and who's set to use theirs. */
   hero: HeroId;
+  seconds: HeroId[];
+  second: HeroId[];
   /** The deepest you can go, and the one you're set to. */
   open: number;
   layer: number;
@@ -32,7 +34,7 @@ export interface Career {
   best: number;
 }
 export function newCareer(): Career {
-  return { version: 1, ink: 0, inkEver: 0, board: bareKit().board, folk: [], plays: {}, notes: [], seen: [], hero: 'ultraguy', open: 0, layer: 0, deepest: -1, runs: 0, wins: 0, best: 0 };
+  return { version: 1, ink: 0, inkEver: 0, board: bareKit().board, folk: [], plays: {}, notes: [], seen: [], hero: 'ultraguy', seconds: [], second: [], open: 0, layer: 0, deepest: -1, runs: 0, wins: 0, best: 0 };
 }
 /** Whoever was playing before there was a book hasn't been playing for nothing. */
 export function fromBefore(runs: number, wins: number, best: number): Career {
@@ -63,9 +65,19 @@ export function bringHome(c: Career, f: FolkId): boolean {
   c.folk.push(f);
   return true;
 }
+export function drawUp(c: Career, h: HeroId): boolean {
+  if (c.seconds.includes(h) || !canBe(c, h) || !spend(c, SECOND_COST)) return false;
+  c.seconds.push(h);
+  c.second.push(h);
+  return true;
+}
+export function swapDeck(c: Career, h: HeroId): void {
+  if (c.seconds.includes(h)) c.second = c.second.includes(h) ? c.second.filter((x) => x !== h) : [...c.second, h];
+}
 /** How many things you could buy this minute. */
 export const affordable = (c: Career): number =>
-  BOARD_IDS.filter((b) => (rankCost(c, b) ?? Infinity) <= c.ink).length + ((folkCost(c) ?? Infinity) <= c.ink ? FOLK_IDS.length - c.folk.length : 0);
+  BOARD_IDS.filter((b) => (rankCost(c, b) ?? Infinity) <= c.ink).length + ((folkCost(c) ?? Infinity) <= c.ink ? FOLK_IDS.length - c.folk.length : 0)
+  + (SECOND_COST <= c.ink ? HERO_IDS.filter((h) => canBe(c, h) && !c.seconds.includes(h)).length : 0);
 
 // --- Who you can be ---
 export const canBe = (c: Career, h: HeroId): boolean => h === 'ultraguy' || (h === 'rivet' ? ['vertex'] : ['edge', 'face', 'ray']).some((n) => c.notes.includes(n as NoteId));
@@ -89,7 +101,8 @@ export function learn(c: Career, f: Fight): NewStar[] {
   return out;
 }
 
-export const kitOf = (c: Career): Kit => ({ hero: canBe(c, c.hero) ? c.hero : 'ultraguy', layer: c.layer, board: { ...c.board }, folk: [...c.folk], fine: CARD_IDS.filter((id) => starsOf(c, id) === STARS.length) });
+export const heroOf = (c: Career): HeroId => (canBe(c, c.hero) ? c.hero : 'ultraguy');
+export const kitOf = (c: Career): Kit => ({ hero: heroOf(c), ...(c.second.includes(heroOf(c)) && { second: true as const }), layer: c.layer, board: { ...c.board }, folk: [...c.folk], fine: CARD_IDS.filter((id) => starsOf(c, id) === STARS.length) });
 
 // --- Notes: things to try ---
 export interface Note { name: string; text: string; ink: number; done(r: Run, c: Career): boolean }
@@ -121,7 +134,8 @@ const N = {
   stars: { name: 'BY HEART', text: 'Ten cards with three stars.', ink: 30, done: (_r, c) => CARD_IDS.filter((id) => starsOf(c, id) === STARS.length).length >= 10 },
   events: { name: 'IT TAKES ALL SORTS', text: 'See everything that can happen on the way.', ink: 60, done: (_r, c) => c.seen.length === EVENT_IDS.length },
   five: { name: 'HALFWAY DOWN', text: 'Win on layer 5.', ink: 40, done: (r) => won(r) && r.kit.layer >= 5 },
-  ten: { name: 'THE BOTTOM', text: 'Win on layer 10.', ink: 100, done: (r) => won(r) && r.kit.layer >= 10 },
+  ten: { name: 'A LONG WAY DOWN', text: 'Win on layer 10.', ink: 100, done: (r) => won(r) && r.kit.layer >= 10 },
+  bottom: { name: 'THE BOTTOM', text: `Win on layer ${LAYERS.length}.`, ink: 200, done: (r) => won(r) && r.kit.layer >= LAYERS.length },
 } satisfies Record<string, Note>;
 export type NoteId = keyof typeof N;
 export const NOTES: Record<NoteId, Note> = N;
@@ -158,6 +172,6 @@ export function endRun(c: Career, r: Run): Receipt {
 /** How much of the book's finished, 0 to 1. It does get there. */
 export function finished(c: Career): number {
   const ranks = BOARD_IDS.reduce((n, b) => n + BOARD[b].costs.length, 0), has = BOARD_IDS.reduce((n, b) => n + c.board[b], 0);
-  const parts = [[has, ranks], [c.folk.length, FOLK_IDS.length], [c.notes.length, NOTE_IDS.length], [c.deepest + 1, LAYERS.length + 1], [CARD_IDS.reduce((n, id) => n + starsOf(c, id), 0), CARD_IDS.length * STARS.length]];
+  const parts = [[has + c.seconds.length, ranks + HERO_IDS.length], [c.folk.length, FOLK_IDS.length], [c.notes.length, NOTE_IDS.length], [c.deepest + 1, LAYERS.length + 1], [CARD_IDS.reduce((n, id) => n + starsOf(c, id), 0), CARD_IDS.length * STARS.length]];
   return parts.reduce((n, [a, b]) => n + a / b, 0) / parts.length;
 }

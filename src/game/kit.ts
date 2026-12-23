@@ -13,6 +13,10 @@ const B = {
   regular: { name: 'RIVET’S REGULAR', who: 'rivet', costs: [35, 80], says: (n) => `${n * 10}% off everything at RIVET’S.` },
   pencil: { name: 'SOFTER PENCIL', who: 'crane', costs: [60, 140], says: (n) => `BLANKS give ${n} more SHIELD.` },
   toolbox: { name: 'TOOLBOX', who: 'walker', costs: [100, 200], says: (n) => `Set out with a tool: pick one of ${n + 1}.` },
+  shelf: { name: 'A LONGER SHELF', who: 'bobbin', costs: [80], says: () => 'One more tool to choose from, at RIVET’S and off every lieutenant.' },
+  blanket: { name: 'A BLANKET IN THE CAB', who: 'reed', costs: [50, 100], says: (n) => `RIVET patches up ${70 + n * 10}% of what you’ve lost between acts.` },
+  picnic: { name: 'STAY A WHILE', who: 'mayor', costs: [180], says: () => 'Have a third of an orange at DOT’S, whatever else you stop for.' },
+  wind: { name: 'SECOND WIND', who: 'whale', costs: [240], says: () => 'Once a run, when that would have been that, get up again with a fifth of your life.' },
 } satisfies Record<string, Upgrade>;
 export type BoardId = keyof typeof B;
 export const BOARD: Record<BoardId, Upgrade> = B;
@@ -33,7 +37,7 @@ export const FOLK_IDS = Object.keys(F) as FolkId[];
 /** Ink, for the next one home, whoever it is. */
 export const FOLK_COSTS = [40, 60, 80, 100, 130, 160] as const;
 
-export interface Hard { life: number; power: number; bigPower: number; orange: number; price: number; down: number }
+export interface Hard { life: number; power: number; bigPower: number; orange: number; price: number; down: number; /** GLITCHES you set out with. */ glitch: number; /** Less of what fights pay. */ pay: number; bigLife: number }
 /** Each is on top of all the ones above it. */
 const DEEPER: readonly { says: string; add: Partial<Hard> }[] = [
   { says: 'Everyone in your way has 8% more life.', add: { life: 0.08 } },
@@ -46,13 +50,17 @@ const DEEPER: readonly { says: string; add: Partial<Hard> }[] = [
   { says: 'Anybody big starts with another POWER.', add: { bigPower: 1 } },
   { says: 'Everyone has another 12% more life.', add: { life: 0.12 } },
   { says: 'Everyone starts with another POWER.', add: { power: 1 } },
+  { says: 'There’s a GLITCH in your deck when you set out.', add: { glitch: 1 } },
+  { says: 'Fights pay a third fewer bolts.', add: { pay: 0.33 } },
+  { says: 'Anybody big has 15% more life.', add: { bigLife: 0.15 } },
+  { says: 'Another GLITCH, and everybody has another 10% more life.', add: { glitch: 1, life: 0.1 } },
 ];
 export const LAYERS: readonly string[] = DEEPER.map((l) => l.says);
 export function hard(layer: number): Hard {
-  const h: Hard = { life: 1, power: 0, bigPower: 0, orange: 0, price: 1, down: 0 };
+  const h: Hard = { life: 1, power: 0, bigPower: 0, orange: 0, price: 1, down: 0, glitch: 0, pay: 0, bigLife: 0 };
   for (const l of DEEPER.slice(0, layer)) for (const k of Object.keys(l.add) as (keyof Hard)[]) h[k] += l.add[k]!;
   return h;
 }
 
-export interface Kit { hero: HeroId; layer: number; board: Record<BoardId, number>; folk: FolkId[]; /** Cards you know inside out: three stars. */ fine: CardId[] }
+export interface Kit { hero: HeroId; /** Set out with their other deck. */ second?: true; layer: number; board: Record<BoardId, number>; folk: FolkId[]; /** Cards you know inside out: three stars. */ fine: CardId[] }
 export const bareKit = (): Kit => ({ hero: 'ultraguy', layer: 0, board: Object.fromEntries(BOARD_IDS.map((b) => [b, 0])) as Record<BoardId, number>, folk: [], fine: [] });

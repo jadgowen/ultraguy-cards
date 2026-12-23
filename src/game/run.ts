@@ -46,6 +46,8 @@ export interface Run {
   kit: Kit;
   /** Times left to look again. */
   looks: number;
+  /** Second winds left. */
+  wind: number;
   /** For the book. */
   tally: { fights: number; minis: number; backs: number; bought: number; clean: number; blow: number; flips: number; /** Who's been beaten, and how you were when it happened. */ bosses: Beaten[] };
   uid: number;
@@ -60,7 +62,7 @@ export interface Run {
   stage: Stage;
   fight: Fight | null;
 }
-export const VERSION = 7;
+export const VERSION = 8;
 
 /** Somebody big in one lane; RIVET'S, whichever way you go; DOT'S in one lane early, and in all of them before the end. */
 function buildMap(d: Dice, at: PlaceId): Node[][] {
@@ -96,7 +98,7 @@ export function travel(r: Run, to: PlaceId): boolean {
   r.place = to;
   r.map = buildMap(r.dice, to);
   r.path = [];
-  r.hp += Math.round((r.maxHp - r.hp) * PATCHED);
+  r.hp += Math.round((r.maxHp - r.hp) * (PATCHED + r.kit.board.blanket * 0.1));
   r.stage = { k: 'map' };
   return true;
 }
@@ -106,14 +108,15 @@ export const stops = (r: Run): number => r.before + r.path.length;
 export const makeCard = (r: Pick<Run, 'kit'>, uid: number, id: CardId): Card => ({ uid, id, back: null, ...(r.kit.fine.includes(id) && { fine: true as const }), ...(r.kit.board.pencil && { pad: r.kit.board.pencil }) });
 const noTally = (): Run['tally'] => ({ fights: 0, minis: 0, backs: 0, bought: 0, clean: 0, blow: 0, flips: 0, bosses: [] });
 export function newRun(seed: number, kit: Kit = bareKit()): Run {
-  const dice: Dice = { seed: seed | 0 }, map = buildMap(dice, 'downtown'), b = kit.board, who = HEROES[kit.hero], life = who.life + b.life * 4;
+  const dice: Dice = { seed: seed | 0 }, map = buildMap(dice, 'downtown'), b = kit.board, who = HEROES[kit.hero], deck = kit.second ? who.second.deck : who.deck, life = who.life + b.life * 4;
   const r: Run = {
-    version: VERSION, dice, hp: life - hard(kit.layer).down, maxHp: life, deck: who.deck.map((id, i) => makeCard({ kit }, i + 1, id)), uid: who.deck.length + 1, bolts: b.pocket * 15, tools: [],
-    kit, looks: b.look, tally: noTally(), place: 'downtown', before: 0, seen: [], map, path: [], stage: { k: 'map' }, fight: null,
+    version: VERSION, dice, hp: life - hard(kit.layer).down, maxHp: life, deck: deck.map((id, i) => makeCard({ kit }, i + 1, id)), uid: deck.length + 1, bolts: b.pocket * 15, tools: [],
+    kit, looks: b.look, wind: b.wind, tally: noTally(), place: 'downtown', before: 0, seen: [], map, path: [], stage: { k: 'map' }, fight: null,
   };
   // The head start: an ordinary back each, on different sorts of card if it can
   const plain = BACK_IDS.filter((x) => backRarity(x) === 'common' && !backFrom(x) && !backHero(x));
   for (const c of shuffled(dice, r.deck.filter((x) => x.id !== 'turn')).slice(0, b.head)) c.back = pick(dice, plain);
+  for (let i = 0; i < hard(kit.layer).glitch; i++) r.deck.push({ uid: r.uid++, id: 'glitch', back: null });
   if (b.toolbox) r.stage = { k: 'start', tools: offerTools(r, b.toolbox + 1) };
   return r;
 }
@@ -137,6 +140,7 @@ export function go(r: Run, i: number): boolean {
   else {
     r.stage = { k: 'fight' };
     r.fight = startFight(r.deck, r.hp, r.maxHp, n.foes, r.dice, r.tools, hard(r.kit.layer), r.kit.hero);
+    r.fight.wind = r.wind;
     r.dice = r.fight.dice;
   }
   return true;
@@ -178,7 +182,7 @@ export const toolPrice = (r: Run, t: ToolId): number => asked(r, PRICE.tool[TOOL
 export const cardPrice = (r: Run, c: CardId): number => asked(r, PRICE.card[CARDS[c].rarity]);
 export const backPrice = (r: Run, b: BackId): number => asked(r, PRICE.back[backRarity(b)]);
 export const rubPrice = (r: Run): number => asked(r, PRICE.rub);
-const stock = (r: Run): Stage => ({ k: 'shop', tools: offerTools(r, 3), cards: offerCards(r), backs: offerBacks(r), rub: true });
+const stock = (r: Run): Stage => ({ k: 'shop', tools: offerTools(r, 3 + r.kit.board.shelf), cards: offerCards(r), backs: offerBacks(r), rub: true });
 
 export function gainTool(r: Run, t: ToolId): void {
   r.tools.push(t);
@@ -234,6 +238,7 @@ export function settle(r: Run): void {
   const f = r.fight;
   if (!f?.over || r.stage.k !== 'fight') return;
   r.hp = f.you.hp;
+  r.wind = f.wind;
   r.dice = f.dice; // (loaded from a save, they're two)
   r.fight = null;
   const stop = nodeAt(r)!.stop, t = r.tally;
@@ -245,9 +250,9 @@ export function settle(r: Run): void {
   else {
     const from = stop === 'fight' ? 'fight' : 'miniboss';
     if (r.tools.includes('sky')) r.hp = Math.min(r.maxHp, r.hp + 4);
-    const bolts = PAY[stop === 'miniboss' || stop === 'boss' ? stop : rowOf(r) < 2 && !r.before ? 'early' : 'fight'] - 2 + below(r.dice, 5) + (r.tools.includes('key') ? 8 : 0);
+    const bolts = Math.round((1 - hard(r.kit.layer).pay) * PAY[stop === 'miniboss' || stop === 'boss' ? stop : rowOf(r) < 2 && !r.before ? 'early' : 'fight']) - 2 + below(r.dice, 5) + (r.tools.includes('key') ? 8 : 0);
     r.bolts += bolts;
-    r.stage = { bolts, tools: stop === 'boss' ? offerTools(r, 3) : stop === 'miniboss' ? offerTools(r, 2) : null, k: 'reward', cards: offerCards(r, from), backs: offerBacks(r, from) };
+    r.stage = { bolts, tools: stop === 'boss' ? offerTools(r, 3 + r.kit.board.shelf) : stop === 'miniboss' ? offerTools(r, 2) : null, k: 'reward', cards: offerCards(r, from), backs: offerBacks(r, from) };
   }
 }
 
@@ -270,7 +275,7 @@ export function drawBack(r: Run, b: BackId | null, uid?: number): boolean {
   on.back = b;
   r.tally.backs++;
   if (s.k === 'shop') s.backs = without(s.backs, b);
-  else if (s.k === 'rest') r.stage = { k: 'map' };
+  else if (s.k === 'rest') { picnic(r); r.stage = { k: 'map' }; }
   else s.backs = null;
   return true;
 }
@@ -283,6 +288,8 @@ export function moveOn(r: Run): void {
   if (there.length === 1) travel(r, there[0]);
 }
 export const orange = (r: Run): number => Math.min(r.maxHp - r.hp, Math.round(r.maxHp * (REST + r.kit.board.orchard * 0.08 - hard(r.kit.layer).orange) + 1e-9));
+/** STAY A WHILE: a third of one, on the way out. */
+function picnic(r: Run): void { if (r.kit.board.picnic) r.hp += Math.round(orange(r) / 3); }
 export function eat(r: Run): boolean {
   if (r.stage.k !== 'rest') return false;
   r.hp += orange(r);
@@ -293,7 +300,7 @@ export function eat(r: Run): boolean {
 export function rubOut(r: Run, uid: number): boolean {
   const s = r.stage;
   if ((s.k !== 'rest' && s.k !== 'shop') || !r.deck.some((c) => c.uid === uid) || r.deck.length <= 5) return false;
-  if (s.k === 'shop') { if (!s.rub || !pay(r, rubPrice(r))) return false; s.rub = false; } else r.stage = { k: 'map' };
+  if (s.k === 'shop') { if (!s.rub || !pay(r, rubPrice(r))) return false; s.rub = false; } else { picnic(r); r.stage = { k: 'map' }; }
   r.deck = r.deck.filter((c) => c.uid !== uid);
   return true;
 }
@@ -328,6 +335,12 @@ export function upToDate(r: Run): Run | null {
   if (r.version === 6) {
     r.version = 7;
     if (r.fight) { r.fight.perks = { ...Object.fromEntries(PERKS.map((p) => [p, 0])) as typeof r.fight.perks, ...r.fight.perks }; r.fight.tally = { ...r.fight.tally, skills: 0, blanks: 0, empty: false }; }
+  }
+  // (7: before there was more on the board)
+  if (r.version === 7) {
+    Object.assign(r, { version: 8, wind: 0 });
+    r.kit.board = { ...bareKit().board, ...r.kit.board };
+    if (r.fight) r.fight.wind = 0;
   }
   return r.version === VERSION ? r : null;
 }
