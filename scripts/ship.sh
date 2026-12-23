@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-SITE="https://jadgowen.github.io/ultraguy-cards/"
+SITE="https://cards.ultraguy.net/"
 MSG="${1:-}"
 if [ -z "$MSG" ]; then
   echo "Usage: scripts/ship.sh \"What changed, in a line\"" >&2
@@ -33,7 +33,8 @@ if [ -z "$(git status --porcelain)" ]; then
 fi
 
 # The game file the site serves (its name changes with the code)
-live_js() { curl -fsS "$SITE" 2>/dev/null | grep -o 'assets/index-[^"]*\.js' | head -1 || true; }
+# (straight to GitHub's own server, in case this machine's got an old idea of where the address goes)
+live_js() { curl -fsS --max-time 15 --connect-to cards.ultraguy.net:443:jadgowen.github.io:443 "$SITE" 2>/dev/null | grep -o 'assets/index-[^"]*\.js' | head -1 || true; }
 
 echo "== Commit"
 git add -A
