@@ -60,7 +60,7 @@ export interface Run {
   stage: Stage;
   fight: Fight | null;
 }
-export const VERSION = 6;
+export const VERSION = 7;
 
 /** Somebody big in one lane; RIVET'S, whichever way you go; DOT'S in one lane early, and in all of them before the end. */
 function buildMap(d: Dice, at: PlaceId): Node[][] {
@@ -323,6 +323,11 @@ export function upToDate(r: Run): Run | null {
     Object.assign(r, { version: 6 });
     r.kit.hero = 'ultraguy';
     if (r.fight) Object.assign(r.fight, { hero: 'ultraguy', spark: 0, perks: { ...Object.fromEntries(PERKS.map((p) => [p, 0])), ...r.fight.perks } });
+  }
+  // (6: before cards were KEPT)
+  if (r.version === 6) {
+    r.version = 7;
+    if (r.fight) { r.fight.perks = { ...Object.fromEntries(PERKS.map((p) => [p, 0])) as typeof r.fight.perks, ...r.fight.perks }; r.fight.tally = { ...r.fight.tally, skills: 0, blanks: 0, empty: false }; }
   }
   return r.version === VERSION ? r : null;
 }

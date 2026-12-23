@@ -30,7 +30,7 @@ export type Fx =
 
 /** Cards in your hand showing their backs / turned over this turn / TURRETS up / other cards in your hand. */
 export type Per = 'backs' | 'flips' | 'turrets' | 'hand';
-export const PERKS = ['aegis', 'spring', 'sketch', 'rope', 'turret', 'oil', 'line', 'plate', 'dynamo', 'cling', 'hum'] as const;
+export const PERKS = ['aegis', 'spring', 'sketch', 'rope', 'turret', 'oil', 'line', 'plate', 'dynamo', 'cling', 'hum', 'encore', 'form'] as const;
 export type Perk = (typeof PERKS)[number];
 export type Kind = 'attack' | 'skill' | 'power' | 'blank';
 export type Rarity = 'starter' | 'common' | 'uncommon' | 'rare' | 'junk';
@@ -42,6 +42,10 @@ export interface Side {
   fx: readonly Fx[];
   /** Gone for the rest of the fight once it's played. */
   erase?: true;
+  /** Stays in your hand when your turn ends. */
+  keep?: true;
+  /** What happens whenever it's turned over from this side, played or not. (Only what doesn't need aiming) */
+  turned?: readonly Fx[];
   /** What's drawn on it: a drawing (src/ui/art.ts), or somebody's portrait. */
   art: string;
 }
@@ -52,6 +56,9 @@ export interface BackDef { side: Side; rarity: Exclude<Rarity, 'starter' | 'junk
 const card = (rarity: Rarity, name: string, cost: number, kind: Kind, art: string, fx: Fx[], erase?: true): CardDef => ({ rarity, front: { name, cost, kind, fx, art, ...(erase && { erase }) } });
 const back = (rarity: BackDef['rarity'], name: string, cost: number, kind: Kind, art: string, fx: Fx[], erase?: true): BackDef => ({ rarity, side: { name, cost, kind, fx, art, ...(erase && { erase }) } });
 
+/** With something more to it. */
+const plus = (d: CardDef, more: Pick<Side, 'keep' | 'turned'>): CardDef => ({ ...d, front: { ...d.front, ...more } });
+const plusBack = (d: BackDef, more: Pick<Side, 'keep' | 'turned'>): BackDef => ({ ...d, side: { ...d.side, ...more } });
 const only = <T extends object>(hero: HeroId, d: T) => ({ ...d, hero });
 
 const FRONTS = {
@@ -86,6 +93,21 @@ const FRONTS = {
   crystal: card('rare', 'FOCUS CRYSTAL', 0, 'skill', 'crystal', [{ k: 'energy', n: 2 }, { k: 'draw', n: 1 }], true),
   spring: only('ultraguy', card('rare', 'SPRING HEELS', 1, 'power', 'spring', [{ k: 'perk', what: 'spring', n: 1 }], true)),
   sketch: card('rare', 'ROUGH SKETCH', 1, 'power', 'pencil', [{ k: 'perk', what: 'sketch', n: 4 }], true),
+  // --- What a page can do ---
+  bookmark: plus(card('common', 'BOOKMARK', 1, 'skill', 'bookmark', [{ k: 'block', n: 7 }]), { keep: true }),
+  popbook: plus(card('common', 'POP-UP BOOK', 1, 'skill', 'popbook', [{ k: 'block', n: 5 }]), { turned: [{ k: 'block', n: 3 }] }),
+  origami: plus(card('common', 'ORIGAMI', 1, 'attack', 'origami', [{ k: 'dmg', n: 6 }]), { turned: [{ k: 'dmg', n: 2, all: true }] }),
+  dogear: plus(card('uncommon', 'DOG-EAR', 0, 'skill', 'dogear', [{ k: 'block', n: 3 }, { k: 'flip', n: 1 }]), { keep: true }),
+  ambush: plus(card('uncommon', 'LIE IN WAIT', 2, 'attack', 'ambush', [{ k: 'dmg', n: 18 }]), { keep: true }),
+  flick: plus(card('uncommon', 'FLICK BOOK', 1, 'skill', 'flick', [{ k: 'block', n: 6 }]), { turned: [{ k: 'draw', n: 1 }] }),
+  blot: card('uncommon', 'INK BLOT', 2, 'attack', 'blot', [{ k: 'dmg', n: 11, all: true }, { k: 'dazed', n: 1, all: true }]),
+  table: card('rare', 'FLIP THE TABLE', 2, 'attack', 'table', [{ k: 'flipHand' }, { k: 'dmg', n: 15, all: true }]),
+  lastword: plus(card('rare', 'THE LAST WORD', 3, 'attack', 'lastword', [{ k: 'dmg', n: 32 }]), { keep: true }),
+  encore: card('rare', 'ENCORE', 2, 'power', 'encore', [{ k: 'block', n: 3 }, { k: 'perk', what: 'encore', n: 1 }], true),
+  // --- And some more of ULTRAGUY'S ---
+  doubletake: only('ultraguy', card('uncommon', 'DOUBLE TAKE', 1, 'attack', 'combo', [{ k: 'dmg', n: 8 }, { k: 'flip', n: 1 }])),
+  standfast: only('ultraguy', card('uncommon', 'STAND FAST', 2, 'skill', 'cover', [{ k: 'block', n: 14 }, { k: 'draw', n: 1 }])),
+  form: only('ultraguy', card('rare', 'ULTRA FORM', 2, 'power', 'overdrive', [{ k: 'perk', what: 'form', n: 1 }], true)),
   // --- RIVET'S: put things up, and let them get on with it ---
   spanner: only('rivet', card('starter', 'SPANNER', 1, 'attack', 'spanner', [{ k: 'dmg', n: 6 }])),
   turret: only('rivet', card('starter', 'TURRET', 1, 'skill', 'turret', [{ k: 'build', n: 1 }])),
@@ -156,6 +178,11 @@ const BACKS_DRAWN = {
   reedbed: { ...back('common', 'REEDBED', 1, 'attack', 'slide', [{ k: 'dmg', n: 6 }, { k: 'dazed', n: 1 }, { k: 'block', n: 3 }]), from: 'reed' },
   decree: { ...back('uncommon', 'DECREE', 2, 'attack', 'blast', [{ k: 'dmg', n: 13, all: true }, { k: 'dazed', n: 1, all: true }]), from: 'mayor' },
   belay: { ...back('rare', 'BELAY', 1, 'skill', 'rayline', [{ k: 'block', n: 8 }, { k: 'energy', n: 1 }]), from: 'plum' },
+  flyleaf: plusBack(back('common', 'FLYLEAF', 0, 'skill', 'page', [{ k: 'block', n: 3 }]), { turned: [{ k: 'block', n: 2 }] }),
+  postscript: plusBack(back('common', 'POSTSCRIPT', 1, 'attack', 'pencil', [{ k: 'dmg', n: 9 }]), { keep: true }),
+  blurb: back('uncommon', 'BLURB', 0, 'skill', 'bwee', [{ k: 'open', n: 1 }, { k: 'dazed', n: 1 }]),
+  spine: plusBack(back('uncommon', 'SPINE', 1, 'skill', 'bookmark', [{ k: 'block', n: 8 }]), { turned: [{ k: 'draw', n: 1 }] }),
+  twist: plusBack(back('rare', 'THE TWIST', 1, 'attack', 'blot', [{ k: 'dmg', n: 9, all: true }]), { turned: [{ k: 'dmg', n: 4, all: true }] }),
   underside: only('rivet', back('common', 'UNDERSIDE', 1, 'skill', 'bolted', [{ k: 'block', n: 7, per: 'turrets', more: 1 }])),
   popup: only('rivet', back('uncommon', 'POP-UP', 1, 'skill', 'flatpack', [{ k: 'build', n: 1 }, { k: 'block', n: 6 }])),
   misfire: only('rivet', back('uncommon', 'MISFIRE', 0, 'skill', 'turret', [{ k: 'fire' }])),

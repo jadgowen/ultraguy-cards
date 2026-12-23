@@ -13,7 +13,7 @@ const each = (fx: { per?: Per; more?: number }) => (fx.per ? ` ${fx.more} more f
 export interface Words { fight?: Fight; uid?: number; at?: number; /** It's the back that's being read. */ rear?: boolean }
 function number(fx: Extract<Fx, { k: 'dmg' }>, w: Words, cost: number): string {
   if (!w.fight) return String(fx.n);
-  const now = cardDamage(baseDamage(w.fight, fx, cost, w.uid), w.fight.you, w.at === undefined ? undefined : w.fight.foes[w.at], !!w.rear);
+  const now = cardDamage(baseDamage(w.fight, fx, cost, w.uid, w.rear), w.fight.you, w.at === undefined ? undefined : w.fight.foes[w.at], !!w.rear);
   return now === fx.n ? String(now) : `{${now > fx.n ? '+' : '-'}${now}}`;
 }
 function line(fx: Fx, w: Words, cost: number): string {
@@ -32,7 +32,7 @@ function line(fx: Fx, w: Words, cost: number): string {
     case 'build': return `Put up ${fx.n === 1 ? 'a TURRET' : `${fx.n} TURRETS`}.`;
     case 'fire': return 'Every TURRET shoots now.';
     case 'spark': return `Gain ${fx.n} SPARK.`;
-    case 'perk': return { turret: '', oil: `TURRETS do ${fx.n} more damage.`, line: `Every turn starts with ${fx.n === 1 ? 'another TURRET' : `${fx.n} more TURRETS`}.`, plate: `Every turn starts with ${fx.n} SHIELD for each TURRET.`, dynamo: `Every turn starts with ${fx.n} SPARK.`, cling: `Whenever you turn a card over, gain ${fx.n} SPARK.`, hum: 'Attacks only use up half your SPARK.',
+    case 'perk': return { turret: '', encore: 'The first card you play each turn happens twice.', form: `Every turn starts with ${fx.n} more POWER.`, oil: `TURRETS do ${fx.n} more damage.`, line: `Every turn starts with ${fx.n === 1 ? 'another TURRET' : `${fx.n} more TURRETS`}.`, plate: `Every turn starts with ${fx.n} SHIELD for each TURRET.`, dynamo: `Every turn starts with ${fx.n} SPARK.`, cling: `Whenever you turn a card over, gain ${fx.n} SPARK.`, hum: 'Attacks only use up half your SPARK.',
       aegis: `Every turn starts with ${fx.n} SHIELD.`, spring: `Whenever you turn a card over, gain ${fx.n} SHIELD.`, sketch: `BLANKS also deal ${fx.n} damage to somebody.`, rope: `Draw ${fx.n === 1 ? 'a card' : `${fx.n} cards`} more every turn.` }[fx.what];
     case 'flipHand': return 'Turn your whole hand over.';
     case 'flip': return `Turn over ${fx.n === 1 ? 'a card' : `${fx.n} cards`} in your hand.`;
@@ -42,6 +42,8 @@ export function describe(s: Side, w: Words = {}): string {
   const out = s.fx.map((fx) => line(fx, w, s.cost));
   const sketch = w.fight?.perks.sketch;
   if (s.kind === 'blank' && sketch) out.push(`Deal {+${sketch}} damage to somebody.`);
+  if (s.turned) out.push(...s.turned.map((fx) => line(fx, {}, 0)).map((t) => `Whenever it’s turned over, ${t[0].toLowerCase()}${t.slice(1)}`));
+  if (s.keep) out.push('KEPT.');
   if (s.erase) out.push('ERASED once played.');
   return out.join(' ');
 }
@@ -54,6 +56,7 @@ export const GLOSSARY: Record<string, string> = {
   SPARK: 'That much more on your next attack, every hit. Then it’s used up.',
   TURRET: 'Shoots somebody for 2 at the end of your turn.',
   TURRETS: 'Each shoots somebody for 2 at the end of your turn.',
+  KEPT: 'Stays in your hand when your turn ends.',
   ERASED: 'Out of your deck until the fight’s over.',
   SPIKES: 'Every attack on it does that much back to you.',
   PINNED: 'Won’t turn over, next time it’s played.',

@@ -29,6 +29,16 @@ const T = {
   boots: { name: 'VERTEX BOOTS', from: 'vertex', tier: 'rare', text: 'The first card you play each turn comes back to your hand, other side up.' },
   gravity: { name: 'GRAVITY BOOTS', from: 'normal', tier: 'rare', text: 'Whenever your discards are shuffled back in, gain 1 energy.' },
   aegis: { name: 'AEGIS SHELL', from: 'face', tier: 'rare', text: 'Start a turn with 4 SHIELD, if you haven’t lost life since your last one.' },
+  // --- And off the rest of them ---
+  badge: { name: 'WARDEN’S BADGE', from: 'warden', tier: 'common', text: 'Start every fight with 8 SHIELD.' },
+  stamp: { name: 'RUBBER STAMP', from: 'stamp', tier: 'common', text: 'BLANKS give 2 more SHIELD.' },
+  bell: { name: 'RINGER’S BELL', from: 'ringer', tier: 'common', text: 'Your first attack of a fight deals 6 more damage, every hit.' },
+  snips: { name: 'SNIPS’ SNIPS', from: 'snips', tier: 'uncommon', text: 'The first BLANK you play each turn also draws a card.' },
+  bobbin: { name: 'BOBBIN’S THREAD', from: 'bobbin', tier: 'uncommon', text: 'End a turn with nothing in your hand, and draw 2 more next turn.' },
+  windup: { name: 'WINDUP’S KEY', from: 'windup', tier: 'uncommon', text: '1 more energy every third turn.' },
+  tile: { name: 'A SPARE TILE', from: 'tessellate', tier: 'uncommon', text: 'Every fourth skill you play deals 9 damage to somebody.' },
+  dish: { name: 'LISTENING DISH', from: 'moon', tier: 'uncommon', text: 'Nobody else can turn over, rub out or leave PINNED what’s in your hand. Start with 5 SHIELD.' },
+  both: { name: 'BOTH AT ONCE', from: 'zfight', tier: 'rare', text: 'Backs deal 4 more damage, every hit.' },
   // --- And what the neighbours bring with them ---
   key: { name: 'HAULER’S KEY', from: 'hauler', tier: 'common', text: 'Fights pay 8 more bolts.', by: 'miles' },
   song: { name: 'WHALE SONG', from: 'whale', tier: 'uncommon', text: 'Start with 2 POWER against anybody big.', by: 'coral' },

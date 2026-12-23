@@ -35,6 +35,8 @@ const LASTING: Record<Perk, { name: string; mark: string; title: string }> = {
   plate: { name: 'RIVETED ON', mark: 'PLATE', title: 'SHIELD for each TURRET, every turn' },
   dynamo: { name: 'DYNAMO', mark: 'DYNAMO', title: 'SPARK every turn' },
   cling: { name: 'STATIC CLING', mark: 'CLING', title: 'SPARK for every card you turn over' },
+  encore: { name: 'ENCORE', mark: 'ENCORE', title: 'Your first card each turn happens twice' },
+  form: { name: 'ULTRA FORM', mark: 'FORM', title: 'More POWER every turn' },
   hum: { name: 'STILL HUMMING', mark: 'HUM', title: 'Attacks only use up half your SPARK' },
 };
 
@@ -357,7 +359,8 @@ export class Battle {
     if (kept.tips === 1) this.nextTip(2);
     // (Whatever's been deleted goes first; then the rest)
     const culled = this.f.events.filter((e) => e.t === 'cull').map((e) => (e as { uid: number }).uid);
-    this.shown = this.shown.filter((u) => culled.includes(u));
+    const dealt = new Set(this.f.events.flatMap((e) => (e.t === 'draw' ? [e.uid] : [])));
+    this.shown = this.shown.filter((u) => culled.includes(u) || (!dealt.has(u) && this.f.hand.some((c) => c.uid === u))); // (or KEPT)
     this.syncHand();
     await this.act();
   }

@@ -22,7 +22,7 @@ function worth(f: Fight): number {
   }
   const through = Math.max(0, coming - f.you.block);
   const left = f.hand.filter((c) => facing(c).kind !== 'blank').length, cull = alive(f).reduce((n, i) => n + moveOf(f.foes[i]).acts.reduce((k, a) => k + (a.k === 'cull' ? a.n : 0), 0), 0);
-  return f.you.hp * 1.3 - Math.min(left, cull) * 3 - through * 1.3 - foes + (through >= f.you.hp ? -500 : 0) + f.you.power * 8 + f.perks.aegis * 5 + f.perks.spring * 9 + f.perks.sketch * 3 + f.perks.rope * 14 + (f.perks.turret * (3 + f.perks.oil) + f.perks.line * 8 + f.perks.plate * f.perks.turret * 1.3 + f.perks.dynamo * 3 + f.perks.cling * 7 + f.perks.hum * 7 + f.spark) * 1.1 + f.perks.oil * 3 + f.hand.length * 0.6
+  return f.you.hp * 1.3 - Math.min(left, cull) * 3 - through * 1.3 - foes + (through >= f.you.hp ? -500 : 0) + f.you.power * 8 + f.perks.aegis * 5 + f.perks.spring * 9 + f.perks.sketch * 3 + f.perks.rope * 14 + (f.perks.turret * (3 + f.perks.oil) + f.perks.line * 8 + f.perks.plate * f.perks.turret * 1.3 + f.perks.dynamo * 3 + f.perks.cling * 7 + f.perks.hum * 7 + f.perks.encore * 11 + f.perks.form * 20 + f.spark) * 1.1 + f.perks.oil * 3 + f.hand.length * 0.6
     + f.energy * 0.5 + [...f.hand, ...f.discard].filter((c) => facing(c).kind !== 'blank').length * 0.7;
 }
 
@@ -49,7 +49,7 @@ export function botTurn(f: Fight): void {
   if (!f.over) endTurn(f);
 }
 
-const GOOD: Partial<Record<CardId, number>> = { overdrive: 9, crystal: 7, spring: 6, blade: 5, walker: 6, aegis: 5, rayline: 5, stomp: 5, blast: 5, pip: 4, assembly: 9, riveted: 6, bigone: 6, turret: 5, flatpack: 6, pair: 6, cling: 8, storm: 7, dynamo: 6, charged: 5, pounce: 4 };
+const GOOD: Partial<Record<CardId, number>> = { overdrive: 9, crystal: 7, spring: 6, blade: 5, walker: 6, aegis: 5, rayline: 5, stomp: 5, blast: 5, pip: 4, assembly: 9, riveted: 6, bigone: 6, turret: 5, flatpack: 6, pair: 6, cling: 8, storm: 7, dynamo: 6, charged: 5, pounce: 4, encore: 7, form: 9, table: 6, lastword: 6, flick: 5, ambush: 5, popbook: 3 };
 const rank = (r: string) => ({ common: 1, uncommon: 2, rare: 3 })[r] ?? 0;
 
 export interface Bout { act: number; stop: string; foes: string; turns: number; cost: number; won: boolean }

@@ -289,3 +289,55 @@ describe('tricks on the two sides of a card', () => {
     expect(f.over).toBe('won');
   });
 });
+
+describe('what a page can do', () => {
+  const held = (f: Fight, id: string) => f.hand.find((h) => h.id === id)!;
+  const now = (f: Fight, id: string) => { f.energy = 9; expect(play(f, held(f, id).uid, 0)).toBe(true); };
+  const with_ = (ids: Card['id'][], tools: ToolId[] = []) => { const f = startFight(ids.map((id, i): Card => ({ uid: i + 1, id, back: null })), 70, 70, ['heavy'], { seed: 2 }, tools); f.foes[0].hp = f.foes[0].maxHp = 300; return f; };
+  test('KEPT stays where it is, this side up', () => {
+    const f = with_(['bookmark', 'shot', 'shot', 'shot', 'shot', 'guard', 'guard', 'guard', 'guard', 'guard']);
+    if (!held(f, 'bookmark')) { const i = f.draw.findIndex((c) => c.id === 'bookmark'); f.hand.push(...f.draw.splice(i, 1)); }
+    const n = f.hand.length;
+    endTurn(f);
+    expect([!!held(f, 'bookmark'), f.hand.length, n]).toEqual([true, 6, n]);
+  });
+  test('whenever it’s turned over, played or not', () => {
+    const f = with_(['popbook', 'turn', 'origami', 'flick', 'shot', 'shot']);
+    f.hand.push(...f.draw.splice(0));
+    now(f, 'turn'); choose(f, held(f, 'popbook').uid);
+    expect(f.you.block).toBe(3);
+    now(f, 'origami');
+    expect(f.foes[0].hp).toBe(292);
+    f.draw.push(...f.discard.splice(0, 1));
+    const n = f.hand.length;
+    now(f, 'flick');
+    expect(f.hand.length).toBe(n);
+    expect(print(CARDS.flick.front)).toBe('Gain 6 SHIELD. Whenever it’s turned over, draw a card.');
+  });
+  test('ENCORE: the first card, twice', () => {
+    const f = with_(['encore', 'shot', 'shot']);
+    now(f, 'encore'); now(f, 'shot');
+    expect(f.foes[0].hp).toBe(294);
+    f.tally.played = 0;
+    now(f, 'shot');
+    expect(f.foes[0].hp).toBe(282);
+  });
+  test('the new tools', () => {
+    const f = with_(['shot', 'shot', 'guard', 'guard', 'guard'], ['badge', 'bell', 'stamp', 'snips', 'windup']);
+    expect(f.you.block).toBe(8);
+    now(f, 'shot');
+    expect(f.foes[0].hp).toBe(288);
+    now(f, 'shot');
+    expect(f.foes[0].hp).toBe(282);
+    f.hand[0].over = true;
+    const b = f.you.block;
+    play(f, f.hand[0].uid);
+    expect([f.you.block - b, f.hand.length]).toEqual([4, 3]);
+    endTurn(f); endTurn(f);
+    expect(f.energy).toBe(4);
+    const g = with_(['shot'], ['dish']);
+    g.pin = 1;
+    endTurn(g);
+    expect(g.hand[0].pin).toBe(undefined);
+  });
+});

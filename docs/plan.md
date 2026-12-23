@@ -48,5 +48,11 @@ blank, and a run is you deciding what goes on them.
    himself. Who's who: `src/game/heroes.ts`. For the bot, with nothing bought, then everything: ULTRAGUY 6% and 60%, RIVET 11%
    and 66%, PIP 7% and 70%.
 
+8. **More to find.** Thirteen cards, five backs, nine tools. Two new ideas: KEPT cards stay in your hand when your turn ends, and
+   some cards do something WHENEVER THEY'RE TURNED OVER, played or not. For the bot, nothing bought and then everything:
+   ULTRAGUY 7% and 56%, RIVET 12% and 70%, PIP 12% and 68%.
+
 ## Next, roughly in order
-8. More cards, tools, lieutenants, and things to spend ink on (it runs out at about run 12).
+9. More to spend ink on (it runs out at about run 12), and other decks to set out with.
+10. More places and lieutenants, so that no act's always the same.
+11. A run of the day.
