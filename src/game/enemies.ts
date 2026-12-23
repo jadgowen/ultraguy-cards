@@ -89,7 +89,7 @@ const DEFS = {
     next: (t) => (['swing', 'back', 'wreck'] as const)[t % 3],
   },
   vertex: {
-    name: 'VERTEX', hp: [130, 130], art: 'vertex', colour: '#c8f040', big: true,
+    name: 'VERTEX', hp: [152, 152], art: 'vertex', colour: '#c8f040', big: true,
     moves: {
       shell: { name: 'SHELL SHUT', acts: [{ k: 'block', n: 12 }, { k: 'power', n: 1 }] },
       bank: { name: 'BANK SHOT', acts: [{ k: 'hit', n: 4, times: 3 }] },

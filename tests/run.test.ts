@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { drawBack, eat, go, moveOn, newRun, nodeAt, rubOut, settle, takeCard, ways } from '../src/game/run';
+import { type Run, buyCard, buyTool, cardPrice, drawBack, eat, go, moveOn, newRun, nodeAt, rubOut, settle, takeCard, takeTool, toolPrice, upToDate, ways } from '../src/game/run';
 import { play, endTurn } from '../src/game/fight';
 import { botRun, botTurn } from './bot';
 
@@ -8,11 +8,12 @@ describe('the map', () => {
   test('always ends at DOT\'S and then VERTEX, and every stop can be got to', () => {
     for (const s of SEEDS) {
       const { map } = newRun(s);
-      expect(map.length).toBe(8);
-      expect(map[6].every((n) => n.stop === 'rest')).toBe(true);
-      expect(map[7].map((n) => n.stop)).toEqual(['boss']);
-      for (let row = 1; row < 8; row++) map[row].forEach((_, i) => expect(map[row - 1].some((n) => n.to.includes(i))).toBe(true));
-      for (const n of map.slice(0, 7).flat()) for (const t of n.to) expect(map[7][t] ?? map[1][t]).toBeDefined();
+      expect(map.length).toBe(9);
+      expect(map[7].every((n) => n.stop === 'rest')).toBe(true);
+      expect(map[5].every((n) => n.stop === 'shop')).toBe(true);
+      expect(map[8].map((n) => n.stop)).toEqual(['boss']);
+      for (let row = 1; row < 9; row++) map[row].forEach((_, i) => expect(map[row - 1].some((n) => n.to.includes(i))).toBe(true));
+      map.slice(0, 8).forEach((nodes, row) => { for (const n of nodes) for (const t of n.to) expect(map[row + 1][t]).toBeDefined(); });
     }
   });
   test('THE WRECKER can always be got round, one stop before', () => {
@@ -75,4 +76,56 @@ test('nothing gets played after it is over', () => {
   while (!f.over) botTurn(f);
   expect(endTurn(f)).toBe(false);
   expect(f.hand.some((c) => play(f, c.uid, 0))).toBe(false);
+});
+
+describe('RIVET\'S', () => {
+  const shop = (bolts: number): Run => { const r = newRun(4); r.bolts = bolts; r.stage = { k: 'shop', tools: ['heart', 'boots'], cards: ['rapid'], backs: ['jab'], rub: true }; return r; };
+  test('pay for it and it is yours, and off the shelf', () => {
+    const r = shop(200);
+    expect(buyTool(r, 'heart')).toBe(true);
+    expect([r.hp, r.maxHp, r.bolts]).toEqual([80, 80, 200 - toolPrice('heart')]);
+    expect(buyTool(r, 'heart')).toBe(false);
+    expect(buyCard(r, 'rapid')).toBe(true);
+    expect(drawBack(r, 'jab', 1)).toBe(true);
+    expect(r.deck[0].back).toBe('jab');
+    expect(rubOut(r, 2)).toBe(true);
+    expect(rubOut(r, 3)).toBe(false); // (just the one)
+    expect(r.stage).toEqual({ k: 'shop', tools: ['boots'], cards: [], backs: [], rub: false });
+    moveOn(r);
+    expect(r.stage.k).toBe('map');
+  });
+  test('no bolts, no sale, and nothing changes', () => {
+    const r = shop(5), was = JSON.stringify(r);
+    expect([buyTool(r, 'boots'), buyCard(r, 'rapid'), drawBack(r, 'jab', 1), rubOut(r, 1)]).toEqual([false, false, false, false]);
+    expect(JSON.stringify(r)).toBe(was);
+    expect(cardPrice('rapid')).toBeGreaterThan(5);
+  });
+  test('fights pay, and THE WRECKER has two tools on it', () => {
+    const r = newRun(2);
+    r.path = [0, 0, 0, 0];
+    r.map[3][0].to = [0]; r.map[4][0] = { ...r.map[4][0], stop: 'miniboss', foes: ['mine'] };
+    go(r, 0);
+    r.fight!.over = 'won';
+    settle(r);
+    const st = r.stage as Run['stage'];
+    if (st.k !== 'reward') throw new Error(st.k);
+    expect(r.bolts).toBe(st.bolts);
+    expect(r.bolts).toBeGreaterThan(30);
+    expect(st.tools!.length).toBe(2);
+    const t = st.tools![0];
+    expect(takeTool(r, t)).toBe(true);
+    expect(takeTool(r, t)).toBe(false);
+    expect(r.tools).toEqual([t]);
+  });
+  test('a run saved before there were tools carries on', () => {
+    const r = newRun(8);
+    go(r, 0);
+    const old = JSON.parse(JSON.stringify(r)) as Record<string, any>;
+    old.version = 1; delete old.tools; delete old.bolts; delete old.fight.tools; delete old.fight.tally;
+    const now = upToDate(old as Run)!;
+    while (!now.fight!.over) botTurn(now.fight!);
+    settle(now);
+    expect(now.bolts).toBeGreaterThan(0);
+    expect(upToDate({ ...r, version: 99 })).toBe(null);
+  });
 });

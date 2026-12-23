@@ -1,5 +1,5 @@
 // What's kept between visits: the run you're on (exactly as it is, mid-fight and all), and a few odds and ends.
-import { type Run, VERSION } from './game/run';
+import { type Run, upToDate } from './game/run';
 
 const RUN = 'ultraguy-cards.run', KEPT = 'ultraguy-cards.kept';
 export interface Kept { runs: number; wins: number; best: number; tips: number; music: boolean; sfx: boolean }
@@ -9,7 +9,7 @@ const write = (key: string, v: unknown): void => { try { localStorage.setItem(ke
 
 export function loadRun(): Run | null {
   const r = read(RUN) as Run | null;
-  return r && r.version === VERSION && r.stage.k !== 'won' && r.stage.k !== 'lost' ? r : null;
+  return r && r.stage.k !== 'won' && r.stage.k !== 'lost' ? upToDate(r) : null;
 }
 export const saveRun = (r: Run): void => write(RUN, r.fight ? { ...r, fight: { ...r.fight, events: [] } } : r);
 export const dropRun = (): void => { try { localStorage.removeItem(RUN); } catch { /* as above */ } };

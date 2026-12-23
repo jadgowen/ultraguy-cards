@@ -1,0 +1,31 @@
+// Tools: what the lieutenants leave behind. One of each at most, and each is a rule that lasts all run. What they do is in
+// fight.ts (and, for the two that aren't about fighting, run.ts); this is what they're called, and who they came off. Pure.
+export type Tier = 'common' | 'uncommon' | 'rare';
+export interface ToolDef {
+  name: string;
+  /** Whose it was: their portrait's on it. */
+  from: string;
+  tier: Tier;
+  text: string;
+}
+const T = {
+  // --- Common ---
+  lantern: { name: 'FOG LANTERN', from: 'fog', tier: 'common', text: 'Every fight starts with everyone else DAZED for 1.' },
+  vantage: { name: 'VANTAGE POINT', from: 'vantage', tier: 'common', text: 'Every fight starts with everyone else OPEN for 2.' },
+  rayline: { name: 'RAY LINE', from: 'ray', tier: 'common', text: 'Draw 2 more cards on the first turn of a fight.' },
+  sky: { name: 'SQUARE OF SKY', from: 'skybox', tier: 'common', text: 'Heal 4 after every fight you win.' },
+  heart: { name: 'GOLD HEART', from: 'mesh', tier: 'common', text: '10 more life, there and then.' },
+  // --- Uncommon ---
+  blade: { name: 'EDGE BLADE', from: 'edge', tier: 'uncommon', text: 'Every third attack you play deals 6 damage to everyone as well.' },
+  viewport: { name: 'VIEWPORT GUN', from: 'depth', tier: 'uncommon', text: 'The fourth time you turn a card over in a turn, draw 2 cards.' },
+  clip: { name: 'CLIP DASH', from: 'clip', tier: 'uncommon', text: 'The first hit that would hurt you in a fight goes straight through you.' },
+  handles: { name: 'SCALE’S HANDLES', from: 'scale', tier: 'uncommon', text: 'Attacks that cost 2 or more deal 4 more damage, every hit.' },
+  rail: { name: 'SPLINE’S RAIL', from: 'spline', tier: 'uncommon', text: 'Energy you don’t use is still there next turn.' },
+  // --- Rare ---
+  boots: { name: 'VERTEX BOOTS', from: 'vertex', tier: 'rare', text: 'The first card you play each turn comes back to your hand, other side up.' },
+  gravity: { name: 'GRAVITY BOOTS', from: 'normal', tier: 'rare', text: 'Whenever your discards are shuffled back in, gain 1 energy.' },
+  aegis: { name: 'AEGIS SHELL', from: 'face', tier: 'rare', text: 'Start a turn with 4 SHIELD, if you haven’t lost life since your last one.' },
+} satisfies Record<string, ToolDef>;
+export type ToolId = keyof typeof T;
+export const TOOLS: Record<ToolId, ToolDef> = T;
+export const TOOL_IDS = Object.keys(T) as ToolId[];

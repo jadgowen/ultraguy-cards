@@ -1,13 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import { type BackId, type Card, type CardId, CARDS, BACKS, facing } from '../src/game/cards';
+import type { ToolId } from '../src/game/tools';
 import type { EnemyId } from '../src/game/enemies';
 import { type Fight, canPlay, choose, endTurn, play, startFight } from '../src/game/fight';
 import { describe as print } from '../src/game/words';
 
 /** A fight with exactly this in hand (five or fewer cards: they're all drawn). */
-function fight(ids: (CardId | [CardId, BackId])[], foes: EnemyId[] = ['jack'], hp = 70): Fight {
+function fight(ids: (CardId | [CardId, BackId])[], foes: EnemyId[] = ['jack'], hp = 70, tools: ToolId[] = []): Fight {
   const deck: Card[] = ids.map((x, i) => (typeof x === 'string' ? { uid: i + 1, id: x, back: null } : { uid: i + 1, id: x[0], back: x[1] }));
-  return startFight(deck, hp, 70, foes, { seed: 5 });
+  return startFight(deck, hp, 70, foes, { seed: 5 }, tools);
 }
 const held = (f: Fight, uid: number) => [...f.hand, ...f.draw, ...f.discard, ...f.erased].find((c) => c.uid === uid)!;
 
@@ -144,4 +145,71 @@ test('what is printed is what it does', () => {
   play(f, 1, 0);
   expect(print(CARDS.shot.front, { fight: f, uid: 2, at: 0 })).toBe('Deal {+9} damage.');
   for (const c of Object.values(CARDS)) expect(print(c.front)).not.toMatch(/undefined|NaN/);
+});
+
+describe('tools', () => {
+  const W: EnemyId[] = ['wrecker'];
+  test('VERTEX BOOTS: the first card each turn comes back, other side up', () => {
+    const f = fight(['shot', 'guard'], W, 70, ['boots']);
+    play(f, 1, 0);
+    expect(f.hand.map((c) => [c.uid, c.over]).sort()).toEqual([[1, true], [2, false]]);
+    play(f, 1);
+    expect(f.hand.map((c) => c.uid)).toEqual([2]);
+    expect(held(f, 1).over).toBe(false);
+  });
+  test('VERTEX BOOTS leave what is erased, erased', () => {
+    const f = fight(['dot'], W, 50, ['boots']);
+    play(f, 1);
+    expect(f.erased.length).toBe(1);
+    expect(f.hand.length).toBe(0);
+  });
+  test('EDGE BLADE: every third attack', () => {
+    const f = fight(['papercut', 'papercut', 'papercut'], ['wrecker', 'wrecker'], 70, ['blade']);
+    for (const u of [1, 2, 3]) play(f, u, 0);
+    expect(f.foes.map((e) => e.hp)).toEqual([78 - 12 - 6, 78 - 6]);
+  });
+  test('AEGIS SHELL comes back once you have gone a turn without a scratch', () => {
+    const f = fight(['guard'], W, 70, ['aegis']);
+    expect(f.you.block).toBe(4);
+    endTurn(f); // SWING gets through
+    expect(f.you.block).toBe(0);
+    endTurn(f); // WAY BACK does not
+    expect(f.you.block).toBe(4);
+  });
+  test('CLIP DASH: the first that would hurt, and only that', () => {
+    const f = fight(['guard'], W, 70, ['clip']);
+    endTurn(f);
+    expect(f.you.hp).toBe(70);
+    endTurn(f); endTurn(f);
+    expect(f.you.hp).toBe(70 - 21);
+  });
+  test('SCALE\'S HANDLES, and what is printed agrees', () => {
+    const f = fight(['blade', 'shot'], W, 70, ['handles']);
+    expect(print(CARDS.blade.front, { fight: f, at: 0 })).toBe('Deal {+19} damage.');
+    expect(print(CARDS.shot.front, { fight: f, at: 0 })).toBe('Deal 6 damage.');
+    play(f, 1, 0);
+    expect(f.foes[0].hp).toBe(78 - 19);
+  });
+  test('SPLINE\'S RAIL keeps energy; GRAVITY BOOTS find some', () => {
+    const f = fight(['shot'], W, 70, ['rail']);
+    endTurn(f);
+    expect(f.energy).toBe(6);
+    const g = fight(['shot'], W, 70, ['gravity']);
+    expect(g.energy).toBe(3);
+    endTurn(g);
+    expect(g.energy).toBe(4);
+  });
+  test('VIEWPORT GUN: the fourth card turned over', () => {
+    const f = fight(['page', 'guard', 'guard', 'guard', 'guard', 'shot', 'shot', 'shot', 'shot'], W, 70, ['viewport']);
+    f.hand.push(...f.draw.splice(0)); f.draw = f.hand.splice(5);
+    f.hand[0] = { uid: 1, id: 'page', back: null, over: false };
+    f.draw = f.draw.filter((c) => c.uid !== 1);
+    const drawn = f.draw.length;
+    play(f, 1);
+    expect(f.draw.length).toBe(drawn - 4);
+  });
+  test('and the ones a fight starts with', () => {
+    const f = fight(['shot', 'shot', 'shot', 'shot', 'shot', 'shot', 'shot', 'shot'], W, 70, ['lantern', 'vantage', 'rayline']);
+    expect([f.foes[0].dazed, f.foes[0].open, f.hand.length]).toEqual([1, 2, 7]);
+  });
 });

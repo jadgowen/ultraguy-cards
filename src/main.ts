@@ -3,7 +3,7 @@ import { type Run, newRun, nodeAt, settle } from './game/run';
 import { dropRun, keep, kept, loadRun, saveRun } from './save';
 import { Battle } from './ui/battle';
 import { button, el } from './ui/dom';
-import { ending, map, menu, rest, reward, showCards, title } from './ui/screens';
+import { ending, map, menu, rest, reward, shop, showCards, title, toolBar, bolts } from './ui/screens';
 import { start, tune } from './ui/sound';
 
 const app = document.getElementById('app')!;
@@ -40,8 +40,8 @@ function show(): void {
   const r = run;
   if (!r) { home(); return; }
   if (r.stage.k === 'fight' && r.fight?.over) settle(r); // (left just as it ended)
+  const st = r.stage, at = app.querySelector(`.screen.${st.k}`)?.scrollTop ?? 0; // (still there: still where you'd got to)
   clear();
-  const st = r.stage;
   if (st.k === 'won' || st.k === 'lost') {
     finished(r);
     tune(st.k === 'won' ? 'jingle_victory' : 'title');
@@ -51,7 +51,8 @@ function show(): void {
   saveRun(r);
   const bar = el('header', 'top');
   bar.append(
-    el('div', 'hp', st.k === 'fight' ? `STOP ${r.path.length} OF ${r.map.length}` : `LIFE <b>${r.hp}</b>/${r.maxHp}`),
+    el('div', 'hp', st.k === 'fight' ? `STOP ${r.path.length} OF ${r.map.length}` : `LIFE <b>${r.hp}</b>/${r.maxHp} ${bolts(r.bolts)}`),
+    ...(r.tools.length ? [toolBar(r)] : []),
     button(`DECK <b>${r.deck.length}</b>`, 'plain', () => showCards('YOUR DECK', r.deck)),
     button('MENU', 'plain', () => menu(home, () => { dropRun(); home(); })),
   );
@@ -64,7 +65,8 @@ function show(): void {
     return;
   }
   tune('shop');
-  app.append(st.k === 'map' ? map(r, show) : st.k === 'reward' ? reward(r, show) : rest(r, show));
+  app.append(st.k === 'map' ? map(r, show) : st.k === 'reward' ? reward(r, show) : st.k === 'shop' ? shop(r, show) : rest(r, show));
+  app.querySelector('.screen')!.scrollTop = at;
 }
 
 addEventListener('pointerdown', start, { once: true });

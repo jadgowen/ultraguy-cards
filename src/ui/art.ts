@@ -54,6 +54,7 @@ const ICON: Record<string, string> = {
   power: 'M12 2 L21 12 H16 V22 H8 V12 H3 Z',
   bad: 'M12 2 L22 21 H2 Z M12 9 V14 M12 17 V18',
   stuck: 'M12 2 A10 10 0 1 0 12.1 2 M7 8 L10 11 M10 8 L7 11 M14 8 L17 11 M17 8 L14 11 M8 17 Q12 13 16 17',
+  bolt: 'M7 2 H17 L22 11 L17 20 H7 L2 11 Z M12 7 A4 4 0 1 0 12.1 7',
   open: 'M12 2 A10 10 0 1 0 12.1 2 M12 7 A5 5 0 1 0 12.1 7',
   dazed: 'M12 12 Q14 9 16 12 Q16 17 11 17 Q6 16 6 11 Q7 5 13 5 Q20 6 20 13',
 };

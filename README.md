@@ -12,7 +12,7 @@ Live at https://jadgowen.github.io/ultraguy-cards/.
 npm install
 npm run dev        # http://localhost:5175 (5173 is the 2D game's, 5174 is 3D's)
 npm test
-npm run balance    # a bot plays 1000 runs, and says where it lost and what each fight cost
+npm run balance    # a bot plays 3000 runs, and says where it lost and what each fight cost
 scripts/ship.sh "What changed, in a line"   # check, commit, push, deploy, and wait till it's live
 ```
 
@@ -22,12 +22,13 @@ scripts/ship.sh "What changed, in a line"   # check, commit, push, deploy, and w
   - `words.ts`: the printing: card text, the glossary, what a foe says it'll do.
   - `enemies.ts`: who's in the way, their moves, and which turn up together.
   - `fight.ts`: a fight, a turn at a time. Reports what happened as `events`.
-  - `run.ts`: the map, rewards, DOT'S, and what stage a run's at.
+  - `tools.ts`: the tools (relics): who they came off, and what they say they do. What they really do is in `fight.ts`.
+  - `run.ts`: the map, rewards, bolts, RIVET'S and his prices, DOT'S, and what stage a run's at.
   - `rng.ts`: chance, from a seed in the run: same seed, same run.
 - `src/ui/`: the screens. `battle.ts` acts out a fight's events; `screens.ts` is everything else; `art.ts` has the card
   drawings (inked on a front, pencilled on a back) and the portraits.
-- `src/save.ts`: the run in progress, and the odds and ends kept between runs. Bump `VERSION` in `run.ts` when a saved run
-  wouldn't make sense any more (it's dropped).
+- `src/save.ts`: the run in progress, and the odds and ends kept between runs. When what a run holds
+  changes, bump `VERSION` in `run.ts` and bring old saves along in `upToDate` (or let them drop).
 - `public/`: portraits (`cards.webp`), music and effects, all from Ultraguy 3D.
 - `tests/bot.ts`: the careful beginner that plays for `balance` and the tests.
 - `docs/plan.md`: what's built, and what's next.

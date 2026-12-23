@@ -1,10 +1,11 @@
 // Everything that isn't a fight: the title, the way there, what you've won, DOT'S, and how it ended.
 import { BACKS, type BackId, CARDS, type Card, type Held, type Side, backOf } from '../game/cards';
 import { ENEMIES } from '../game/enemies';
-import { type Node, type Run, canDraw, drawBack, eat, go, moveOn, nodeAt, orange, rowOf, rubOut, takeCard, ways } from '../game/run';
+import { type Node, type Run, canDraw, drawBack, eat, go, moveOn, nodeAt, orange, rowOf, rubOut, takeCard, takeTool, ways, PRICE, backPrice, buyCard, buyTool, cardPrice, toolPrice } from '../game/run';
+import { TOOLS, type ToolId } from '../game/tools';
 import { kept } from '../save';
-import { portrait } from './art';
-import { cardEl, meanings, sideEl } from './cardView';
+import { icon, portrait } from './art';
+import { cardEl, marked, meanings, sideEl } from './cardView';
 import { button, el } from './dom';
 import { sfx, toggle } from './sound';
 
@@ -59,7 +60,8 @@ export function help(): void {
       <p><b>The backs start out BLANK</b>, and a blank hardly does anything. Win fights, and draw something better on them.</p>
       <p>You've 3 energy a turn. A card's cost is in its corner. What they're about to do is over their heads: tap one to read it.</p>
       <p>Tap a card, then who it's for; or tap it again; or drag it there. The strip along the bottom of a card says what's on its other side.</p>
-      <p>Eight stops, with VERTEX at the last. Lose, and it's back to the start with a clean deck.</p>
+      <p>Fights pay in bolts. RIVET takes bolts for cards, backs, and <b>tools</b>: rules that last the whole run. Your tools are along the top: tap them to see what they do.</p>
+      <p>Nine stops, with VERTEX at the last. Lose, and it's back to the start with a clean deck.</p>
       <p class="keys">On a keyboard: 1 to 0 pick a card, Enter plays it, left and right choose who at, E ends your turn.</p>`), el('div', 'meanings', meanings(...Object.values(CARDS).map((c) => c.front), backOf({ uid: 0, id: 'shot', back: null }))));
   });
 }
@@ -88,7 +90,7 @@ export function title(saved: Run | null, start: () => void, resume: () => void):
   s.append(el('div', 'city'));
   const logo = el('div', 'logo', '<div class="flipper"><h1><span>ULTRAGUY</span></h1></div><h2>DOUBLE SIDED</h2><p>Everything’s got a back now.<br>Most of them are blank.</p>');
   const list = el('div', 'list');
-  if (saved) list.append(button(`CONTINUE <small>stop ${Math.max(1, saved.path.length)} of 8, ${saved.fight?.you.hp ?? saved.hp} life</small>`, 'main', resume));
+  if (saved) list.append(button(`CONTINUE <small>stop ${Math.max(1, saved.path.length)} of ${saved.map.length}, ${saved.fight?.you.hp ?? saved.hp} life</small>`, 'main', resume));
   const begin = button(saved ? 'NEW RUN' : 'START', saved ? 'plain' : 'main', () => {
     if (saved && !begin.dataset.sure) { begin.dataset.sure = '1'; begin.textContent = 'LOSE THAT RUN? TAP AGAIN'; return; }
     start();
@@ -98,11 +100,21 @@ export function title(saved: Run | null, start: () => void, resume: () => void):
   sounds(pair);
   list.append(pair);
   s.append(standing('ultraguy'), logo, list);
-  if (kept.runs) s.append(el('p', 'record', `${kept.runs} ${kept.runs === 1 ? 'run' : 'runs'}, ${kept.wins} won. Furthest: stop ${kept.best} of 8.`));
+  if (kept.runs) s.append(el('p', 'record', `${kept.runs} ${kept.runs === 1 ? 'run' : 'runs'}, ${kept.wins} won. Furthest: stop ${kept.best}.`));
   return s;
 }
 
-const stopName = (n: Node): string => (n.stop === 'rest' ? 'DOT’S' : n.stop === 'fight' ? n.foes.map((f) => ENEMIES[f].name).join(' + ') : ENEMIES[n.foes[0]].name);
+/** So many bolts. */
+export const bolts = (n: number): string => `<span class="bolts">${icon('bolt')}${n}</span>`;
+const toolEl = (t: ToolId): HTMLElement => el('div', `tool t-${TOOLS[t].tier}`, `<span class="disc">${portrait(TOOLS[t].from)}</span><div><h4>${TOOLS[t].name}</h4><p>${marked(TOOLS[t].text)}</p></div>`);
+/** What you've got, up at the top; tap for what they do. */
+export function toolBar(r: Run): HTMLElement {
+  const b = button(r.tools.map((t) => `<span class="disc" data-tool="${t}" title="${TOOLS[t].name}: ${TOOLS[t].text}">${portrait(TOOLS[t].from)}</span>`).join(''), 'tools', () => overlay('YOUR TOOLS', (box) => box.append(...r.tools.map(toolEl))));
+  b.setAttribute('aria-label', 'Your tools');
+  return b;
+}
+
+const stopName = (n: Node): string => (n.stop === 'rest' ? 'DOT’S' : n.stop === 'shop' ? 'RIVET’S' : n.stop === 'fight' ? n.foes.map((f) => ENEMIES[f].name).join(' + ') : ENEMIES[n.foes[0]].name);
 export function map(r: Run, went: () => void): HTMLElement {
   const s = el('div', 'screen map'), box = el('div', 'way'), open = ways(r), next = r.path.length;
   const place = (row: number, lane: number) => ({ along: (row + 0.5) / r.map.length, across: r.map[row].length === 1 ? 0.5 : (lane + 0.5) / 3 });
@@ -110,7 +122,7 @@ export function map(r: Run, went: () => void): HTMLElement {
   box.append(svg);
   r.map.forEach((nodes, row) => nodes.forEach((n, i) => {
     const can = row === next && open.includes(i), been = r.path[row] === i;
-    const b = button(`<span class="disc">${portrait(n.stop === 'rest' ? 'dot' : ENEMIES[n.foes[0]].art)}${n.foes.length > 1 ? `<span class="others">${n.foes.slice(1).map((f) => `<span>${portrait(ENEMIES[f].art)}</span>`).join('')}</span>` : ''}</span><span class="label">${stopName(n)}</span>`,
+    const b = button(`<span class="disc">${portrait(n.stop === 'rest' ? 'dot' : n.stop === 'shop' ? 'rivet' : ENEMIES[n.foes[0]].art)}${n.foes.length > 1 ? `<span class="others">${n.foes.slice(1).map((f) => `<span>${portrait(ENEMIES[f].art)}</span>`).join('')}</span>` : ''}</span><span class="label">${stopName(n)}</span>`,
       `node s-${n.stop}${can ? ' can' : ''}${been ? ' been' : ''}${row < next && !been ? ' missed' : ''}`, () => { if (go(r, i)) { sfx('whoosh'); went(); } });
     b.disabled = !can;
     b.title = stopName(n);
@@ -164,18 +176,30 @@ const offer = (cards: HTMLElement[], tap: (i: number) => void): HTMLElement => {
 export function reward(r: Run, changed: () => void): HTMLElement {
   const s = el('div', 'screen reward'), st = r.stage;
   if (st.k !== 'reward') return s;
-  s.append(el('div', 'head', `<h2>${nodeAt(r)!.stop === 'miniboss' ? 'THE WRECKER’S WRECKED' : 'THAT’S THEM'}</h2><p>${st.cards || st.backs ? 'Take a card, and draw a back.' : 'On you go.'}</p>`));
+  s.append(el('div', 'head', `<h2>${nodeAt(r)!.stop === 'miniboss' ? 'THE WRECKER’S WRECKED' : 'THAT’S THEM'}</h2><p>${st.tools ? 'It had a couple of things on it. ' : ''}${st.cards || st.backs ? 'Take a card, and draw a back.' : 'On you go.'}</p><p class="paid">${bolts(st.bolts)} picked up</p>`));
   const two = el('div', 'halves');
   const half = (name: string, note: string, inside: HTMLElement | null, meaning: string) => {
     const h = el('section', inside ? '' : 'had', `<h3>${name}</h3><p>${note}</p>`);
     if (inside) h.append(inside, el('div', 'meanings', meaning));
     two.append(h);
   };
-  const { cards, backs } = st;
+  const { cards, backs, tools } = st;
+  if (tools) {
+    const h = el('section', 'wide', '<h3>A TOOL</h3><p>One of these is yours for the rest of the run.</p>'), row = el('div', 'shelf');
+    for (const t of tools) { const b = button('', 'ware', () => { takeTool(r, t); sfx('ready'); changed(); }); b.append(toolEl(t)); row.append(b); }
+    h.append(row);
+    two.append(h);
+  }
   half('A NEW CARD', cards ? 'One of these goes in your deck.' : 'Done.', cards && offer(cards.map((c) => sideEl(CARDS[c].front, `front r-${CARDS[c].rarity}`)), (i) => { takeCard(r, cards[i]); sfx('pickup'); changed(); }), cards ? meanings(...cards.map((c) => CARDS[c].front)) : '');
   half('A NEW BACK', backs ? 'One of these goes on the back of a card you’ve got.' : 'Done.', backs && offer(backs.map(backEl), (i) => drawOn(r, backs[i], changed)), backs ? meanings(...backs.map((b) => backSide(b))) : '');
-  s.append(two, button(cards || backs ? 'LEAVE THE REST' : 'ON', cards || backs ? 'plain' : 'main', () => { moveOn(r); changed(); }));
+  s.append(two, button(cards || backs || tools ? 'LEAVE THE REST' : 'ON', cards || backs || tools ? 'plain' : 'main', () => { moveOn(r); changed(); }));
   return s;
+}
+
+function rubWhich(r: Run, changed: () => void): void {
+  overlay('RUB OUT WHICH?', (box, shut) => box.append(grid(r.deck, (c) => {
+    overlay(`RUB OUT ${CARDS[c.id].front.name}?`, (inner, no) => inner.append(button('RUB IT OUT', 'main', () => { no(); shut(); rubOut(r, c.uid); sfx('glitch', 0.6); changed(); })), 'KEEP IT');
+  })), 'BACK');
 }
 
 export function rest(r: Run, changed: () => void): HTMLElement {
@@ -188,12 +212,42 @@ export function rest(r: Run, changed: () => void): HTMLElement {
       const shut = overlay('DRAW WHICH?', (box) => box.append(offer(st.backs.map(backEl), (i) => drawOn(r, st.backs[i], () => { shut(); changed(); })), el('div', 'meanings', meanings(...st.backs.map((b) => backSide(b))))), 'BACK');
     }),
     button('RUB ONE OUT <small>a card’s gone from your deck for good</small>', 'main', () => {
-      overlay('RUB OUT WHICH?', (box, shut) => box.append(grid(r.deck, (c) => {
-        overlay(`RUB OUT ${CARDS[c.id].front.name}?`, (inner, no) => inner.append(button('RUB IT OUT', 'main', () => { no(); shut(); rubOut(r, c.uid); sfx('glitch', 0.6); changed(); })), 'KEEP IT');
-      })), 'BACK');
+      rubWhich(r, changed);
     }),
   );
   s.append(el('div', 'city'), standing('dot'), el('div', 'head', `<h2>DOT’S</h2><p>“${rowOf(r) === r.map.length - 2 ? 'That’s VERTEX up there. Sit down a minute first.' : 'You look like you could do with an orange.'}”</p><p class="note">One thing, then on.</p>`), list);
+  return s;
+}
+
+export function shop(r: Run, changed: () => void): HTMLElement {
+  const s = el('div', 'screen shop'), st = r.stage;
+  if (st.k !== 'shop') return s;
+  const some = st.tools.some((t) => toolPrice(t) <= r.bolts) || st.cards.some((c) => cardPrice(c) <= r.bolts) || st.backs.some((b) => backPrice(b) <= r.bolts);
+  s.append(el('div', 'head', `<h2>RIVET’S</h2><p>“${some ? 'If it’s broken, good. If it’s bolts, better.' : 'Come back when you’re heavier.'}”</p><p class="have">You’ve ${bolts(r.bolts)}</p>`));
+  /** Something with a price on it. */
+  const ware = (inside: HTMLElement, price: number, buy: () => void): HTMLElement => {
+    const b = button('', 'ware', buy);
+    b.disabled = price > r.bolts;
+    b.append(inside, el('span', 'price', bolts(price)));
+    return b;
+  };
+  const shelf = (cls: string, name: string, note: string, wares: HTMLElement[], meaning = '') => {
+    const h = el('section', cls, `<h3>${name}</h3><p>${wares.length ? note : 'Sold out.'}</p>`), row = el('div', 'shelf');
+    row.append(...wares);
+    h.append(row, el('div', 'meanings', meaning));
+    return h;
+  };
+  const halves = el('div', 'halves');
+  halves.append(
+    shelf('wide', 'TOOLS', 'Yours for the rest of the run.', st.tools.map((t) => ware(toolEl(t), toolPrice(t), () => { buyTool(r, t); sfx('ready'); changed(); }))),
+    shelf('', 'CARDS', 'Straight into your deck.', st.cards.map((c) => ware(sideEl(CARDS[c].front, `front r-${CARDS[c].rarity}`), cardPrice(c), () => { buyCard(r, c); sfx('pickup'); changed(); })), meanings(...st.cards.map((c) => CARDS[c].front))),
+    shelf('', 'BACKS', 'You pay once you’ve picked what it goes on.', st.backs.map((b) => ware(backEl(b), backPrice(b), () => drawOn(r, b, changed))), meanings(...st.backs.map((b) => backSide(b)))),
+  );
+  const rub = button(st.rub ? `RUB A CARD OUT ${bolts(PRICE.rub)}` : 'RUBBED OUT', 'plain', () => rubWhich(r, changed));
+  rub.disabled = !st.rub || r.bolts < PRICE.rub || r.deck.length <= 5;
+  const row = el('div', 'leaving');
+  row.append(rub, button('ON', 'main', () => { moveOn(r); changed(); }));
+  s.append(halves, row);
   return s;
 }
 
@@ -203,7 +257,7 @@ export function ending(r: Run, again: () => void, home: () => void): HTMLElement
   list.append(button('GO AGAIN', 'main', again), button('SEE YOUR DECK', 'plain', () => showCards('YOUR DECK', r.deck)), button('TITLE', 'plain', home));
   const drawn = r.deck.filter((c) => c.back !== null).length;
   s.append(el('div', 'city'), standing(won ? 'ultraguy' : ENEMIES[at.foes[0]].art), el('div', 'head', won
-    ? `<h2>VERTEX CAME DOWN</h2><p>Went up. Came down. Took it badly.</p><p class="note">${r.hp} life left, ${r.deck.length} cards, ${drawn} backs drawn.</p>`
-    : `<h2>TURNED OVER</h2><p>${stopName(at)} got you, at stop ${rowOf(r) + 1} of ${r.map.length}.</p><p class="note">${r.deck.length} cards, ${drawn} backs drawn. The next page is clean.</p>`), list);
+    ? `<h2>VERTEX CAME DOWN</h2><p>Went up. Came down. Took it badly.</p><p class="note">${r.hp} life left, ${r.deck.length} cards, ${drawn} backs drawn, ${r.tools.length} ${r.tools.length === 1 ? 'tool' : 'tools'}.</p>`
+    : `<h2>TURNED OVER</h2><p>${stopName(at)} got you, at stop ${rowOf(r) + 1} of ${r.map.length}.</p><p class="note">${r.deck.length} cards, ${drawn} backs drawn, ${r.tools.length} ${r.tools.length === 1 ? 'tool' : 'tools'}. The next page is clean.</p>`), list);
   return s;
 }

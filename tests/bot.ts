@@ -3,7 +3,7 @@
 import { BACKS, CARDS, type BackId, type CardId, aimed, backRarity, facing } from '../src/game/cards';
 import { type Fight, alive, canPlay, choose, damage, endTurn, moveOf, play } from '../src/game/fight';
 import { below, roll } from '../src/game/rng';
-import { type Run, canDraw, drawBack, eat, go, moveOn, newRun, nodeAt, settle, takeCard, ways } from '../src/game/run';
+import { type Run, canDraw, drawBack, buyCard, buyTool, cardPrice, eat, go, moveOn, newRun, nodeAt, settle, takeCard, takeTool, toolPrice, ways } from '../src/game/run';
 
 const copy = (f: Fight): Fight => JSON.parse(JSON.stringify({ ...f, events: [] })) as Fight;
 
@@ -63,7 +63,15 @@ export function botRun(seed: number): Outcome {
       turns.push(f.turn);
       left.push(f.you.hp);
       settle(r);
+    } else if (s.k === 'shop') {
+      // A tool if it can, and then whatever's left goes on a card
+      const t = [...s.tools].sort((a, b) => toolPrice(b) - toolPrice(a)).find((x) => toolPrice(x) <= r.bolts);
+      if (t) buyTool(r, t);
+      const c = s.cards.find((x) => cardPrice(x) <= r.bolts && CARDS[x].rarity !== 'common');
+      if (c) buyCard(r, c);
+      moveOn(r);
     } else if (s.k === 'reward' || s.k === 'rest') {
+      if (s.k === 'reward' && s.tools) takeTool(r, s.tools[0]);
       if (s.k === 'reward') takeCard(r, [...s.cards!].sort((a, b) => (GOOD[b] ?? rank(CARDS[b].rarity)) - (GOOD[a] ?? rank(CARDS[a].rarity)))[0]);
       if (s.k === 'rest' && r.hp < r.maxHp * 0.75) { eat(r); continue; }
       const b = [...s.backs!].filter((x) => x !== 'trace').sort((x, y) => rank(backRarity(y)) - rank(backRarity(x)))[0] as BackId;

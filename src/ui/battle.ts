@@ -4,6 +4,7 @@
 import { type Held, aimed, facing, otherSide } from '../game/cards';
 import { ENEMIES } from '../game/enemies';
 import { type Fight, type FightEvent, type Who, alive, canPlay, choose, endTurn, play } from '../game/fight';
+import { TOOLS } from '../game/tools';
 import { GLOSSARY, describe, intentWords, intents } from '../game/words';
 import { keep, kept } from '../save';
 import { icon, portrait } from './art';
@@ -102,8 +103,8 @@ export class Battle {
       this.setLife(who, x.hp, x.block);
       const m = (['power', 'open', 'dazed'] as const).filter((k) => x[k] > 0).map((k) => `<span class="mark m-${k}" title="${k.toUpperCase()}: ${GLOSSARY[k.toUpperCase()]}">${icon(k)}${x[k]}</span>`);
       if (who === 'you') {
-        if (f.perks.aegis) m.push(`<span class="mark" title="Every turn starts with SHIELD">AEGIS ${f.perks.aegis}</span>`);
-        if (f.perks.spring) m.push(`<span class="mark" title="SHIELD for every card you turn over">BOOTS ${f.perks.spring}</span>`);
+        if (f.perks.aegis) m.push(`<span class="mark" title="Every turn starts with SHIELD">FIELD ${f.perks.aegis}</span>`);
+        if (f.perks.spring) m.push(`<span class="mark" title="SHIELD for every card you turn over">HEELS ${f.perks.spring}</span>`);
         if (f.perks.sketch) m.push(`<span class="mark" title="What BLANKS deal">SKETCH ${f.perks.sketch}</span>`);
       }
       b.marks.innerHTML = m.join('');
@@ -378,7 +379,7 @@ export class Battle {
       }
       case 'heal': this.setLife('you', e.hp, this.f.you.block); this.pop(this.you, `+${e.n}`, 'p-heal'); sfx('pickup', 0.7); return 180;
       case 'status': this.pop(this.at(e.who), `${e.what.toUpperCase()} ${e.what === 'power' ? '+' : ''}${e.n}`, `p-${e.what}`); sfx(e.what === 'power' ? 'ready' : 'zap', 0.4); return 200;
-      case 'perk': this.pop(this.you, { aegis: 'AEGIS SHELL', spring: 'VERTEX BOOTS', sketch: 'ROUGH SKETCH' }[e.what], 'p-power'); return 200;
+      case 'perk': this.pop(this.you, { aegis: 'FORCE FIELD', spring: 'SPRING HEELS', sketch: 'ROUGH SKETCH' }[e.what], 'p-power'); return 200;
       case 'energy': this.energy.innerHTML = `<b>${this.f.energy}</b>`; this.energy.animate([{ scale: '1' }, { scale: '1.4' }, { scale: '1' }], { duration: 300 }); sfx('checkpoint', 0.4); return 120;
       case 'die': {
         const b = this.at(e.who);
@@ -401,11 +402,18 @@ export class Battle {
         return 90;
       }
       case 'draw': this.shown.push(e.uid); this.syncHand(turning); sfx('select', 0.2, 1.4); return 60;
+      case 'tool': {
+        this.pop(this.you, TOOLS[e.id].name, 'p-tool');
+        document.querySelector(`.top [data-tool="${e.id}"]`)?.animate([{ scale: '1' }, { scale: '1.7' }, { scale: '1' }], { duration: 420 });
+        sfx('ready', 0.3, 1.3);
+        return 170;
+      }
       case 'shuffle': sfx('whoosh', 0.4, 0.8); return 60;
       case 'turn': {
         // (Your SHIELD's gone, and what they're doing next is up)
         this.setLife('you', this.f.you.hp, 0);
         this.energy.innerHTML = `<b>${this.f.energy}</b>`;
+        this.energy.classList.remove('none');
         return this.f.turn > 1 ? 120 : 250;
       }
     }

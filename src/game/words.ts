@@ -7,16 +7,16 @@ const times = (n?: number) => (n && n > 1 ? ` ${n} times` : '');
 const cards = (n: number) => (n === 1 ? 'a card' : `${n} cards`);
 
 export interface Words { fight?: Fight; uid?: number; at?: number }
-function number(fx: Extract<Fx, { k: 'dmg' }>, w: Words): string {
+function number(fx: Extract<Fx, { k: 'dmg' }>, w: Words, cost: number): string {
   if (!w.fight) return String(fx.n);
-  const now = damage(baseDamage(w.fight, fx, w.uid), w.fight.you, w.at === undefined ? undefined : w.fight.foes[w.at]);
+  const now = damage(baseDamage(w.fight, fx, cost, w.uid), w.fight.you, w.at === undefined ? undefined : w.fight.foes[w.at]);
   return now === fx.n ? String(now) : `{${now > fx.n ? '+' : '-'}${now}}`;
 }
-function line(fx: Fx, w: Words): string {
+function line(fx: Fx, w: Words, cost: number): string {
   switch (fx.k) {
     case 'dmg': {
       const more = fx.per === 'backs' ? ` ${fx.more} more for each card in hand showing its back.` : fx.per === 'flips' ? ` ${fx.more} more for each card turned over this turn.` : '';
-      return `Deal ${number(fx, w)} damage${times(fx.times)}${fx.all ? ' to everyone' : ''}.${more}`;
+      return `Deal ${number(fx, w, cost)} damage${times(fx.times)}${fx.all ? ' to everyone' : ''}.${more}`;
     }
     case 'block': return `Gain ${fx.n} SHIELD.`;
     case 'draw': return `Draw ${cards(fx.n)}.`;
@@ -31,7 +31,7 @@ function line(fx: Fx, w: Words): string {
   }
 }
 export function describe(s: Side, w: Words = {}): string {
-  const out = s.fx.map((fx) => line(fx, w));
+  const out = s.fx.map((fx) => line(fx, w, s.cost));
   const sketch = w.fight?.perks.sketch;
   if (s === BLANK && sketch) out.push(`Deal {+${sketch}} damage to somebody.`);
   if (s.erase) out.push('ERASED once played.');
