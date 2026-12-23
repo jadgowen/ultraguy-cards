@@ -257,12 +257,13 @@ export function reward(r: Run, changed: () => void, learnt = ''): HTMLElement {
     two.append(h);
   }
   if (st.sticker) {
-    const id = st.sticker, h = el('section', 'wide', st.spare ? '<h3>A STICKER</h3><p>Your pockets are full. Tap it to swap one.</p>' : '<h3>AND A STICKER</h3><p>In your pocket already. Peel it off in a fight, once.</p>'), e = stickerEl(id);
+    const id = st.sticker, h = el('section', st.spare ? 'wide' : 'wide found', st.spare ? '<h3>A STICKER</h3><p>Your pockets are full. Tap it to swap one.</p>' : ''), e = stickerEl(id);
+    if (!st.spare) e.querySelector('h4')!.prepend('A STICKER: ');
     if (st.spare) { const b = button('', 'ware', () => swapFor(r, id, (i) => { swapSticker(r, i); sfx('pickup'); changed(); })); b.append(e); h.append(b); } else h.append(e);
     two.append(h);
   }
-  half('A NEW CARD', cards ? 'One of these goes in your deck.' : 'Done.', cards && offer(cards.map((c) => onOffer(r, c)), (i) => { takeCard(r, cards[i]); sfx('pickup'); changed(); }), cards ? meanings(...cards.map((c) => CARDS[c].front)) : '');
-  half('A NEW BACK', backs ? 'One of these goes on the back of a card you’ve got.' : 'Done.', backs && offer(backs.map(backEl), (i) => drawOn(r, backs[i], changed)), backs ? meanings(...backs.map((b) => backSide(b))) : '');
+  half('A NEW CARD', cards ? 'One goes in your deck.' : 'Done.', cards && offer(cards.map((c) => onOffer(r, c)), (i) => { takeCard(r, cards[i]); sfx('pickup'); changed(); }), cards ? meanings(...cards.map((c) => CARDS[c].front)) : '');
+  half('A NEW BACK', backs ? 'One goes on the back of a card you’ve got.' : 'Done.', backs && offer(backs.map(backEl), (i) => drawOn(r, backs[i], changed)), backs ? meanings(...backs.map((b) => backSide(b))) : '');
   const row = el('div', 'leaving');
   if (cards || backs || tools) row.append(...lookButton(r, changed));
   row.append(button(cards || backs || tools ? 'LEAVE THE REST' : 'ON', cards || backs || tools ? 'plain' : 'main', () => { moveOn(r); changed(); }));

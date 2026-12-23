@@ -122,5 +122,8 @@ blank, and a run is you deciding what goes on them.
 25. **And one of those each:** SECOND NATURE (ULTRAGUY: POWER), WIRED IN (RIVET: a TURRET), STATIC (PIP: SPARK), LOOSE END (CULL: goes off when its front's
     DELETED). And nobody hands you a back on a card it'd do nothing for: four events, HEAD START and an odd rule could.
 
+26. **A FIRST RUN, SMOOTHED OUT.** A hint the first time you've a sticker in a fight, and the first time there's a dare. A sticker you've found takes up
+    one line, so the new backs start on the screen on a phone, not below it.
+
 ## Next, roughly in order
-26. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+27. Whatever playtesting turns up (`docs/playtest.md` has what to look for).

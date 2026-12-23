@@ -4,7 +4,7 @@ import { type Carried, pack, unpack } from './game/carry';
 import { type Run, upToDate } from './game/run';
 
 const RUN = 'ultraguy-cards.run', KEPT = 'ultraguy-cards.kept', CAREER = 'ultraguy-cards.career';
-export interface Kept { runs: number; wins: number; best: number; tips: number; music: boolean; sfx: boolean; /** Fights acted out in half the time. */ quick: boolean }
+export interface Kept { runs: number; wins: number; best: number; tips: number; music: boolean; sfx: boolean; /** Fights acted out in half the time. */ quick: boolean; /** Has had a hint about these. */ met: { sticker?: true; dare?: true } }
 
 const read = (key: string): unknown => { try { return JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { return null; } };
 const write = (key: string, v: unknown): void => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* no room, or not allowed: play on without */ } };
@@ -16,7 +16,7 @@ export function loadRun(): Run | null {
 export const saveRun = (r: Run): void => write(RUN, r.fight ? { ...r, fight: { ...r.fight, events: [] } } : r);
 export const dropRun = (): void => { try { localStorage.removeItem(RUN); } catch { /* as above */ } };
 
-export const kept: Kept = { runs: 0, wins: 0, best: 0, tips: 0, music: true, sfx: true, quick: false, ...(read(KEPT) as Partial<Kept> | null) };
+export const kept: Kept = { runs: 0, wins: 0, best: 0, tips: 0, music: true, sfx: true, quick: false, met: {}, ...(read(KEPT) as Partial<Kept> | null) };
 export const keep = (): void => write(KEPT, kept);
 
 const had = read(CAREER) as Partial<Career> | null;

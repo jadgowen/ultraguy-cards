@@ -23,6 +23,9 @@ const TIPS = [
   'Win, and you get to draw something on one of those backs.',
 ];
 
+/** The first time you've got one. */
+const NEWS = { sticker: 'Stickers: they’re free, and work once. Tap one.', dare: 'A DARE: do it, and win, and it pays. Or don’t.' };
+
 interface Body { root: HTMLElement; sprite: HTMLElement; bar: HTMLElement; life: HTMLElement; shield: HTMLElement; marks: HTMLElement; intent?: HTMLElement; coming: HTMLElement }
 export interface Hooks { changed(): void; done(): void; pile(title: string, cards: readonly Held[]): void }
 
@@ -224,6 +227,7 @@ export class Battle {
   }
   private async peel(i: number, at?: number): Promise<void> {
     if (!peel(this.f, i, at)) return;
+    if (!kept.met.sticker) { kept.met.sticker = true; keep(); this.showTip(); }
     this.held = null;
     this.hooks.changed();
     this.stickers();
@@ -405,6 +409,7 @@ export class Battle {
     } else if (side.kind === 'power') sfx('ready', 0.6);
     if (kept.tips === 0) this.nextTip(1);
     else if (kept.tips === 2 && side.kind === 'blank') this.nextTip(3);
+    this.told();
     await this.act();
   }
   private async chosen(uid: number): Promise<void> {
@@ -418,6 +423,7 @@ export class Battle {
     if (!endTurn(this.f)) return;
     this.hooks.changed();
     if (kept.tips === 1) this.nextTip(2);
+    this.told();
     // (Whatever's been deleted goes first; then the rest)
     const culled = this.f.events.filter((e) => e.t === 'cull').map((e) => (e as { uid: number }).uid);
     const dealt = new Set(this.f.events.flatMap((e) => (e.t === 'draw' ? [e.uid] : [])));
@@ -567,8 +573,20 @@ export class Battle {
   }
 
   private nextTip(n: number): void { kept.tips = n; keep(); this.showTip(); }
+  /** (One at a time, and only once they've got the hang of the cards) */
+  private news(): keyof typeof NEWS | null {
+    if (kept.tips < TIPS.length) return null;
+    return !kept.met.sticker && this.f.stickers.length ? 'sticker' : !kept.met.dare && this.f.dare ? 'dare' : null;
+  }
+  private told(): void {
+    const n = this.news();
+    if (!n) return;
+    kept.met[n] = true;
+    keep();
+    this.showTip();
+  }
   private showTip(): void {
-    const t = TIPS[kept.tips];
+    const n = this.news(), t = TIPS[kept.tips] ?? (n && NEWS[n]);
     this.tip.textContent = t ?? '';
     this.tip.classList.toggle('on', !!t);
   }
