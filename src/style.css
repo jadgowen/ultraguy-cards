@@ -253,3 +253,6 @@ button small { display: block; font: 700 13px/1.25 ui-rounded, system-ui, sans-s
 .found .tool { justify-content: center; } .found .sticker { width: 40px; padding: 5px; }
 .last { display: flex; justify-content: center; align-items: center; gap: 18px; } .hardest { --cw: 92px; padding: 0; background: none; border: 0; box-shadow: none; color: inherit; font: inherit; text-align: center; cursor: pointer; animation: rise 0.4s 0.3s both; } .hardest p { font-size: 11px; font-weight: 800; letter-spacing: 0.04em; margin-top: 5px; opacity: 0.85; } .hardest b { display: block; font-size: 15px; color: var(--gold); letter-spacing: 0; }
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) { .last { display: none; } }
+.place { max-width: calc(100vw - 32px); }
+/* (After the rules for every phone, or they'd win) */
+@media (max-width: 350px) { .reward, .shop, .reward .offer, .shop .offer { --cw: 88px; } .top { gap: 4px; padding-inline: 6px; } .top .hp { font-size: 10px; } .top .hp b { font-size: 14px; } .top button.plain { padding-inline: 6px; font-size: 11px; } .top .hp .bolts { margin-left: 0; } .tools .disc { width: 24px; } .tools .disc + .disc { margin-left: -14px; } }

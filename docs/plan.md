@@ -134,5 +134,8 @@ blank, and a run is you deciding what goes on them.
 29. **HOW A RUN ENDS.** The card that did the most stands next to whoever got you (`did`, in fight.ts: what each card's had off them); tap it for both sides.
     And it says how much life they'd left.
 
+30. **THE SCREENS BETWEEN FIGHTS**, poked at random (3,253 taps, two sizes): no errors, but on the very smallest phones MENU slid off the edge once you'd 100
+    bolts, and rewards were too wide.
+
 ## Next, roughly in order
-30. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+31. Whatever playtesting turns up (`docs/playtest.md` has what to look for).

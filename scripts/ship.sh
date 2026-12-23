@@ -21,10 +21,11 @@ if [ "$branch" != "main" ]; then
   exit 1
 fi
 
-echo "== Type check"
-npx tsc --noEmit -p .
-echo "== Tests"
+echo "== Type check, and tests"
+npx tsc --noEmit -p . &
+types=$!
 npx vitest run
+wait "$types"
 
 if [ -z "$(git status --porcelain)" ]; then
   echo "Nothing to commit." >&2
@@ -55,13 +56,13 @@ fi
 # The build just deployed (if the code didn't change, it's the same file as before, and live at once)
 built="assets/$(basename "$(ls dist/assets/index-*.js | head -1)")"
 echo "== Waiting for the live site to serve $built"
-for _ in $(seq 1 40); do
+for _ in $(seq 1 120); do
   now="$(live_js)"
   if [ "$now" = "$built" ]; then
     echo "Live: $SITE ($now)"
     exit 0
   fi
-  sleep 15
+  sleep 5
 done
 echo "Deployed, but the site still serves the old build after 10 minutes: check GitHub Pages." >&2
 exit 1
