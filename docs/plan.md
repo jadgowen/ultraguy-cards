@@ -128,5 +128,8 @@ blank, and a run is you deciding what goes on them.
 27. **EVERY BACK AND TOOL, WEIGHED.** Eleven backs that hardly helped are better (HOOK, TIDE POOL, SELF PORTRAIT, MISFIRE and the rest). CUT-OUT costs 2 to play. HAULER'S KEY, BOBBIN'S
     THREAD and THE OTHER HALF do more; AEGIS SHELL gives 3, not 4; CLIP DASH is rare, so it costs more.
 
+28. **TRYING TO BREAK IT.** 59,482 runs played at random by the rules, and 5,354 taps and keys on the real screens: nothing broke. A short go at it is a test now
+    (`tests/fuzz.test.ts`). BOTH SIDES fits a phone.
+
 ## Next, roughly in order
-28. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+29. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
