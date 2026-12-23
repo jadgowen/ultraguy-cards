@@ -3,6 +3,7 @@
 import { BACKS, CARDS, type BackId, type CardId, aimed, backRarity, facing } from '../src/game/cards';
 import { type Fight, alive, canPlay, choose, damage, endTurn, moveOf, play } from '../src/game/fight';
 import { ENEMIES } from '../src/game/enemies';
+import { EVENTS, canChoose, cardsFor, decide } from '../src/game/events';
 import type { Kit } from '../src/game/kit';
 import { PLACES } from '../src/game/places';
 import { below, roll } from '../src/game/rng';
@@ -58,7 +59,10 @@ export function botRun(seed: number, kit?: Kit, after?: (f: Fight) => void): Out
   for (let n = 0; n < 200 && r.stage.k !== 'won' && r.stage.k !== 'lost'; n++) {
     const s = r.stage;
     if (s.k === 'start') takeTool(r, s.tools[0]);
-    else if (s.k === 'where') travel(r, s.places[below(mind, s.places.length)]);
+    else if (s.k === 'event') {
+      if (!s.said) { const c = EVENTS[s.id].choices, n = c.map((_, i) => i).filter((i) => canChoose(r, c[i])), i = n[below(mind, n.length)], ok = cardsFor(r, c[i]); decide(r, i, ok[below(mind, ok.length)]?.uid); }
+      moveOn(r);
+    } else if (s.k === 'where') travel(r, s.places[below(mind, s.places.length)]);
     else if (s.k === 'map') {
       const w = ways(r), row = r.map[r.path.length];
       const strong = r.hp > r.maxHp * 0.7;

@@ -22,6 +22,7 @@ scripts/ship.sh "What changed, in a line"   # check, commit, push, deploy, and w
   - `words.ts`: the printing: card text, the glossary, what a foe says it'll do.
   - `enemies.ts`: who's in the way, their moves, and which turn up together.
   - `places.ts`: where a run goes, act by act: who's there, who's in charge of it, what plays.
+  - `events.ts`: things that happen on the way, and what each choice does.
   - `fight.ts`: a fight, a turn at a time. Reports what happened as `events`.
   - `tools.ts`: the tools (relics): who they came off, and what they say they do. What they really do is in `fight.ts`.
   - `run.ts`: the map, rewards, bolts, RIVET'S and his prices, DOT'S, and what stage a run's at.

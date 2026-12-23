@@ -4,6 +4,7 @@ import { CARDS, CARD_IDS, type CardId } from './cards';
 import type { Fight } from './fight';
 import { BOARD, BOARD_IDS, type BoardId, FOLK_COSTS, FOLK_IDS, type FolkId, type Kit, LAYERS, bareKit } from './kit';
 import { type Beaten, type Run, stops } from './run';
+import { EVENT_IDS, type EventId } from './events';
 import { ENEMIES } from './enemies';
 
 export interface Career {
@@ -15,6 +16,8 @@ export interface Career {
   folk: FolkId[];
   plays: Partial<Record<CardId, number>>;
   notes: NoteId[];
+  /** Everything that's ever happened to you. */
+  seen: EventId[];
   /** The deepest you can go, and the one you're set to. */
   open: number;
   layer: number;
@@ -26,7 +29,7 @@ export interface Career {
   best: number;
 }
 export function newCareer(): Career {
-  return { version: 1, ink: 0, inkEver: 0, board: bareKit().board, folk: [], plays: {}, notes: [], open: 0, layer: 0, deepest: -1, runs: 0, wins: 0, best: 0 };
+  return { version: 1, ink: 0, inkEver: 0, board: bareKit().board, folk: [], plays: {}, notes: [], seen: [], open: 0, layer: 0, deepest: -1, runs: 0, wins: 0, best: 0 };
 }
 /** Whoever was playing before there was a book hasn't been playing for nothing. */
 export function fromBefore(runs: number, wins: number, best: number): Career {
@@ -108,6 +111,7 @@ const N = {
   drawn: { name: 'NOTHING LEFT BLANK', text: 'Beat a lieutenant with at least 8 backs drawn.', ink: 25, done: (r) => beat(r, (b) => b.drawn >= 8) },
   folk: { name: 'FULL HOUSE', text: 'Bring everybody home.', ink: 30, done: (_r, c) => c.folk.length === FOLK_IDS.length },
   stars: { name: 'BY HEART', text: 'Ten cards with three stars.', ink: 30, done: (_r, c) => CARD_IDS.filter((id) => starsOf(c, id) === STARS.length).length >= 10 },
+  events: { name: 'IT TAKES ALL SORTS', text: 'See everything that can happen on the way.', ink: 60, done: (_r, c) => c.seen.length === EVENT_IDS.length },
   five: { name: 'HALFWAY DOWN', text: 'Win on layer 5.', ink: 40, done: (r) => won(r) && r.kit.layer >= 5 },
   ten: { name: 'THE BOTTOM', text: 'Win on layer 10.', ink: 100, done: (r) => won(r) && r.kit.layer >= 10 },
 } satisfies Record<string, Note>;
@@ -125,6 +129,7 @@ export function endRun(c: Career, r: Run): Receipt {
   t.bosses.forEach((b, i) => line(ENEMIES[b.boss].name, INK.boss[i]));
   line(`${t.backs} ${t.backs === 1 ? 'back' : 'backs'} drawn`, t.backs * INK.back);
   line(`Layer ${r.kit.layer}`, Math.round(lines.reduce((n, l) => n + l.ink, 0) * INK.layer * r.kit.layer));
+  for (const e of r.seen) if (!c.seen.includes(e)) c.seen.push(e);
   c.best = Math.max(c.best, stops(r));
   let opened: number | null = null;
   if (won(r)) {

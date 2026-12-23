@@ -1,8 +1,10 @@
 // Everything that isn't a fight: the title, the way there, what you've won, DOT'S, and how it ended.
 import { BACKS, type BackId, CARDS, type Card, type Held, type CardId, type Side, backOf, frontOf } from '../game/cards';
+import { type Choice, EVENTS, canChoose, cardsFor, decide } from '../game/events';
 import { ENEMIES } from '../game/enemies';
 import { type Node, type Run, canDraw, drawBack, eat, go, moveOn, nodeAt, orange, rowOf, rubOut,  takeCard, takeTool, travel, ways, backPrice, lookAgain, rubPrice, buyCard, buyTool, cardPrice, toolPrice } from '../game/run';
 import { ACTS, PLACES } from '../game/places';
+import { GLOSSARY } from '../game/words';
 import { TOOLS, type ToolId } from '../game/tools';
 import { kept } from '../save';
 import { icon, portrait } from './art';
@@ -121,7 +123,7 @@ export function toolBar(r: Run): HTMLElement {
   return b;
 }
 
-export const stopName = (n: Node): string => (n.stop === 'rest' ? 'DOT’S' : n.stop === 'shop' ? 'RIVET’S' : n.stop === 'fight' ? n.foes.map((f) => ENEMIES[f].name).join(' + ') : ENEMIES[n.foes[0]].name);
+export const stopName = (n: Node): string => (n.stop === 'rest' ? 'DOT’S' : n.stop === 'shop' ? 'RIVET’S' : n.stop === 'event' ? 'SOMETHING' : n.stop === 'fight' ? n.foes.map((f) => ENEMIES[f].name).join(' + ') : ENEMIES[n.foes[0]].name);
 export function map(r: Run, went: () => void): HTMLElement {
   const s = el('div', 'screen map'), box = el('div', 'way'), open = ways(r), next = r.path.length, p = PLACES[r.place];
   const place = (row: number, lane: number) => ({ along: (row + 0.5) / r.map.length, across: r.map[row].length === 1 ? 0.5 : (lane + 0.5) / 3 });
@@ -129,7 +131,7 @@ export function map(r: Run, went: () => void): HTMLElement {
   box.append(svg);
   r.map.forEach((nodes, row) => nodes.forEach((n, i) => {
     const can = row === next && open.includes(i), been = r.path[row] === i;
-    const b = button(`<span class="disc">${portrait(n.stop === 'rest' ? 'dot' : n.stop === 'shop' ? 'rivet' : ENEMIES[n.foes[0]].art)}${n.foes.length > 1 ? `<span class="others">${n.foes.slice(1).map((f) => `<span>${portrait(ENEMIES[f].art)}</span>`).join('')}</span>` : ''}</span><span class="label">${stopName(n)}</span>`,
+    const b = button(`<span class="disc">${n.stop === 'event' ? '<span class="what">?</span>' : portrait(n.stop === 'rest' ? 'dot' : n.stop === 'shop' ? 'rivet' : ENEMIES[n.foes[0]].art)}${n.foes.length > 1 ? `<span class="others">${n.foes.slice(1).map((f) => `<span>${portrait(ENEMIES[f].art)}</span>`).join('')}</span>` : ''}</span><span class="label">${stopName(n)}</span>`,
       `node s-${n.stop}${can ? ' can' : ''}${been ? ' been' : ''}${row < next && !been ? ' missed' : ''}`, () => { if (go(r, i)) { sfx('whoosh'); went(); } });
     b.disabled = !can;
     b.title = stopName(n);
@@ -289,5 +291,25 @@ export function shop(r: Run, changed: () => void): HTMLElement {
   const row = el('div', 'leaving');
   row.append(rub, ...lookButton(r, changed), button('ON', 'main', () => { moveOn(r); changed(); }));
   s.append(halves, row);
+  return s;
+}
+
+export function event(r: Run, changed: () => void): HTMLElement {
+  const s = el('div', 'screen event'), st = r.stage;
+  if (st.k !== 'event') return s;
+  const e = EVENTS[st.id], list = el('div', 'list');
+  s.append(el('div', 'city'), standing(e.art), el('div', 'head story', `<h2>${e.name}</h2><p>${st.said ?? e.text}</p>`), list);
+  if (st.said) { list.append(button('ON', 'main', () => { moveOn(r); changed(); })); return s; }
+  const done = (i: number, uid?: number) => { if (decide(r, i, uid)) { sfx('checkpoint'); changed(); } };
+  e.choices.forEach((c: Choice, i) => {
+    const b = button(`${c.label} <small>${marked(c.note)}</small>`, i ? 'plain' : 'main', () => {
+      if (!c.card) { done(i); return; }
+      const ok = cardsFor(r, c);
+      overlay(`${c.label}: WHICH?`, (box, shut) => box.append(el('p', 'note', c.note), grid(r.deck, (x) => { shut(); done(i, x.uid); }, (x) => ok.includes(x))), 'BACK');
+    });
+    b.disabled = !canChoose(r, c);
+    list.append(b);
+  });
+  if (/GLITCH/.test(e.choices.map((c) => c.note).join())) s.append(el('div', 'meanings', `<p><em>GLITCH</em> ${GLOSSARY.GLITCH}</p>`));
   return s;
 }

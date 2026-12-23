@@ -38,7 +38,10 @@ blank, and a run is you deciding what goes on them.
    CULL goes in three takes, and deletes cards you leave in your hand (for the fight). Beating it is what winning is now, and what
    opens a layer. For the bot: 4% with nothing bought, about 25% with half, 43% with all of it.
 
+6. **Events.** Sixteen things that can happen at a ? on the map, each with a choice that says what it costs before you make it.
+   Where: `src/game/events.ts`. The book keeps a list of the ones you've seen. For the bot, who chooses at random: 6% with
+   nothing bought, 33% with half, 60% with all of it.
+
 ## Next, roughly in order
-6. **Events** on the map (the Creator's notes; the neighbours, each with something to swap).
 7. **Other heroes**: Rivet, Pip, each with their own starting deck, unlocked from the book.
 8. More cards, tools, lieutenants, and things to spend ink on (it runs out at about run 13).

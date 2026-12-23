@@ -170,6 +170,9 @@ button small { display: block; font: 700 13px/1.25 ui-rounded, system-ui, sans-s
 .p-cull { font-size: 22px; color: #ff4a8a; } .pinned .face { outline: 3px solid #e0a8ff; outline-offset: -6px; } .pinned::after { content: 'PINNED'; position: absolute; left: 50%; top: 46%; translate: -50% -50%; rotate: -12deg; padding: 1px 7px; border-radius: 6px; background: #7a3fd0; color: #fff; font-size: 11px; font-weight: 900; pointer-events: none; }
 .where { justify-content: safe center; } .where .hero { width: min(24vh, 200px); margin-bottom: -20px; } .place { width: min(330px, 100%); background: #2d3877; border: 3px solid var(--ink); border-radius: 18px; padding: 12px 16px; } .place > .portrait { width: min(20vh, 150px); } .place h3 { font: 900 20px/1.2 'Arial Black', system-ui, sans-serif; color: var(--gold); } .who-else { display: flex; gap: 2px; } .who-else span { width: 34px; }
 
+.what { display: grid; place-items: center; height: 100%; font: 900 clamp(22px, 4vh, 38px)/1 'Arial Black', system-ui, sans-serif; color: var(--gold); } .s-event .disc { background: #5a3f8f; }
+.event { justify-content: safe center; } .event > * { flex-shrink: 0; } .story { max-width: 560px; } .story p { margin-top: 8px; font-size: 16px; } .event .list { width: min(440px, 100%); } .event .list button:disabled { opacity: 0.45; } .event em { color: inherit; }
+
 /* ---- Between runs ---- */
 .i-ink { fill: #7a5cff; stroke: var(--ink); } .ink { color: #e6deff; } .have .ink { color: #c8b8ff; }
 .can-buy { color: var(--gold); white-space: nowrap; } .title .list { width: min(380px, 100%); } .title .hero { width: min(24vh, 220px); } .title .pair button:has(small) { font-size: 14px; }

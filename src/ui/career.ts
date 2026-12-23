@@ -1,6 +1,7 @@
 // Between runs: the Drawing Board (what ink buys), the Book (what you've done, and what there is to do), and how a run ended.
 import { BACKS, BACK_IDS, CARDS, CARD_IDS, type CardId, backFrom, frontOf } from '../game/cards';
 import { type Career, NOTES, NOTE_IDS, type NewStar, type Receipt, STARS, affordable, bringHome, finished, folkCost, known, rankCost, starsOf, upgrade } from '../game/career';
+import { EVENTS, EVENT_IDS } from '../game/events';
 import { ENEMIES } from '../game/enemies';
 import { BOARD, BOARD_IDS, FOLK, FOLK_IDS, type FolkId, LAYERS } from '../game/kit';
 import { PLACES } from '../game/places';
@@ -58,6 +59,8 @@ export function book(c: Career, leave: () => void): HTMLElement {
   s.append(el('div', 'head', `<h2>THE BOOK</h2><p>${done >= 1 ? 'Finished. Every page, front and back.' : `${Math.floor(done * 100)}% finished.`}</p><div class="progress"><i style="width:${done * 100}%"></i></div><p class="note">${c.runs} ${c.runs === 1 ? 'run' : 'runs'}, ${c.wins} won. Furthest: stop ${c.best}.${c.deepest > 0 ? ` Deepest win: layer ${c.deepest}.` : ''}</p>`));
   const notes = el('div', 'notes');
   for (const n of NOTE_IDS) { const got = c.notes.includes(n); notes.append(el('div', `note-page${got ? ' got' : ''}`, `<b>${got ? '✓ ' : ''}${NOTES[n].name}</b><span>${NOTES[n].text}</span>${got ? '' : inkOf(NOTES[n].ink)}`)); }
+  const sights = el('div', 'notes');
+  for (const e of EVENT_IDS) { const got = c.seen.includes(e); sights.append(el('div', `note-page${got ? ' got' : ' shut'}`, `<b>${got ? EVENTS[e].name : '?'}</b>`)); }
   const layers = el('div', 'notes');
   LAYERS.forEach((l, i) => layers.append(el('div', `note-page${c.deepest > i ? ' got' : c.open > i ? '' : ' shut'}`, `<b>${c.deepest > i ? '✓ ' : ''}LAYER ${i + 1}</b><span>${l}</span>`)));
   const cards = el('div', 'grid');
@@ -69,6 +72,7 @@ export function book(c: Career, leave: () => void): HTMLElement {
   const section = (name: string, note: string, inside: HTMLElement) => { const x = el('section', '', `<h3>${name}</h3><p>${note}</p>`); x.append(inside); return x; };
   s.append(section(`NOTES: ${c.notes.length} OF ${NOTE_IDS.length}`, 'Things to try. Each pays once.', notes),
     section('LAYERS', 'Win on the deepest you’ve got, and the next one opens. Each adds to all the ones above it, and pays 15% more ink.', layers),
+    section(`THINGS THAT HAVE HAPPENED: ${c.seen.length} OF ${EVENT_IDS.length}`, 'It’s marked with a ? on the way.', sights),
     section('CARDS', 'Play a card, either side up, and you get to know it. Three stars, and its front’s a little better for good.', cards), button('DONE', 'main', leave));
   return s;
 }

@@ -8,7 +8,7 @@ import { career, dropRun, loadRun, saveCareer, saveRun } from './save';
 import { Battle } from './ui/battle';
 import { board, book, ending, inkOf, layerPicker, starLines } from './ui/career';
 import { button, el } from './ui/dom';
-import { bolts, map, menu, rest, reward, shop, showCards, title, toolBar, toolbox, where } from './ui/screens';
+import { bolts, event, map, menu, rest, reward, shop, showCards, title, toolBar, toolbox, where } from './ui/screens';
 import { start, tune } from './ui/sound';
 
 const app = document.getElementById('app')!;
@@ -93,7 +93,7 @@ function show(): void {
     return;
   }
   tune('shop');
-  put(st.k, st.k === 'start' ? toolbox(r, show) : st.k === 'map' ? map(r, show) : st.k === 'where' ? where(r, show) : st.k === 'reward' ? reward(r, show, starLines(learnt)) : st.k === 'shop' ? shop(r, show) : rest(r, show), at);
+  put(st.k, st.k === 'start' ? toolbox(r, show) : st.k === 'map' ? map(r, show) : st.k === 'where' ? where(r, show) : st.k === 'event' ? event(r, show) : st.k === 'reward' ? reward(r, show, starLines(learnt)) : st.k === 'shop' ? shop(r, show) : rest(r, show), at);
 }
 
 addEventListener('pointerdown', start, { once: true });
