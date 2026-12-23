@@ -116,7 +116,7 @@ export function makeCard(r: Pick<Run, 'kit'>, uid: number, id: CardId): Card {
 /** How hard everybody is, odd rules and all. */
 function against(k: Kit): Harder {
   const h = hard(k.layer);
-  return { life: h.life * (odd(k, 'strong') ? 1.33 : 1) * (odd(k, 'glass') ? 0.75 : 1), power: h.power + (odd(k, 'glass') ? 2 : 0), bigPower: h.bigPower, bigLife: h.bigLife, mist: odd(k, 'mist') ? 1 : 0, energy: odd(k, 'strong') ? 1 : 0 };
+  return { life: h.life * (odd(k, 'strong') ? 1.33 : 1) * (odd(k, 'glass') ? 0.75 : 1) * (odd(k, 'slow') ? 0.67 : 1) * (odd(k, 'echo') ? 1.5 : 1), power: h.power + (odd(k, 'glass') ? 2 : 0), bigPower: h.bigPower, bigLife: h.bigLife + (odd(k, 'tall') ? 0.5 : 0), mist: odd(k, 'mist') ? 1 : 0, energy: (odd(k, 'strong') ? 1 : 0) - (odd(k, 'slow') ? 1 : 0), hand: odd(k, 'hands') ? 2 : 0, encore: odd(k, 'echo') ? 1 : 0 };
 }
 const noTally = (): Run['tally'] => ({ fights: 0, minis: 0, backs: 0, bought: 0, clean: 0, blow: 0, flips: 0, bosses: [] });
 /** Not everybody starts DOWNTOWN: two to choose from. */
@@ -128,8 +128,12 @@ export function newRun(seed: number, kit: Kit = bareKit()): Run {
     kit, looks: b.look, wind: b.wind, tally: noTally(), place: 'downtown', before: 0, seen: [], map, path: [], stage: { k: 'map' }, fight: null,
   };
   if (odd(kit, 'rich')) r.bolts = 150;
+  if (odd(kit, 'hands')) { r.maxHp = Math.round(life * 0.67); r.hp = Math.min(r.hp, r.maxHp); }
   if (odd(kit, 'mixed')) { const some = shuffled(dice, cardPool(r).filter((c) => CARDS[c].rarity === 'common' || CARDS[c].rarity === 'uncommon')); r.deck = [...some.slice(0, 11), 'turn' as const].map((id) => makeCard(r, r.uid++, id)); }
-  if (odd(kit, 'tools')) for (const t of offerTools(r, 3)) gainTool(r, t);
+  if (odd(kit, 'flicker')) { for (const id of shuffled(dice, cardPool(r).filter((c) => CARDS[c].rarity === 'rare')).slice(0, 3)) r.deck.push(makeCard(r, r.uid++, id)); for (let i = 0; i < 3; i++) r.deck.push({ uid: r.uid++, id: 'glitch', back: null }); }
+  if (odd(kit, 'seen')) for (const c of r.deck) if (canDraw(c, 'trace')) c.back = 'trace';
+  const some = (odd(kit, 'tools') ? 3 : 0) + (odd(kit, 'tall') ? 2 : 0);
+  if (some) for (const t of offerTools(r, some)) gainTool(r, t);
   // The head start: an ordinary back each, on different sorts of card if it can
   const plain = BACK_IDS.filter((x) => backRarity(x) === 'common' && !backFrom(x) && !backHero(x));
   for (const c of shuffled(dice, r.deck.filter((x) => x.id !== 'turn')).slice(0, odd(kit, 'backs') ? 99 : b.head)) if (canDraw(c, 'jab')) c.back = pick(dice, plain);

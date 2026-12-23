@@ -70,7 +70,7 @@ export interface Fight {
   erased: Held[];
   tools: ToolId[];
   /** What the tools need to remember. */
-  tally: { attacks: number; played: number; hurt: boolean; dashed: boolean; skills: number; /** (This turn) */ blanks: number; /** Ended the last turn with nothing in your hand. */ empty: boolean };
+  tally: { attacks: number; played: number; hurt: boolean; dashed: boolean; skills: number; /** (This turn) */ blanks: number; /** Ended the last turn with one card or none in your hand. */ empty: boolean };
   /** For the book: how often you've played what, the most you've turned over in a turn, and your biggest single hit. */
   plays: Partial<Record<CardId, number>>;
   most: number;
@@ -85,12 +85,12 @@ export interface Fight {
   events: FightEvent[];
 }
 
-export interface Harder { life: number; power: number; bigPower: number; bigLife?: number; /** (Odd rules) */ mist?: number; energy?: number }
+export interface Harder { life: number; power: number; bigPower: number; bigLife?: number; /** (Odd rules) */ mist?: number; energy?: number; hand?: number; encore?: number }
 const fighter = (hp: number, maxHp: number): Fighter => ({ hp, maxHp, block: 0, open: 0, dazed: 0, power: 0 });
 
 export function startFight(deck: readonly Card[], hp: number, maxHp: number, foes: readonly EnemyId[], dice: Dice, tools: readonly ToolId[] = [], harder: Harder = { life: 1, power: 0, bigPower: 0 }, hero: HeroId = 'ultraguy'): Fight {
   const f: Fight = {
-    dice, hero, spark: 0, wind: 0, you: fighter(hp, maxHp), foes: [], perks: { ...Object.fromEntries(PERKS.map((p) => [p, 0])) as Record<Perk, number>, turret: HEROES[hero].turrets }, energy: 0, turn: 0, flips: 0, scramble: 0, pin: 0, smudge: 0, drain: 0, junk: 0, harder: { life: harder.life, power: harder.power, bigPower: harder.bigPower, bigLife: harder.bigLife, mist: harder.mist, energy: harder.energy },
+    dice, hero, spark: 0, wind: 0, you: fighter(hp, maxHp), foes: [], perks: { ...Object.fromEntries(PERKS.map((p) => [p, 0])) as Record<Perk, number>, turret: HEROES[hero].turrets, encore: harder.encore ?? 0 }, energy: 0, turn: 0, flips: 0, scramble: 0, pin: 0, smudge: 0, drain: 0, junk: 0, harder: { life: harder.life, power: harder.power, bigPower: harder.bigPower, bigLife: harder.bigLife, mist: harder.mist, energy: harder.energy, hand: harder.hand },
     hand: [], draw: shuffled(dice, deck.map((c) => ({ ...c, over: false, ...(tools.includes('stamp') && { pad: (c.pad ?? 0) + 2 }) }))), discard: [], erased: [], choosing: 0, over: null, events: [],
     tools: [...tools], tally: { attacks: 0, played: 0, hurt: false, dashed: false, skills: 0, blanks: 0, empty: false }, plays: {}, most: 0, blow: 0, lost: 0,
   };
@@ -142,7 +142,7 @@ function count(f: Fight, per: Per | undefined, uid?: number, cost = 0): number {
 }
 /** What's on a side's damage in this hand (not counting the card itself). `cost`: the side's. */
 export function baseDamage(f: Fight, fx: Extract<Fx, { k: 'dmg' }>, cost: number, uid?: number, rear = false): number {
-  return fx.n + f.spark + count(f, fx.per, uid, cost) * (fx.more ?? 0) + (cost >= 2 && f.tools.includes('handles') ? 4 : 0) + (rear && f.tools.includes('both') ? 4 : 0) + (!f.tally.attacks && f.tools.includes('bell') ? 6 : 0);
+  return fx.n + f.spark + count(f, fx.per, uid, cost) * (fx.more ?? 0) + (cost >= 2 && f.tools.includes('handles') ? 4 : 0) + (rear && f.tools.includes('both') ? 5 : 0) + (!f.tally.attacks && f.tools.includes('bell') ? 6 : 0);
 }
 
 /** The same, for SHIELD. */
@@ -247,7 +247,7 @@ function beginTurn(f: Fight): void {
   if (plate) shield(f, 'you', plate);
   if (!f.tally.hurt && using(f, 'aegis')) shield(f, 'you', 4);
   f.tally.hurt = false;
-  drawCards(f, HEROES[f.hero].hand + f.perks.rope + (f.tools.includes('eye') ? 1 : 0) + (f.turn === 1 && using(f, 'rayline') ? 2 : 0) + (f.tally.empty && using(f, 'bobbin') ? 2 : 0));
+  drawCards(f, HEROES[f.hero].hand + (f.harder.hand ?? 0) + f.perks.rope + (f.tools.includes('eye') ? 1 : 0) + (f.turn === 1 && using(f, 'rayline') ? 3 : 0) + (f.tally.empty && using(f, 'bobbin') ? 2 : 0));
   if ((f.scramble || f.smudge || f.pin) && using(f, 'dish')) f.scramble = f.smudge = f.pin = 0;
   // (Somebody else's doing: it doesn't count as you turning them over)
   for (const c of shuffled(f.dice, f.hand).slice(0, f.scramble)) { c.over = !c.over; f.events.push({ t: 'flip', uid: c.uid }); }
@@ -281,8 +281,8 @@ export function play(f: Fight, uid: number, at?: number): boolean {
   if (f.events.slice(from).some((e) => e.t === 'hit' && e.who !== 'you')) f.spark -= f.perks.hum ? Math.ceil(sparked / 2) : sparked;
   if (spiky && !f.over) hurt(f, 'you', spiky);
   if (side.kind === 'attack' && ++f.tally.attacks % 3 === 0 && !f.over && using(f, 'blade')) for (const t of alive(f)) hurt(f, t, 6);
-  if (side.kind === 'skill' && ++f.tally.skills % 4 === 0 && !f.over && using(f, 'tile')) hurt(f, pick(f.dice, alive(f)), 9);
-  if (side.kind === 'blank' && !f.tally.blanks++ && !f.over && using(f, 'snips')) drawCards(f, 1);
+  if (side.kind === 'skill' && ++f.tally.skills % 3 === 0 && !f.over && using(f, 'tile')) hurt(f, pick(f.dice, alive(f)), 10);
+  if (side.kind === 'blank' && !f.tally.blanks++ && !f.over && using(f, 'snips')) drawCards(f, 2);
   if (side.kind === 'blank' && c.id !== 'glitch' && f.perks.sketch && !f.over) hurt(f, pick(f.dice, alive(f)), f.perks.sketch);
   if (c.pin) delete c.pin; else turnOver(f, c);
   // (The double jump)
@@ -345,7 +345,7 @@ export function endTurn(f: Fight): boolean {
   const cull = alive(f).reduce((n, i) => n + moveOf(f.foes[i]).acts.reduce((k, a) => k + (a.k === 'cull' ? a.n : 0), 0), 0);
   for (const c of shuffled(f.dice, f.hand).slice(0, cull)) if (!f.over) cut(f, c, 'cull');
   if (f.over) return true;
-  f.tally.empty = !f.hand.length;
+  f.tally.empty = f.hand.length < 2;
   for (const c of f.hand) delete c.pin;
   const mark = f.hand.find((c) => !facing(c).keep && c.id !== 'glitch'), stays = (c: Held) => !!facing(c).keep || (c === mark && using(f, 'index'));
   const kept = f.hand.filter(stays);

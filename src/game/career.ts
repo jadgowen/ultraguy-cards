@@ -1,5 +1,6 @@
 // What's kept from run to run. Every run earns INK, however it ends, and ink finishes the book: upgrades, neighbours, stars,
 // notes, layers. All of it can be seen, none of it's luck, and there's an end to it. Pure.
+import type { TwistId } from './twists';
 import { CARDS, CARD_IDS, type CardId } from './cards';
 import type { Fight } from './fight';
 import { score } from './daily';
@@ -11,7 +12,7 @@ import { EVENT_IDS, type EventId } from './events';
 import { ENEMIES, type EnemyId } from './enemies';
 import type { PlaceId } from './places';
 
-export interface Past { hero: HeroId; layer: number; end: 'desk' | 'won' | 'lost' | 'quit'; place: PlaceId; stop: number; of: number; /** Who got you. */ foe?: EnemyId; day?: string }
+export interface Past { hero: HeroId; layer: number; end: 'desk' | 'won' | 'lost' | 'quit'; place: PlaceId; stop: number; of: number; /** Who got you. */ foe?: EnemyId; day?: string; own?: true }
 export interface Career {
   version: number;
   ink: number;
@@ -39,13 +40,15 @@ export interface Career {
   desk: number;
   /** The last few runs, newest first. */
   log: Past[];
+  /** The odd rules you last turned on. */
+  odd: TwistId[];
   runs: number;
   wins: number;
   /** The furthest stop you've got to. */
   best: number;
 }
 export function newCareer(): Career {
-  return { version: 1, ink: 0, inkEver: 0, board: bareKit().board, folk: [], plays: {}, notes: [], seen: [], hero: 'ultraguy', seconds: [], second: [], open: 0, layer: 0, deepest: -1, days: {}, pages: 0, desk: -1, log: [], runs: 0, wins: 0, best: 0 };
+  return { version: 1, ink: 0, inkEver: 0, board: bareKit().board, folk: [], plays: {}, notes: [], seen: [], hero: 'ultraguy', seconds: [], second: [], open: 0, layer: 0, deepest: -1, days: {}, pages: 0, desk: -1, log: [], odd: [], runs: 0, wins: 0, best: 0 };
 }
 /** Whoever was playing before there was a book hasn't been playing for nothing. */
 export function fromBefore(runs: number, wins: number, best: number): Career {
@@ -158,6 +161,7 @@ const N = {
   pages: { name: 'ALL TWELVE', text: 'Find every page of the notebook. There’s one for every lieutenant you beat.', ink: 40, done: (_r, c) => c.pages >= PAGES.length },
   desk: { name: 'FRONT AND BACK', text: 'Finish THE LAST PAGE, on THE DESK.', ink: 150, done: desk },
   day: { name: 'ONE OF THOSE DAYS', text: 'Beat a lieutenant in a run of the day.', ink: 20, done: (r) => !!r.kit.day && beat(r) },
+  own: { name: 'MAKING IT UP', text: 'Beat CULL with three odd rules at once.', ink: 60, done: (r) => won(r) && !!r.kit.own && r.kit.twists!.length >= 3 },
   week: { name: 'REGULAR', text: 'Have a go at seven different runs of the day.', ink: 60, done: (_r, c) => Object.keys(c.days).length >= 7 },
   five: { name: 'HALFWAY DOWN', text: 'Win on layer 5.', ink: 40, done: (r) => won(r) && r.kit.layer >= 5 },
   ten: { name: 'A LONG WAY DOWN', text: 'Win on layer 10.', ink: 100, done: (r) => won(r) && r.kit.layer >= 10 },
@@ -186,10 +190,10 @@ export function endRun(c: Career, r: Run): Receipt {
   if (day && t.fights) c.days[day] = Math.max(c.days[day] ?? 0, score(r));
   if (t.fights || won(r)) {
     const foe = nodeAt(r)?.foes[0], st = r.stage;
-    c.log = [{ hero: r.kit.hero, layer: r.kit.layer, end: desk(r) ? 'desk' : won(r) ? 'won' : st.k === 'lost' && st.quit ? 'quit' : 'lost', place: r.place, stop: r.path.length, of: r.map.length, ...(st.k === 'lost' && !st.quit && foe && { foe }), ...(day && { day }) } as Past, ...c.log].slice(0, 12);
+    c.log = [{ hero: r.kit.hero, layer: r.kit.layer, end: desk(r) ? 'desk' : won(r) ? 'won' : st.k === 'lost' && st.quit ? 'quit' : 'lost', place: r.place, stop: r.path.length, of: r.map.length, ...(st.k === 'lost' && !st.quit && foe && { foe }), ...(day && { day }), ...(r.kit.own && { own: true }) } as Past, ...c.log].slice(0, 12);
   }
   if (won(r)) c.wins++;
-  if (won(r) && !day) {
+  if (won(r) && !day && !r.kit.own) {
     c.deepest = Math.max(c.deepest, r.kit.layer);
     if (r.kit.layer === c.open && c.open < LAYERS.length) opened = ++c.open;
   }

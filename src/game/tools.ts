@@ -16,7 +16,7 @@ const T = {
   // --- Common ---
   lantern: { name: 'FOG LANTERN', from: 'fog', tier: 'common', text: 'Every fight starts with everyone else DAZED for 1.' },
   vantage: { name: 'VANTAGE POINT', from: 'vantage', tier: 'common', text: 'Every fight starts with everyone else OPEN for 2.' },
-  rayline: { name: 'RAY LINE', from: 'ray', tier: 'common', text: 'Draw 2 more cards on the first turn of a fight.' },
+  rayline: { name: 'RAY LINE', from: 'ray', tier: 'common', text: 'Draw 3 more cards on the first turn of a fight.' },
   sky: { name: 'SQUARE OF SKY', from: 'skybox', tier: 'common', text: 'Heal 4 after every fight you win.' },
   heart: { name: 'GOLD HEART', from: 'mesh', tier: 'common', text: '10 more life, there and then.' },
   // --- Uncommon ---
@@ -33,12 +33,12 @@ const T = {
   badge: { name: 'WARDEN’S BADGE', from: 'warden', tier: 'common', text: 'Start every fight with 8 SHIELD.' },
   stamp: { name: 'RUBBER STAMP', from: 'stamp', tier: 'common', text: 'BLANKS give 2 more SHIELD.' },
   bell: { name: 'RINGER’S BELL', from: 'ringer', tier: 'common', text: 'Your first attack of a fight deals 6 more damage, every hit.' },
-  snips: { name: 'SNIPS’ SNIPS', from: 'snips', tier: 'uncommon', text: 'The first BLANK you play each turn also draws a card.' },
-  bobbin: { name: 'BOBBIN’S THREAD', from: 'bobbin', tier: 'uncommon', text: 'End a turn with nothing in your hand, and draw 2 more next turn.' },
+  snips: { name: 'SNIPS’ SNIPS', from: 'snips', tier: 'uncommon', text: 'The first BLANK you play each turn also draws 2 cards.' },
+  bobbin: { name: 'BOBBIN’S THREAD', from: 'bobbin', tier: 'uncommon', text: 'End a turn with one card or none in your hand, and draw 2 more next turn.' },
   windup: { name: 'WINDUP’S KEY', from: 'windup', tier: 'uncommon', text: '1 more energy every third turn.' },
-  tile: { name: 'A SPARE TILE', from: 'tessellate', tier: 'uncommon', text: 'Every fourth skill you play deals 9 damage to somebody.' },
+  tile: { name: 'A SPARE TILE', from: 'tessellate', tier: 'uncommon', text: 'Every third skill you play deals 10 damage to somebody.' },
   dish: { name: 'LISTENING DISH', from: 'moon', tier: 'uncommon', text: 'Nobody else can turn over, rub out or leave PINNED what’s in your hand. Start with 5 SHIELD.' },
-  both: { name: 'BOTH AT ONCE', from: 'zfight', tier: 'rare', text: 'Backs deal 4 more damage, every hit.' },
+  both: { name: 'BOTH AT ONCE', from: 'zfight', tier: 'rare', text: 'Backs deal 5 more damage, every hit.' },
   // --- And some more ---
   thump: { name: 'A GOOD THUMP', from: 'thumper', tier: 'common', text: 'Start every fight with 1 POWER.' },
   puff: { name: 'A DEEP BREATH', from: 'puffer', tier: 'common', text: 'The first time you lose life in a fight, gain 10 SHIELD.' },

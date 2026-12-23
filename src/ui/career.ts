@@ -4,7 +4,7 @@ import { type Career, NOTES, NOTE_IDS, type NewStar, type Receipt, STARS, afford
 import { EVENTS, EVENT_IDS } from '../game/events';
 import { deckOf, score } from '../game/daily';
 import type { Kit } from '../game/kit';
-import { TWISTS } from '../game/twists';
+import { TWISTS, TWIST_IDS, type TwistId } from '../game/twists';
 import { HEROES, type HeroId, SECOND_COST } from '../game/heroes';
 import { ENEMIES } from '../game/enemies';
 import { BOARD, BOARD_IDS, FOLK, FOLK_IDS, type FolkId, LAYERS } from '../game/kit';
@@ -120,7 +120,7 @@ export function book(c: Career, leave: () => void): HTMLElement {
     section('CARDS', 'Play a card, either side up, and you get to know it. Three stars, and its front’s a little better for good.', cards));
   if (c.log.length) {
     const past = el('div', 'log');
-    for (const p of c.log) past.append(el('div', `past ${p.end}`, `<span class="disc">${portrait(p.hero)}</span><span><b>${p.end === 'desk' ? 'Finished the last page' : p.end === 'won' ? 'Beat CULL' : p.end === 'quit' ? 'Put it down' : p.foe ? `${ENEMIES[p.foe].name} got you` : 'Lost'}</b><br>${PLACES[p.place].name}, stop ${p.stop} of ${p.of}. ${p.day ? 'A run of the day.' : p.layer ? `Layer ${p.layer}.` : 'The top layer.'}</span>`));
+    for (const p of c.log) past.append(el('div', `past ${p.end}`, `<span class="disc">${portrait(p.hero)}</span><span><b>${p.end === 'desk' ? 'Finished the last page' : p.end === 'won' ? 'Beat CULL' : p.end === 'quit' ? 'Put it down' : p.foe ? `${ENEMIES[p.foe].name} got you` : 'Lost'}</b><br>${PLACES[p.place].name}, stop ${p.stop} of ${p.of}. ${p.day ? 'A run of the day.' : p.own ? 'Odd rules.' : p.layer ? `Layer ${p.layer}.` : 'The top layer.'}</span>`));
     s.append(section('THE LAST FEW RUNS', 'Newest first.', past));
   }
   s.append(button('MOVE YOUR GAME', 'plain', move), button('DONE', 'main', leave));
@@ -153,6 +153,27 @@ export function today(c: Career, k: Kit, saved: boolean, begin: () => void): voi
       ...k.twists!.map((t) => el('div', 'tool', `<div><h4>${TWISTS[t].name}</h4><p>${marked(TWISTS[t].text)}</p></div>`)), el('p', 'note', best ? `Your best today: <b>${best}</b>` : 'You’ve not had a go at it yet.'));
     if (saved) box.append(el('p', 'note', 'You’re in the middle of a run. This’d be instead of it.'));
     box.append(button(saved ? 'LOSE THAT ONE, AND START' : 'START', 'main', () => { shut(); begin(); }));
+  }, 'BACK');
+}
+/** Any of the odd rules, as many as you like. */
+export function ownRules(c: Career, saved: boolean, begin: (picked: TwistId[]) => void): void {
+  overlay('ODD RULES', (box, shut) => {
+    const picked = new Set(c.odd), go = button('', 'main', () => { shut(); begin(TWIST_IDS.filter((t) => picked.has(t))); });
+    const say = () => { go.textContent = `${saved ? 'LOSE THAT RUN, AND START' : 'START'}${picked.size ? ` WITH ${picked.size}` : ''}`; go.disabled = !picked.size; };
+    const list = el('div', 'rules');
+    for (const t of TWIST_IDS) {
+      const b = button(`<h4>${TWISTS[t].name}</h4><p>${marked(TWISTS[t].text)}</p>`, 'rule', () => {
+        if (!picked.delete(t)) picked.add(t);
+        c.odd = [...picked];
+        b.setAttribute('aria-pressed', String(picked.has(t)));
+        sfx('select', 0.5, picked.has(t) ? 1.2 : 0.8);
+        say();
+      });
+      b.setAttribute('aria-pressed', String(picked.has(t)));
+      list.append(b);
+    }
+    say();
+    box.append(el('p', 'note', `Turn on as many as you like, and set out as ${HEROES[heroOf(c)].name}. It pays the same, but it doesn’t open any layers.`), list, go);
   }, 'BACK');
 }
 /** How deep to go. */

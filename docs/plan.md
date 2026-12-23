@@ -93,5 +93,11 @@ blank, and a run is you deciding what goes on them.
     `built` serves the real build, since there's no worker in dev.
     - CULL isn't mentioned as somebody to be, nor his cards, deck or notes, till he's turned up.
 
+17. **Every tool weighed** (a bot starting with each, 220 runs apiece). BOBBIN'S THREAD did nothing: it's one card or none now. SNIPS' SNIPS,
+    RAY LINE, A SPARE TILE and BOTH AT ONCE lifted. OVERDRIVE costs 1, and ULTRA FORM gives 2 POWER there and then: both were
+    worse than not having them.
+18. **ODD RULES**, on the title after three runs: turn on any of the fourteen (six of them new, and in the run of the day too) and set out
+    as yourself. Pays the same, opens no layers. The bot wins between 19% (SLOW NEWS) and 73% (BOTH HANDS FULL) of them, half bought.
+
 ## Next, roughly in order
-17. Whatever playtesting turns up.
+19. Whatever playtesting turns up.

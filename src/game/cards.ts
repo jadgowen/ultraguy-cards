@@ -96,7 +96,7 @@ const FRONTS = {
   dot: card('uncommon', 'DOT', 1, 'skill', '@dot', [{ k: 'heal', n: 6 }], true),
   wick: card('uncommon', 'WICK', 1, 'skill', '@wick', [{ k: 'open', n: 2, all: true }, { k: 'draw', n: 1 }]),
   // --- Rare ---
-  overdrive: only('ultraguy', card('rare', 'OVERDRIVE', 2, 'power', 'overdrive', [{ k: 'power', n: 3 }], true)),
+  overdrive: only('ultraguy', card('rare', 'OVERDRIVE', 1, 'power', 'overdrive', [{ k: 'power', n: 3 }], true)),
   walker: card('rare', 'THE WALKER', 3, 'attack', '@walker', [{ k: 'dmg', n: 14, times: 3 }], true),
   crystal: card('rare', 'FOCUS CRYSTAL', 0, 'skill', 'crystal', [{ k: 'energy', n: 2 }, { k: 'draw', n: 1 }], true),
   spring: only('ultraguy', card('rare', 'SPRING HEELS', 1, 'power', 'spring', [{ k: 'perk', what: 'spring', n: 1 }], true)),
@@ -115,7 +115,7 @@ const FRONTS = {
   // --- And some more of ULTRAGUY'S ---
   doubletake: only('ultraguy', card('uncommon', 'DOUBLE TAKE', 1, 'attack', 'combo', [{ k: 'dmg', n: 8 }, { k: 'flip', n: 1 }])),
   standfast: only('ultraguy', card('uncommon', 'STAND FAST', 2, 'skill', 'cover', [{ k: 'block', n: 14 }, { k: 'draw', n: 1 }])),
-  form: only('ultraguy', card('rare', 'ULTRA FORM', 2, 'power', 'overdrive', [{ k: 'perk', what: 'form', n: 1 }], true)),
+  form: only('ultraguy', card('rare', 'ULTRA FORM', 2, 'power', 'overdrive', [{ k: 'power', n: 2 }, { k: 'perk', what: 'form', n: 1 }], true)),
   // (He pours it all into one)
   walljump: only('ultraguy', card('common', 'WALL JUMP', 1, 'skill', 'boot', [{ k: 'block', n: 6, per: 'flips', more: 2 }])),
   fullcharge: only('ultraguy', card('uncommon', 'FULL CHARGE', 1, 'attack', 'charge', [{ k: 'dmg', n: 8, per: 'energy', more: 8 }, { k: 'spend' }])),

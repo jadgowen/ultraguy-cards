@@ -7,7 +7,7 @@ import { PLACES, type PlaceId } from './game/places';
 import { type Run, newRun, nodeAt, settle, travel } from './game/run';
 import { career, dropRun, loadRun, saveCareer, saveRun } from './save';
 import { Battle } from './ui/battle';
-import { board, book, ending, heroPicker, inkOf, layerPicker, starLines, today } from './ui/career';
+import { board, book, ending, heroPicker, inkOf, layerPicker, ownRules, starLines, today } from './ui/career';
 import { button, el } from './ui/dom';
 import { bolts, event, map, menu, rest, reward, shop, showCards, title, toolBar, toolbox, where } from './ui/screens';
 import { start, tune } from './ui/sound';
@@ -35,7 +35,7 @@ function home(): void {
   run = null;
   tune('title');
   const again = () => { saveCareer(); home(); };
-  put('title', title(loadRun(), { start: () => begin(), resume: () => { start(); run = loadRun(); show(); }, board: toBoard, book: toBook, today: career.runs ? () => { const k = kitFor(dayOf(new Date())); today(career, k, !!loadRun(), () => begin(k)); } : null }, inkOf(career.ink), affordable(career), finished(career),
+  put('title', title(loadRun(), { start: () => begin(), resume: () => { start(); run = loadRun(); show(); }, board: toBoard, book: toBook, today: career.runs ? () => { const k = kitFor(dayOf(new Date())); today(career, k, !!loadRun(), () => begin(k)); } : null, odd: career.runs >= 3 ? () => ownRules(career, !!loadRun(), (twists) => begin({ ...kitOf(career), twists, own: true })) : null }, inkOf(career.ink), affordable(career), finished(career),
     [...(career.runs ? [heroPicker(career, again)] : []), ...(career.open ? [layerPicker(career, again)] : [])], kitOf(career).hero), at);
 }
 function toBoard(): void {
@@ -72,7 +72,7 @@ function show(): void {
     clear();
     tune(st.k !== 'won' ? 'title' : r.place === 'desk' ? 'ending' : 'jingle_victory');
     run = null;
-    put('ending', ending(r, career, got, learnt, () => begin(r.kit.day ? r.kit : undefined), toBoard, home));
+    put('ending', ending(r, career, got, learnt, () => begin(r.kit.day ? r.kit : r.kit.own ? { ...kitOf(career), twists: r.kit.twists, own: true } : undefined), toBoard, home));
     return;
   }
   saveRun(r);

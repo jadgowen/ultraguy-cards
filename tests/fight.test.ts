@@ -210,7 +210,7 @@ describe('tools', () => {
   });
   test('and the ones a fight starts with', () => {
     const f = fight(['shot', 'shot', 'shot', 'shot', 'shot', 'shot', 'shot', 'shot'], W, 70, ['lantern', 'vantage', 'rayline']);
-    expect([f.foes[0].dazed, f.foes[0].open, f.hand.length]).toEqual([1, 2, 7]);
+    expect([f.foes[0].dazed, f.foes[0].open, f.hand.length]).toEqual([1, 2, 8]);
   });
 });
 test('they lose patience in the end', () => {
@@ -332,7 +332,7 @@ describe('what a page can do', () => {
     f.hand[0].over = true;
     const b = f.you.block;
     play(f, f.hand[0].uid);
-    expect([f.you.block - b, f.hand.length]).toEqual([4, 3]);
+    expect([f.you.block - b, f.hand.length]).toEqual([4, 4]);
     endTurn(f); endTurn(f);
     expect(f.energy).toBe(4);
     const g = with_(['shot'], ['dish']);
