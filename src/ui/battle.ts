@@ -12,7 +12,7 @@ import { TOOLS } from '../game/tools';
 import { GLOSSARY, coming, describe, intentWords, intents } from '../game/words';
 import { keep, kept } from '../save';
 import { HEROES } from '../game/heroes';
-import { art, icon, portrait } from './art';
+import { art, figure, icon, portrait } from './art';
 import { type CardEl, cardEl, marked, meanings, paint } from './cardView';
 import { button, el, wait as pause } from './dom';
 import type { PlaceId } from '../game/places';
@@ -78,6 +78,7 @@ export class Battle {
   private gone = false;
   /** They've tapped while it's acting something out: get on with it. */
   private hurry = false;
+  private lower = 0;
   /** Matches that have had their name up already, this fight. */
   private readonly named = new Set<MatchId>();
   private drag: { uid: number; id: number; x: number; y: number; moved: boolean; was: boolean } | null = null;
@@ -146,7 +147,7 @@ export class Battle {
   private body(cls: string, name: string, art: string, big: boolean): Body {
     const root = el('div', `body ${cls}${big ? ' big' : ''}`);
     const intent = cls === 'foe' ? el('div', 'intent') : undefined;
-    const sprite = el('div', 'sprite', portrait(art)), under = el('div', 'under'), bar = el('div', 'bar'), life = el('span', 'life'), ghost = el('div', 'ghost'), shield = el('div', 'shield'), marks = el('div', 'marks'), coming = el('div', 'coming');
+    const sprite = el('div', 'sprite', cls === 'you' ? figure(art) : portrait(art)), under = el('div', 'under'), bar = el('div', 'bar'), life = el('span', 'life'), ghost = el('div', 'ghost'), shield = el('div', 'shield'), marks = el('div', 'marks'), coming = el('div', 'coming');
     bar.append(el('i'), ghost, life);
     under.append(shield, bar, coming);
     if (intent) root.append(intent);
@@ -474,10 +475,14 @@ export class Battle {
     setTimeout(() => (side.erase ? e.classList.add('erased') : this.toDiscard(e)), 620);
     if (side.erase) setTimeout(() => e.remove(), 1100);
     if (side.kind === 'attack') {
+      // (Up comes the cannon)
+      clearTimeout(this.lower);
+      this.you.root.classList.add('aiming');
+      this.lower = window.setTimeout(() => this.you.root.classList.remove('aiming'), 620);
       this.you.sprite.animate([{ translate: '0' }, { translate: '-8px 0', offset: 0.25 }, { translate: '20px -4px', offset: 0.55 }, { translate: '0' }], { duration: 300, easing: 'ease-out' });
       sfx(side.cost > 1 ? 'chargeShot' : 'shoot', 0.7);
       const hit = [...new Set(this.f.events.flatMap((x) => ((x.t === 'hit' || x.t === 'miss') && x.who !== 'you' && this.foes[x.who] ? [x.who] : [])))];
-      if (hit.length) { this.fx.shoot(this.you.sprite, hit.map((i) => this.foes[i].sprite), was, side.cost > 1); await this.wait(170); if (this.gone) return; }
+      if (hit.length) { this.fx.shoot(this.you.sprite, hit.map((i) => this.foes[i].sprite), was, side.cost > 1, this.f.hero === 'ultraguy'); await this.wait(170); if (this.gone) return; }
     } else if (side.kind === 'power') { sfx('ready', 0.6); this.fx.ring(this.you.sprite, '#ffd23f', 3); }
     else this.you.sprite.animate([{ scale: '1' }, { scale: '1.05 0.94' }, { scale: '0.97 1.05' }, { scale: '1' }], { duration: 320 });
     if (kept.tips === 0) this.nextTip(1);

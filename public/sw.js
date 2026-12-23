@@ -16,7 +16,7 @@ self.addEventListener('install', (e) => {
   self.skipWaiting();
   e.waitUntil((async () => {
     await keepPage(await fetch(here('./'), { cache: 'no-cache' }));
-    await (await caches.open(KEPT)).addAll(['cards.webp', 'manifest.webmanifest', 'icon-192.png', 'icon-180.png'].map(here));
+    await (await caches.open(KEPT)).addAll(['cards.webp', 'heroes.webp', 'manifest.webmanifest', 'icon-192.png', 'icon-180.png'].map(here));
   })());
 });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {

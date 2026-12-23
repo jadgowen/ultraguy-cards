@@ -35,8 +35,9 @@ export class Fx {
     }
   }
   /** A front fires a bolt. A back's a paper dart. */
-  shoot(from: HTMLElement, to: HTMLElement[], back: boolean, big: boolean): void {
+  shoot(from: HTMLElement, to: HTMLElement[], back: boolean, big: boolean, /** Out of a cannon, up at his shoulder. */ cannon = false): void {
     const a = this.middle(from);
+    if (cannon) { a.x += a.r * 0.3; a.y -= a.r * 0.6; }
     for (const t of to) {
       const b = this.middle(t), x = a.x + a.r * 0.6, dx = b.x - x, dy = b.y - a.y, tilt = Math.atan2(dy, dx) * 180 / Math.PI, up = back ? -46 : 0;
       this.bit(`${back ? 'dart' : 'bolt'}${big ? ' big' : ''}`, x, a.y, [

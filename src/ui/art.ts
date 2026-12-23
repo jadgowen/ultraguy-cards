@@ -12,6 +12,10 @@ export function portrait(who: string, cls = ''): string {
   return `<div class="portrait ${cls}" role="img" aria-label="${who}" style="background-position:${(i % 11) * 10}% ${Math.floor(i / 11) * 20}%"></div>`;
 }
 
+/** You, in a fight: all of you, and facing them. (public/heroes.webp: in this order, and then ULTRAGUY with his cannon up) */
+const FIGURES = ['ultraguy', 'rivet', 'pip', 'cull'];
+export const figure = (who: string): string => `<div class="portrait figure f-${who}" role="img" aria-label="${who}" style="--at:${FIGURES.indexOf(who) * 25}%"></div>`;
+
 const star = (x: number, y: number, r: number, n = 8, inner = 0.5): string =>
   Array.from({ length: n * 2 }, (_, i) => { const a = (i * Math.PI) / n - Math.PI / 2, q = i % 2 ? r * inner : r; return `${i ? 'L' : 'M'}${(x + Math.cos(a) * q).toFixed(1)} ${(y + Math.sin(a) * q).toFixed(1)}`; }).join('') + 'Z';
 const p = (cls: string, d: string): string => `<path class="${cls}" d="${d}"/>`;

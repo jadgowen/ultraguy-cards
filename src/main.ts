@@ -16,6 +16,7 @@ import { start, tune } from './ui/sound';
 
 const app = document.getElementById('app')!;
 app.style.setProperty('--portraits', `url("${new URL(`${import.meta.env.BASE_URL}cards.webp`, location.href).href}")`);
+app.style.setProperty('--heroes', `url("${new URL(`${import.meta.env.BASE_URL}heroes.webp`, location.href).href}")`);
 let run: Run | null = null, battle: Battle | null = null, learnt: NewStar[] = [];
 
 /** Clears the way for the next screen. Gives back how far down the last one was, if this is the same one again. */

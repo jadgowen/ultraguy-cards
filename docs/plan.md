@@ -165,3 +165,10 @@ blank, and a run is you deciding what goes on them.
 ## Next, roughly in order
 38. Two-sided music for the other places, if DOWNTOWN's goes down well.
 39. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+
+## You, in a fight (`public/heroes.webp`)
+
+Five pictures in a row, 400px each: ULTRAGUY, RIVET, PIP, CULL, and ULTRAGUY with his cannon up (shown while an attack's going off).
+They're Ultraguy 3D's own models, taken with its `src/render/cardArt.ts`, turned the other way so they face the enemies: `turn` -0.7, -0.6,
+-0.7, -0.6 and -0.95, all of them in the picture (no `top`), CULL `near` 0.95. For the last one `charge` is 0.16 (that's what raises the arm),
+and it's slid across until his feet are where they are in the first.
