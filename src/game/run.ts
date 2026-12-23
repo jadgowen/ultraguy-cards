@@ -63,7 +63,7 @@ export interface Run {
   stage: Stage;
   fight: Fight | null;
 }
-export const VERSION = 9;
+export const VERSION = 10;
 
 /** Somebody big in one lane; RIVET'S, whichever way you go; DOT'S in one lane early, and in all of them before the end. */
 function buildMap(d: Dice, at: PlaceId): Node[][] {
@@ -370,5 +370,7 @@ export function upToDate(r: Run): Run | null {
   }
   // (8: before there was MIST)
   if (r.version === 8) { r.version = 9; for (const e of r.fight?.foes ?? []) e.mist = 0; }
+  // (9: when CULL wasn't somebody you could be)
+  if (r.version === 9) { r.version = 10; if (r.fight) Object.assign(r.fight.perks, { scrap: 0, lens: 0 }); }
   return r.version === VERSION ? r : null;
 }

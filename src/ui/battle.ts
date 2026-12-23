@@ -38,6 +38,8 @@ const LASTING: Record<Perk, { name: string; mark: string; title: string }> = {
   cling: { name: 'STATIC CLING', mark: 'CLING', title: 'SPARK for every card you turn over' },
   encore: { name: 'ENCORE', mark: 'ENCORE', title: 'Your first card each turn happens twice' },
   form: { name: 'ULTRA FORM', mark: 'FORM', title: 'More POWER every turn' },
+  scrap: { name: 'NO WASTE', mark: 'WASTE', title: 'SHIELD for every card DELETED' },
+  lens: { name: 'THE RED LIGHT', mark: 'LIGHT', title: 'Damage to everyone for every card DELETED' },
   hum: { name: 'STILL HUMMING', mark: 'HUM', title: 'Attacks only use up half your SPARK' },
 };
 
@@ -132,6 +134,7 @@ export class Battle {
       if (who === 'you') {
         if (f.spark) m.push(`<span class="mark m-spark" title="SPARK: ${GLOSSARY.SPARK}">${icon('spark')}${f.spark}</span>`);
         if (f.perks.turret) m.push(`<span class="mark m-turret" title="TURRETS: ${GLOSSARY.TURRETS}">${icon('turret')}${f.perks.turret}</span>`);
+        if (f.hero === 'cull' && f.erased.length) m.push(`<span class="mark" title="DELETED this fight">${icon('cull')}${f.erased.length}</span>`);
         for (const k of PERKS) if (f.perks[k] && LASTING[k].mark) m.push(`<span class="mark" title="${LASTING[k].title}">${LASTING[k].mark} ${f.perks[k]}</span>`);
       }
       b.marks.innerHTML = m.join('');
@@ -195,7 +198,7 @@ export class Battle {
       e.classList.toggle('picked', h.uid === this.picked);
     }
     this.foes.forEach((b, i) => { b.root.classList.toggle('target', !!ac && aimed(facing(ac)) && f.foes[i].hp > 0); b.root.classList.toggle('aimed', !!ac && aimed(facing(ac)) && i === at); });
-    if (f.choosing) this.say('<h4>TURN ONE OVER</h4><p>Choose a card in your hand.</p>');
+    if (f.choosing) this.say(f.cutting ? '<h4>DELETE ONE</h4><p>Choose a card in your hand. It’s gone till the fight’s over.</p>' : '<h4>TURN ONE OVER</h4><p>Choose a card in your hand.</p>');
     else if (c && !this.drag?.moved) {
       const other = otherSide(c), here = facing(c);
       const how = c.uid !== this.picked ? '' : !canPlay(f, c.uid) ? 'Not enough energy.' : aimed(here) && alive(f).length > 1 ? 'Now tap who it’s for.' : 'Tap it again to play it.';
@@ -214,7 +217,7 @@ export class Battle {
     const m = (['power', 'open', 'dazed'] as const).filter((k) => e[k] > 0).map((k) => `<p><em>${k.toUpperCase()} ${e[k]}</em> ${GLOSSARY[k.toUpperCase()]}</p>`).join('');
     const said = intentWords(this.f, e), means = ['PINNED', 'GLITCH', 'GLITCHES'].filter((w) => new RegExp(`\\b${w}\\b`).test(said)).map((w) => `<p><em>${w}</em> ${GLOSSARY[w]}</p>`).join('');
     const always = (e.guard ? `<p><em>${e.guard === 'front' ? 'FRONTS' : 'BACKS'} GLANCE OFF</em> ${GLOSSARY[e.guard === 'front' ? 'FRONTS' : 'BACKS']}</p>` : '') + (e.spikes ? `<p><em>SPIKES ${e.spikes}</em> ${GLOSSARY.SPIKES}</p>` : '');
-    const copies = ENEMIES[e.id].traces ? '<p>It copies whatever you played last. An attack, it draws back at you; the dearer it was, the harder. Give it a BLANK, and nothing comes to it.</p>' : '';
+    const copies = ENEMIES[e.id].traces ? '<p>It copies whatever you played last. An attack, it draws back at you; the dearer it was, the harder. Give it a BLANK, and nothing comes to it. (Till turn 15. Then it’s had enough of those.)</p>' : '';
     const left = ENEMIES[e.id].leaves ? `<p>Comes apart into ${ENEMIES[e.id].leaves!.length}.</p>` : '';
     return `<h4>${ENEMIES[e.id].name}</h4><p>${marked(said)}</p>${copies}${means}${always}${m}${left}`;
   }
@@ -479,13 +482,13 @@ export class Battle {
         sfx('glitch', 0.5);
         return 130;
       }
-      case 'cull': {
+      case 'cut': case 'cull': {
         const c = this.cards.get(e.uid);
         if (c) { c.classList.add('erased'); this.cards.delete(e.uid); setTimeout(() => c.remove(), 500); }
         this.shown = this.shown.filter((u) => u !== e.uid);
-        this.pop(this.you, 'DELETED', 'p-cull');
-        sfx('glitch', 0.8, 0.8);
-        return 240;
+        if (e.t === 'cull') this.pop(this.you, 'DELETED', 'p-cull');
+        sfx('glitch', e.t === 'cull' ? 0.8 : 0.4, e.t === 'cull' ? 0.8 : 1.4);
+        return e.t === 'cull' ? 240 : 150;
       }
       case 'junk': this.pop(this.you, e.n === 1 ? 'A GLITCH' : `${e.n} GLITCHES`, 'p-dazed'); sfx('glitch', 0.5); return 200;
       case 'drain': this.pop(this.you, `${e.n} LESS ENERGY`, 'p-dazed'); this.energy.innerHTML = `<b>${this.f.energy}</b>`; sfx('zap', 0.5); return 200;

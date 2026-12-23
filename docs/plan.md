@@ -76,5 +76,11 @@ blank, and a run is you deciding what goes on them.
    happens). FIGHTS: QUICK, in the menu. The last dozen runs, in the book. And MOVE YOUR GAME, at the bottom of the book: the lot, as a
    line of text, to paste into another browser (`src/game/carry.ts`).
 
+14. **CULL, to play as**, for whoever finishes THE LAST PAGE. 66 life. DELETES its own cards for the rest of the fight, and what's left
+   hits harder for every one that's gone; some of them do something on the way out (`gone`, in cards.ts). Fifteen cards, three backs. When
+   the other CULL deletes one of yours, that counts too. For the bot: 13% with nothing bought, 84% with all of it. Not in the run
+   of the day: it'd give the ending away.
+   - THE LAST PAGE gets bored of BLANKS at turn 15, or you could've stood there handing it them for ever.
+
 ## Next, roughly in order
-14. CULL, to play as, for whoever finishes the last page.
+15. Whatever playtesting turns up.

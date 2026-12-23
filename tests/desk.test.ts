@@ -31,9 +31,14 @@ describe('THE LAST PAGE', () => {
     expect(f.foes[0].open).toBe(1);
     expect(f.foes[0].move).toBe('wait1');
   });
+  test('gets bored of BLANKS', () => {
+    const f = fight('guard');
+    for (let n = 0; n < 60 && !f.over; n++) { const c = f.hand[0]; if (c) { c.over = true; play(f, c.uid); } endTurn(f); }
+    expect(f.over).toBe('lost');
+  });
   test('has something to say to everything', () => {
     const d = ENEMIES.page;
-    for (const hurt of [1, 0.5, 0.1]) for (const kind of ['attack', 'skill', 'power', 'blank']) for (const cost of [0, 1, 2, 3, 4]) expect(d.moves[d.traces!({ kind, cost }, hurt)]).toBeDefined();
+    for (const hurt of [1, 0.5, 0.1]) for (const kind of ['attack', 'skill', 'power', 'blank']) for (const cost of [0, 1, 2, 3, 4]) expect(d.moves[d.traces!({ kind, cost }, hurt, cost > 2)]).toBeDefined();
   });
 });
 describe('the notebook', () => {
@@ -77,7 +82,7 @@ describe('the notebook', () => {
   test('and it can be finished', () => {
     const kit = (part: number, layer = 0): Kit => ({ ...bareKit(), roam: true, desk: true, layer, folk: [...FOLK_IDS], board: Object.fromEntries(BOARD_IDS.map((b) => [b, Math.round(BOARD[b].costs.length * part)])) as Kit['board'] });
     let done = 0;
-    for (const [part, layer] of full ? [[0.5, 0], [1, 0], [1, 5]] : [[1, 0]]) for (const hero of full ? (['ultraguy', 'rivet', 'pip'] as const) : (['ultraguy'] as const)) {
+    for (const [part, layer] of full ? [[0.5, 0], [1, 0], [1, 5]] : [[1, 0]]) for (const hero of full ? (['ultraguy', 'rivet', 'pip', 'cull'] as const) : (['ultraguy'] as const)) {
       const all = Array.from({ length: full ? 200 : 12 }, (_, i) => botRun(i * 7919 + 1, { ...kit(part, layer), hero })), there = all.filter((o) => o.run.place === 'desk'), last = there.map((o) => o.fights.at(-1)!).filter((b) => b.foes === 'page');
       done += all.filter((o) => o.won).length;
       if (full) console.log(`desk: ${hero}, ${part * 100}% bought, layer ${layer}: got there ${there.length} of ${all.length}, won ${last.filter((b) => b.won).length}, ${(last.reduce((n, b) => n + b.turns, 0) / last.length).toFixed(1)} turns, costs ${(last.reduce((n, b) => n + b.cost, 0) / last.length).toFixed(0)}`);

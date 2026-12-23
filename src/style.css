@@ -214,6 +214,7 @@ button small { display: block; font: 700 13px/1.25 ui-rounded, system-ui, sans-s
 
 /* Upright: them along the top, him underneath */
 @media (max-aspect-ratio: 1/1) {
+  .you .marks { align-self: flex-start; width: max-content; max-width: 78vw; justify-content: flex-start; }
   .battle { --lunge: 0 44px; }
   .arena { flex-direction: column-reverse; align-items: stretch; justify-content: space-between; padding: 4px 12px 0; }
   .body.you .pop:not(.p-hit, .p-block) { left: 0; font-size: 18px; }

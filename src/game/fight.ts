@@ -31,7 +31,7 @@ export type FightEvent =
   | { t: 'flip'; uid: number }
   | { t: 'draw'; uid: number }
   | { t: 'shuffle' }
-  | { t: 'pin' | 'smudge' | 'cull'; uid: number }
+  | { t: 'pin' | 'smudge' | 'cull' | 'cut'; uid: number }
   | { t: 'junk' | 'drain'; n: number }
   | { t: 'face'; who: number; to: 'front' | 'back' }
   | { t: 'spikes'; who: number; n: number }
@@ -79,6 +79,8 @@ export interface Fight {
   lost: number;
   /** You've to turn over this many of your hand before anything else. */
   choosing: number;
+  /** (Or to DELETE them) */
+  cutting?: true;
   over: null | 'won' | 'lost';
   events: FightEvent[];
 }
@@ -132,6 +134,7 @@ function count(f: Fight, per: Per | undefined, uid?: number): number {
     case 'hand': return f.hand.filter((c) => c.uid !== uid).length;
     case 'flips': return f.flips;
     case 'turrets': return f.perks.turret;
+    case 'cut': return f.erased.length;
     case undefined: return 0;
   }
 }
@@ -190,6 +193,19 @@ function turnOver(f: Fight, c: Held): void {
   for (const fx of was.turned ?? []) {
     if (f.over) return;
     if (fx.k === 'dmg') for (const t of alive(f)) hurt(f, t, cardDamage(fx.n, f.you, f.foes[t], rear)); else effect(f, fx, 0, rear);
+  }
+}
+/** It's DELETED, and whatever comes of that. */
+function cut(f: Fight, c: Held, t: 'cut' | 'cull' = 'cut'): void {
+  const side = facing(c);
+  f.hand = f.hand.filter((h) => h !== c);
+  f.erased.push(c);
+  f.events.push({ t, uid: c.uid });
+  if (f.perks.scrap) shield(f, 'you', f.perks.scrap);
+  if (f.perks.lens) for (const i of alive(f)) hurt(f, i, f.perks.lens);
+  for (const fx of side.gone ?? []) {
+    if (f.over) break;
+    if (fx.k === 'dmg') for (const i of alive(f)) hurt(f, i, cardDamage(fx.n, f.you, f.foes[i], c.over)); else effect(f, fx, 0, c.over);
   }
 }
 function drawCards(f: Fight, n: number): void {
@@ -271,7 +287,7 @@ export function play(f: Fight, uid: number, at?: number): boolean {
   else (side.erase ? f.erased : f.discard).push(c);
   if (!f.over) for (const i of alive(f)) {
     const e = f.foes[i], d = ENEMIES[e.id];
-    if (d.traces) { e.move = d.traces(side, e.hp / e.maxHp); e.drawn = side.art; f.events.push({ t: 'trace', who: i, art: side.art }); }
+    if (d.traces) { e.move = d.traces(side, e.hp / e.maxHp, f.turn >= PATIENCE); e.drawn = side.art; f.events.push({ t: 'trace', who: i, art: side.art }); }
   }
   return true;
 }
@@ -301,15 +317,19 @@ function effect(f: Fight, fx: Fx, cost: number, rear: boolean, at?: number): voi
     case 'perk': f.perks[fx.what] += fx.n; f.events.push({ t: 'perk', what: fx.what }); break;
     case 'flipHand': for (const c of [...f.hand]) turnOver(f, c); break;
     case 'flip': f.choosing = Math.min(fx.n, f.hand.length); break;
+    case 'cutHand': for (const c of [...f.hand]) if (!f.over) cut(f, c); break;
+    case 'cut': f.choosing = Math.min(fx.n, f.hand.length); if (f.choosing) f.cutting = true; break;
   }
 }
 
-/** Turns over the one you chose. */
+/** Turns over the one you chose (or DELETES it). */
 export function choose(f: Fight, uid: number): boolean {
   const c = f.hand.find((h) => h.uid === uid);
   if (!f.choosing || !c) return false;
   f.choosing--;
-  turnOver(f, c);
+  if (f.cutting) cut(f, c); else turnOver(f, c);
+  if (f.over || !f.hand.length) f.choosing = 0;
+  if (!f.choosing) delete f.cutting;
   return true;
 }
 
@@ -318,7 +338,8 @@ export function endTurn(f: Fight): boolean {
   if (f.over || f.choosing) return false;
   // (What's left showing in your hand, somebody might have been waiting for)
   const cull = alive(f).reduce((n, i) => n + moveOf(f.foes[i]).acts.reduce((k, a) => k + (a.k === 'cull' ? a.n : 0), 0), 0);
-  for (const c of shuffled(f.dice, f.hand).slice(0, cull)) { f.hand = f.hand.filter((h) => h !== c); f.erased.push(c); f.events.push({ t: 'cull', uid: c.uid }); }
+  for (const c of shuffled(f.dice, f.hand).slice(0, cull)) if (!f.over) cut(f, c, 'cull');
+  if (f.over) return true;
   f.tally.empty = !f.hand.length;
   for (const c of f.hand) delete c.pin;
   f.discard.push(...f.hand.filter((c) => !facing(c).keep));

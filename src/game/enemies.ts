@@ -53,7 +53,7 @@ export interface EnemyDef {
   leaves?: readonly string[];
   moves: Record<string, Move>;
   /** Does whatever this comes to, every time you play a card. */
-  traces?(side: { kind: string; cost: number }, hurt: number): string;
+  traces?(side: { kind: string; cost: number }, hurt: number, bored: boolean): string;
   /** What it does on its `turn`th turn (from 0). `hurt`: how much of its life's left, 0..1. */
   next(turn: number, hurt: number, d: Dice, last: string | null): string;
 }
@@ -634,7 +634,8 @@ const DEFS = {
   page: {
     name: 'THE LAST PAGE', hp: [560, 560], art: 'lastpage', colour: '#fff3c4', big: true,
     moves: { ...traced(1), ...traced(2), ...traced(3) },
-    traces: (s, h) => `${s.kind === 'attack' ? ['doodle', 'pencil', 'ink', 'margins'][Math.min(3, s.cost)] : { skill: 'shade', power: 'under' }[s.kind] ?? 'blank'}${bold(h)}`,
+    // (Nobody gets to hand it BLANKS for ever)
+    traces: (s, h, bored) => `${s.kind === 'attack' ? ['doodle', 'pencil', 'ink', 'margins'][Math.min(3, s.cost)] : { skill: 'shade', power: 'under' }[s.kind] ?? (bored ? 'wait' : 'blank')}${bold(h)}`,
     next: (_t, h) => `wait${bold(h)}`,
   },
 } satisfies Record<string, EnemyDef>;

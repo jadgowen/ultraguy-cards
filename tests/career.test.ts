@@ -4,7 +4,7 @@ import { CARDS, CARD_IDS, backOf, frontOf } from '../src/game/cards';
 import { type Career, NOTE_IDS, affordable, bringHome, canBe, drawUp, endRun, finished, folkCost, fromBefore, kitOf, learn, newCareer, rankCost, swapDeck, upgrade } from '../src/game/career';
 import { endTurn, startFight } from '../src/game/fight';
 import { HERO_IDS, SECOND_COST } from '../src/game/heroes';
-import { BOARD_IDS, FOLK_IDS, LAYERS, type Kit, bareKit } from '../src/game/kit';
+import { BOARD, BOARD_IDS, FOLK_IDS, LAYERS, type Kit, bareKit } from '../src/game/kit';
 import { lookAgain, newRun, offerBacks, offerCards, offerTools, orange, settle, go, takeTool, toolPrice } from '../src/game/run';
 import { describe as print } from '../src/game/words';
 import { botRun } from './bot';
@@ -174,7 +174,7 @@ test('it gets somewhere', { timeout: 120000 }, () => {
   const at = Array.from({ length: RUNS }, () => ({ ink: 0, open: 0, won: 0, done: 0, board: 0 }));
   for (let s = 0; s < LIVES; s++) career(s + 1, RUNS, (c, n, won) => { const a = at[n]; a.ink += c.inkEver; a.open += c.open; a.won += won ? 1 : 0; a.done += finished(c); a.board += BOARD_IDS.reduce((k, b) => k + c.board[b], 0) + c.folk.length + c.seconds.length; });
   if (report) {
-    for (const n of [0, 1, 2, 4, 7, 11, 15, 19, 24, 29, 39, 49, 59]) { const a = at[n]; console.log(`after run ${String(n + 1).padStart(2)}: ink ${(a.ink / LIVES).toFixed(0).padStart(5)}, bought ${(a.board / LIVES).toFixed(1).padStart(4)} of 36, layer ${(a.open / LIVES).toFixed(1)}, book ${((100 * a.done) / LIVES).toFixed(0)}%`); }
+    for (const n of [0, 1, 2, 4, 7, 11, 15, 19, 24, 29, 39, 49, 59]) { const a = at[n]; console.log(`after run ${String(n + 1).padStart(2)}: ink ${(a.ink / LIVES).toFixed(0).padStart(5)}, bought ${(a.board / LIVES).toFixed(1).padStart(4)} of ${BOARD_IDS.reduce((n, b) => n + BOARD[b].costs.length, 0) + FOLK_IDS.length + HERO_IDS.length}, layer ${(a.open / LIVES).toFixed(1)}, book ${((100 * a.done) / LIVES).toFixed(0)}%`); }
     const W = (k: Kit) => { let w = 0; for (let i = 0; i < 400; i++) if (botRun(i * 7919 + 1, k).won) w++; return `${(w / 4).toFixed(0)}%`; };
     console.log('nothing bought:', [0, 1, 2, 5].map((l) => `L${l} ${W({ ...bareKit(), layer: l })}`).join(', '));
     console.log('everything bought:', [0, 2, 4, 5, 6, 7, 8, 10, 12, 14].map((l) => `L${l} ${W(full(l))}`).join(', '));

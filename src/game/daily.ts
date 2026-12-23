@@ -17,7 +17,7 @@ export function seedOf(day: string): number {
 export function kitFor(day: string): Kit {
   const d: Dice = { seed: seedOf(day) };
   below(d, 9);
-  const hero = pick(d, HERO_IDS);
+  const hero = pick(d, HERO_IDS.filter((h) => h !== 'cull')); // (it'd give the ending away)
   return {
     ...bareKit(), hero, ...(roll(d) < 0.4 && { second: true as const }), roam: true, day, folk: [...FOLK_IDS], twists: shuffled(d, TWIST_IDS).slice(0, 2),
     board: Object.fromEntries(BOARD_IDS.map((b) => [b, b === 'toolbox' ? 0 : Math.floor(BOARD[b].costs.length / 2)])) as Kit['board'],

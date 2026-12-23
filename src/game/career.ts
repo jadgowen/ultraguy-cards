@@ -91,7 +91,7 @@ export const affordable = (c: Career): number =>
   + (SECOND_COST <= c.ink ? HERO_IDS.filter((h) => canBe(c, h) && !c.seconds.includes(h)).length : 0);
 
 // --- Who you can be ---
-export const canBe = (c: Career, h: HeroId): boolean => h === 'ultraguy' || (h === 'rivet' ? ['vertex'] : ['edge', 'face', 'ray', 'normal', 'spline']).some((n) => c.notes.includes(n as NoteId));
+export const canBe = (c: Career, h: HeroId): boolean => h === 'ultraguy' || (h === 'cull' ? ['desk'] : h === 'rivet' ? ['vertex'] : ['edge', 'face', 'ray', 'normal', 'spline']).some((n) => c.notes.includes(n as NoteId));
 
 // --- Knowing a card ---
 export const STARS = [{ plays: 10, ink: 2 }, { plays: 30, ink: 4 }, { plays: 60, ink: 8 }] as const;
@@ -138,6 +138,7 @@ const N = {
   minis: { name: 'BIG GAME', text: 'Beat somebody big in every act of a run.', ink: 40, done: (r) => r.tally.minis >= 3 },
   rivet: { name: 'A PROPER JOB', text: 'Beat CULL as RIVET.', ink: 60, done: (r) => won(r) && r.kit.hero === 'rivet' },
   pip: { name: 'BWEE', text: 'Beat CULL as PIP.', ink: 60, done: (r) => won(r) && r.kit.hero === 'pip' },
+  again: { name: 'TAKE TWO', text: 'Beat CULL as CULL.', ink: 60, done: (r) => won(r) && r.kit.hero === 'cull' },
   clean: { name: 'NOT A SCRATCH', text: 'Win three fights in a run without losing any life in them.', ink: 10, done: (r) => r.tally.clean >= 3 },
   blow: { name: 'THAT’LL DO IT', text: 'Hit something for 40 in one go.', ink: 15, done: (r) => r.tally.blow >= 40 },
   flips: { name: 'PAGE TURNER', text: 'Turn over 12 cards in a turn.', ink: 15, done: (r) => r.tally.flips >= 12 },

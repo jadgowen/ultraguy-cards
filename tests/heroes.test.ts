@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { CARDS, type Card, type CardId } from '../src/game/cards';
-import { type Fight, endTurn, play, startFight } from '../src/game/fight';
+import { type Fight, choose, endTurn, play, startFight } from '../src/game/fight';
 import { HEROES, HERO_IDS, type HeroId } from '../src/game/heroes';
 import { bareKit } from '../src/game/kit';
 import { cardPool, newRun, offerBacks, offerCards } from '../src/game/run';
@@ -70,4 +70,36 @@ test('nobody’s offered anybody else’s, or themselves', () => {
     expect((cardPool(r) as string[]).includes(hero)).toBe(false);
     for (let i = 0; i < 40; i++) { expect(offerCards(r, i % 2 ? 'fight' : 'miniboss').length).toBe(3); expect(offerBacks(r, i % 2 ? 'fight' : 'miniboss').length).toBe(3); }
   }
+});
+
+describe('CULL', () => {
+  const held = (f: Fight, id: CardId) => f.hand.find((h) => h.id === id && !h.over)!.uid;
+  test('DELETES a card you choose, and it’s gone', () => {
+    const f = fight('cull', 'crop', 'closeup', 'snap', 'guard', 'guard');
+    go(f, 'crop');
+    expect([f.choosing, f.cutting]).toEqual([1, true]);
+    choose(f, held(f, 'snap'));
+    expect([f.choosing, f.cutting, f.hand.length, f.erased.length, f.foes[0].hp]).toEqual([0, undefined, 3, 1, 491]);
+    go(f, 'closeup');
+    expect(f.foes[0].hp).toBe(491 - 8);
+  });
+  test('some have something to say about it', () => {
+    const f = fight('cull', 'waste', 'redlight', 'strikeset', 'offcut', 'blooper');
+    go(f, 'waste'); go(f, 'redlight'); go(f, 'strikeset');
+    const had = f.energy;
+    choose(f, held(f, 'offcut')); choose(f, held(f, 'blooper'));
+    expect([f.foes[0].hp, f.energy, f.you.block]).toEqual([500 - 4 - 7 - 4, had + 2, 15 + 3 + 3]);
+  });
+  test('THAT’S A WRAP: everything goes, and it all counts', () => {
+    const f = fight('cull', 'wrap', 'guard', 'guard', 'guard', 'guard');
+    go(f, 'wrap');
+    expect([f.hand.length, f.erased.length, f.foes[0].hp]).toEqual([0, 4, 500 - 16]);
+    expect(endTurn(f)).toBe(true);
+  });
+  test('a card that wins it on the way out', () => {
+    const f = fight('cull', 'trim', 'offcut', 'guard');
+    f.foes[0].hp = 3;
+    go(f, 'trim'); choose(f, held(f, 'offcut'));
+    expect([f.over, f.choosing]).toEqual(['won', 0]);
+  });
 });

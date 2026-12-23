@@ -25,12 +25,16 @@ export type Fx =
   /** Lasts all fight (Perks in fight.ts). */
   | { k: 'perk'; what: Perk; n: number }
   | { k: 'flipHand' }
+  /** DELETES all of it, for the fight. */
+  | { k: 'cutHand' }
+  /** DELETES cards you choose. Always last, like `flip`. */
+  | { k: 'cut'; n: number }
   /** Turn over cards you choose. Always a side's last effect: the fight waits for you to choose. */
   | { k: 'flip'; n: number };
 
-/** Cards in your hand showing their backs / turned over this turn / TURRETS up / other cards in your hand. */
-export type Per = 'backs' | 'flips' | 'turrets' | 'hand';
-export const PERKS = ['aegis', 'spring', 'sketch', 'rope', 'turret', 'oil', 'line', 'plate', 'dynamo', 'cling', 'hum', 'encore', 'form'] as const;
+/** Cards in your hand showing their backs / turned over this turn / TURRETS up / other cards in your hand / DELETED this fight. */
+export type Per = 'backs' | 'flips' | 'turrets' | 'hand' | 'cut';
+export const PERKS = ['aegis', 'spring', 'sketch', 'rope', 'turret', 'oil', 'line', 'plate', 'dynamo', 'cling', 'hum', 'encore', 'form', 'scrap', 'lens'] as const;
 export type Perk = (typeof PERKS)[number];
 export type Kind = 'attack' | 'skill' | 'power' | 'blank';
 export type Rarity = 'starter' | 'common' | 'uncommon' | 'rare' | 'junk';
@@ -46,6 +50,8 @@ export interface Side {
   keep?: true;
   /** What happens whenever it's turned over from this side, played or not. (Only what doesn't need aiming) */
   turned?: readonly Fx[];
+  /** What happens when it's DELETED with this side showing. (The same) */
+  gone?: readonly Fx[];
   /** What's drawn on it: a drawing (src/ui/art.ts), or somebody's portrait. */
   art: string;
 }
@@ -57,8 +63,8 @@ const card = (rarity: Rarity, name: string, cost: number, kind: Kind, art: strin
 const back = (rarity: BackDef['rarity'], name: string, cost: number, kind: Kind, art: string, fx: Fx[], erase?: true): BackDef => ({ rarity, side: { name, cost, kind, fx, art, ...(erase && { erase }) } });
 
 /** With something more to it. */
-const plus = (d: CardDef, more: Pick<Side, 'keep' | 'turned'>): CardDef => ({ ...d, front: { ...d.front, ...more } });
-const plusBack = (d: BackDef, more: Pick<Side, 'keep' | 'turned'>): BackDef => ({ ...d, side: { ...d.side, ...more } });
+const plus = (d: CardDef, more: Pick<Side, 'keep' | 'turned' | 'gone'>): CardDef => ({ ...d, front: { ...d.front, ...more } });
+const plusBack = (d: BackDef, more: Pick<Side, 'keep' | 'turned' | 'gone'>): BackDef => ({ ...d, side: { ...d.side, ...more } });
 const only = <T extends object>(hero: HeroId, d: T) => ({ ...d, hero });
 
 const FRONTS = {
@@ -137,6 +143,22 @@ const FRONTS = {
   cling: only('pip', card('rare', 'STATIC CLING', 2, 'power', 'cling', [{ k: 'perk', what: 'cling', n: 1 }], true)),
   storm: only('pip', card('rare', 'STORM IN A TIN', 2, 'attack', 'storm', [{ k: 'dmg', n: 4, times: 3, all: true }])),
   hum: only('pip', card('rare', 'STILL HUMMING', 1, 'power', 'hum', [{ k: 'spark', n: 4 }, { k: 'perk', what: 'hum', n: 1 }], true)),
+  // --- CULL'S: less and less of it, and more and more of what's left ---
+  snap: only('cull', card('starter', 'SNAP', 1, 'attack', 'camera', [{ k: 'dmg', n: 6 }])),
+  trim: only('cull', card('starter', 'TRIM', 0, 'skill', 'scissors', [{ k: 'block', n: 3 }, { k: 'cut', n: 1 }])),
+  crop: only('cull', card('common', 'CROP', 1, 'attack', 'crop', [{ k: 'dmg', n: 9 }, { k: 'cut', n: 1 }])),
+  offcut: only('cull', plus(card('common', 'OFFCUT', 1, 'attack', 'paper', [{ k: 'dmg', n: 7 }]), { gone: [{ k: 'dmg', n: 7, all: true }] })),
+  frame: only('cull', plus(card('common', 'SPARE FRAME', 1, 'skill', 'film', [{ k: 'block', n: 7 }]), { gone: [{ k: 'draw', n: 2 }] })),
+  wide: only('cull', card('common', 'WIDE ANGLE', 1, 'attack', 'spread', [{ k: 'dmg', n: 5, all: true, per: 'cut', more: 1 }])),
+  shutter: only('cull', card('common', 'SHUTTER', 1, 'skill', 'shutter', [{ k: 'block', n: 6, per: 'cut', more: 1 }])),
+  splice: only('cull', card('uncommon', 'SPLICE', 0, 'skill', 'film', [{ k: 'draw', n: 2 }, { k: 'cut', n: 1 }])),
+  closeup: only('cull', card('uncommon', 'CLOSE-UP', 1, 'attack', 'camera', [{ k: 'dmg', n: 6, per: 'cut', more: 2 }])),
+  blooper: only('cull', plus(card('uncommon', 'BLOOPER', 0, 'skill', 'clapper', [{ k: 'block', n: 4 }]), { gone: [{ k: 'energy', n: 2 }] })),
+  strikeset: only('cull', card('uncommon', 'STRIKE THE SET', 2, 'skill', 'cover', [{ k: 'block', n: 15 }, { k: 'cut', n: 2 }])),
+  waste: only('cull', card('uncommon', 'NO WASTE', 1, 'power', 'bin', [{ k: 'perk', what: 'scrap', n: 3 }], true)),
+  redlight: only('cull', card('rare', 'THE RED LIGHT', 2, 'power', 'redlight', [{ k: 'perk', what: 'lens', n: 4 }], true)),
+  wrap: only('cull', card('rare', 'THAT’S A WRAP', 2, 'attack', 'clapper', [{ k: 'cutHand' }, { k: 'dmg', n: 8, all: true, per: 'cut', more: 2 }])),
+  onetake: only('cull', card('rare', 'ONE TAKE', 2, 'attack', 'redlight', [{ k: 'dmg', n: 10, per: 'cut', more: 4 }])),
   // --- Nobody's idea of a card. (Turn it over, and it's only a BLANK) ---
   glitch: card('junk', 'GLITCH', 1, 'skill', 'glitch', [], true),
   // --- And whoever's come home ---
@@ -189,6 +211,9 @@ const BACKS_DRAWN = {
   prickle: only('pip', back('common', 'PRICKLE', 0, 'skill', 'spark', [{ k: 'spark', n: 4 }])),
   aftershock: only('pip', back('uncommon', 'AFTERSHOCK', 1, 'attack', 'zap', [{ k: 'dmg', n: 8 }, { k: 'spark', n: 3 }])),
   earthed: only('pip', back('uncommon', 'EARTHED', 1, 'skill', 'crackle', [{ k: 'block', n: 8 }, { k: 'spark', n: 3 }])),
+  jumpcut: only('cull', back('common', 'JUMP CUT', 0, 'skill', 'scissors', [{ k: 'block', n: 5 }, { k: 'cut', n: 1 }])),
+  negative: only('cull', back('uncommon', 'NEGATIVE', 1, 'attack', 'film', [{ k: 'dmg', n: 8, per: 'cut', more: 1 }])),
+  outtake: only('cull', plusBack(back('uncommon', 'OUT-TAKE', 1, 'skill', 'clapper', [{ k: 'block', n: 8 }]), { gone: [{ k: 'energy', n: 1 }, { k: 'draw', n: 1 }] })),
 } satisfies Record<string, BackDef>;
 export type DrawnId = keyof typeof BACKS_DRAWN;
 export type BackId = DrawnId | 'trace';
