@@ -6,6 +6,8 @@ engine; built in rounds, like the others.
 **Every card has two sides.** Play one and it turns over: next time you draw it, you get its back. The backs start out
 BLANK, and you win something to draw on one after every fight.
 
+There's a second card game on the title: **FLIPSIDE**, three by three, against eleven people with their own house rules.
+
 Live at https://cards.ultraguy.net/.
 
 ```bash
@@ -37,6 +39,8 @@ scripts/ship.sh "What changed, in a line"   # check, commit, push, deploy, and w
   - `kit.ts`: what you can set out with: the Drawing Board's upgrades, the neighbours, and the layers (harder runs).
   - `career.ts`: what's kept from run to run: ink, stars, notes, and what a run was worth.
   - `rng.ts`: chance, from a seed in the run: same seed, same run.
+- `src/flipside/`: FLIPSIDE, the other card game, off Dot's table in Ultraguy 3D: its rules, 66 cards, eleven players, Cup and words. Pure, and nothing to
+  do with a run. `src/ui/flipside.ts` is its table and pages.
 - `src/ui/`: the screens. `battle.ts` acts out a fight's events; `career.ts` is what's between runs; `screens.ts` is everything else; `art.ts` has the card
   drawings (inked on a front, pencilled on a back) and the portraits.
 - `src/save.ts`: the run in progress, the career, and the settings. When what a run holds

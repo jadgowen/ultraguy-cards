@@ -10,6 +10,7 @@ import { career, dropRun, loadRun, saveCareer, saveRun } from './save';
 import { Battle } from './ui/battle';
 import { board, book, ending, heroPicker, inkOf, layerPicker, ownRules, starLines, today } from './ui/career';
 import { button, el } from './ui/dom';
+import { openFlipside } from './ui/flipside';
 import { forget, gains } from './ui/gains';
 import { bolts, event, map, menu, rest, reward, shop, showCards, title, toolBar, toolbox, where } from './ui/screens';
 import { start, tune } from './ui/sound';
@@ -42,7 +43,7 @@ function home(): void {
   run = null;
   tune('cover');
   const again = () => { saveCareer(); home(); };
-  put('title', title(loadRun(), { start: () => begin(), resume: () => { start(); run = loadRun(); show(); }, board: toBoard, book: toBook, today: career.runs ? () => { const k = kitFor(dayOf(new Date())); today(career, k, !!loadRun(), () => begin(k)); } : null, odd: career.runs >= 3 ? () => ownRules(career, !!loadRun(), (twists) => begin({ ...kitOf(career), twists, own: true })) : null }, inkOf(career.ink), affordable(career), finished(career),
+  put('title', title(loadRun(), { start: () => begin(), resume: () => { start(); run = loadRun(); show(); }, board: toBoard, book: toBook, flip: toFlip, today: career.runs ? () => { const k = kitFor(dayOf(new Date())); today(career, k, !!loadRun(), () => begin(k)); } : null, odd: career.runs >= 3 ? () => ownRules(career, !!loadRun(), (twists) => begin({ ...kitOf(career), twists, own: true })) : null }, inkOf(career.ink), affordable(career), finished(career),
     [...(career.runs ? [heroPicker(career, again)] : []), ...(career.open ? [layerPicker(career, again)] : [])], kitOf(career).hero), at);
 }
 function toBoard(): void {
@@ -53,6 +54,11 @@ function toBoard(): void {
 function toBook(): void {
   clear();
   put('book', book(career, home));
+}
+/** The other game: FLIPSIDE. It minds its own business. */
+function toFlip(): void {
+  tune('memories');
+  openFlipside({ put: (screen, e) => { const at = clear(screen); app.dataset.place = ''; put(screen, e, at); }, leave: home });
 }
 function begin(kit = kitOf(career)): void {
   start();

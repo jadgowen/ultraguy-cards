@@ -30,6 +30,8 @@ test('a game can be moved, and comes out the same', () => {
   expect(unpack(pack(all))).toEqual(all);
   expect(unpack(`  ${pack(all).replace(/(.{60})/g, '$1\n')} `)).toEqual(all);
   playOn(unpack(pack(all))!.run as never, 9);
+  const flip = { have: { drone: 2 }, begun: true };
+  expect(unpack(pack({ ...all, flip }))!.flip).toEqual(flip);
 });
 test('but nothing else can', () => {
   const c = newCareer() as unknown as Record<string, unknown>;

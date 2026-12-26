@@ -171,12 +171,26 @@ blank, and a run is you deciding what goes on them.
 40. **ROOM TO FIGHT.** On a wide window your POWER, piles, stickers and END TURN sit either side of your cards, not in the corners; everybody's bigger; and what's
     said about a card has a strip of its own, so it doesn't cover anybody's life. Four enemies fit across any screen.
 
+41. **FLIPSIDE.** The card game off Dot's table in Ultraguy 3D, on the title, there from the start. Three by three, four numbers a card, turn theirs over. Eleven
+    to play, each with their own rules and stakes; 66 cards to find; the TUESDAY CUP. See below.
+
 ## Next, roughly in order
-41. Two-sided music for the other places, if DOWNTOWN's goes down well.
-42. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
+42. Two-sided music for the other places, if DOWNTOWN's goes down well.
+43. Whatever playtesting turns up (`docs/playtest.md` has what to look for).
 
 ## You, in a fight (`public/poses.webp`)
 
 360px each. A row for ULTRAGUY, RIVET, PIP and CULL; a column for standing, attacking, hurt, guarding and winning (`FIGURES`, `POSES`, art.ts). They're
 Ultraguy 3D's own models. What poses them is `docs/poses.js`, which goes with a copy of that game's `src/render/cardArt.ts` that can keep the camera
 where it was from one pose to the next (`lock`). Then ULTRAGUY's and RIVET's are slid about until their feet are in the same place.
+
+## FLIPSIDE (`src/flipside/`, `src/ui/flipside.ts`, `src/flipside.css`)
+
+The rules, cards, players, Cup and words came across from Ultraguy 3D (`src/game/flipside.ts` and so on there), and none of it touches a run. What's different here:
+- Nobody waits on missions. You start with two to play, and one more turns up for everybody you beat (`about`). Rare cards come out by how many you've beaten.
+- No machines dropping cards. Your first win over somebody gets you one (`played`), and Dot gives you one every third game you finish (`fromDot`). Played out by a
+  careful player, that's about 30 games to beat all eleven; without `fromDot` it was 45, and a careless one got stuck. To make somebody easier: more `slip`.
+- The table's plain HTML. Cards go down by tapping, dragging, or the arrow keys and Enter (1 to 5 pick one up).
+- It has its own save (`ultraguy-cards.flipside`), and goes along when you carry your game to another browser.
+
+Another card game would go the same way: its rules in a folder of its own, a page in `src/ui/`, and a button on the title.
